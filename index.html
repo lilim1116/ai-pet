@@ -3484,24 +3484,21 @@ global.SaveManager = api;
 </script>
 <script>
 // firebase-config.js — 雲端同步設定（選配；null＝未接通，遊戲照常本機玩）
-// 接通步驟見 README「雲端同步（階段二）Console 清單」：在既有 GCP 專案
-// AI Pet Cloud Archive（gen-lang-client-0906755984）加 Firebase 後，
-// 把 Console 給的 web config 填進來、重新打包單檔再推 GitHub Pages。
+// 已接通：既有 GCP 專案 AI Pet Cloud Archive（gen-lang-client-0906755984）
+// 的 Firebase web app config（2026-12-12 使用者於 Console 完成設定後填入）。
 // 這裡只放 web config（apiKey 是公開識別碼、不是密鑰）；
 // 不要放 service account / 私鑰 / 任何真正的密鑰進來。
 (function (global) {
 'use strict';
-global.AI_PET_FIREBASE_CONFIG = null;
-/* 填入範例（把 null 換成下面物件，值照 Firebase Console 的專案設定）：
 global.AI_PET_FIREBASE_CONFIG = {
-  apiKey: 'AIza…',
+  apiKey: 'AIzaSyDy69HZQ0EooKNTbpmR25kM-U6X3Wj8M-w',
   authDomain: 'gen-lang-client-0906755984.firebaseapp.com',
   projectId: 'gen-lang-client-0906755984',
   storageBucket: 'gen-lang-client-0906755984.firebasestorage.app',
   messagingSenderId: '189230298548',
-  appId: '1:189230298548:web:…'
+  appId: '1:189230298548:web:12c21ed8c866c9bd7c6ee1',
+  measurementId: 'G-P4VEH7E6MJ'
 };
-*/
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
