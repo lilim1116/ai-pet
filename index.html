@@ -22,8 +22,8 @@ button.grey{background:#9a958c!important;color:#e8e2d4!important;border-color:#9
 button.grey small{color:#f0e9d8}
 @keyframes shakeX{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 @keyframes popIn{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
-.shaking{animation:shakeX .38s ease}.popping{animation:popIn .28s ease}
-#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(16px);background:rgba(43,33,24,.94);color:#fff6e3;border-radius:12px;padding:10px 16px;font-size:15px;line-height:1.5;max-width:min(92vw,430px);text-align:center;opacity:0;pointer-events:none;transition:.22s;z-index:60}
+.shaking{animation:shakeX .24s ease}.popping{animation:popIn .18s ease}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(16px);background:rgba(43,33,24,.94);color:#fff6e3;border-radius:12px;padding:10px 16px;font-size:15px;line-height:1.5;max-width:min(92vw,430px);text-align:center;opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:60}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #topbar{background:#2e2118;color:#f3e7cf;display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:15px;flex-wrap:wrap}
 #day-pill{background:#f0a832;color:#2b2118;font-weight:700;border-radius:8px;padding:2px 10px}
@@ -43,9 +43,12 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 #stage{position:relative;flex:1;min-height:300px;overflow:hidden;background:#e9dcc0}
 #home-scene,#rain-overlay{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;pointer-events:none}
 #rain-overlay{opacity:.55;display:none}
-#shaobo{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);height:min(54%,310px);object-fit:contain;cursor:pointer;filter:drop-shadow(0 8px 14px rgba(43,33,24,.35));transition:transform .15s;z-index:2}
+#shaobo{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);height:min(54%,310px);object-fit:contain;cursor:pointer;filter:drop-shadow(0 8px 14px rgba(43,33,24,.35));transition:transform .08s;z-index:2}
 #shaobo:active{transform:translateX(-50%) scale(.95)}
 #home-cat{position:absolute;right:7%;bottom:3%;height:104px;object-fit:contain;cursor:pointer;display:none;z-index:2;filter:drop-shadow(0 5px 8px rgba(43,33,24,.35))}
+.home-cat-extra{position:absolute;object-fit:contain;cursor:pointer;display:none;z-index:2;filter:drop-shadow(0 5px 8px rgba(43,33,24,.35));touch-action:manipulation}
+#home-cat2{left:6%;bottom:3%;height:92px}
+#home-cat3{right:26%;bottom:2%;height:76px}
 #bubble{position:absolute;top:12px;left:14px;max-width:74%;background:#fffaf0;border:2px solid #2b2118;z-index:3;border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.45;pointer-events:none}
 #steps-line{padding:6px 12px;font-size:14px;text-align:center}
 #dock{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 12px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -66,7 +69,7 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 .chip.searched{background:#6e675c;color:#cfc8b8;border-color:#6e675c}
 .chip.searched img{filter:grayscale(1);opacity:.55}
 #narrative{margin:10px 12px;background:rgba(0,0,0,.45);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.6;min-height:74px;white-space:pre-wrap}
-.ex-sub-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 12px}
+.ex-sub-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 12px}
 .ex-sub-actions button{border:2px solid #8a7a63;border-radius:12px;padding:9px 4px;font-size:15px;font-weight:600;background:#2e2118;color:#f3e7cf}
 .actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:auto;padding:10px 12px calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .actions button,.grid2 button{border:2px solid #2b2118;border-radius:14px;padding:14px 6px;font-size:17px;font-weight:700;background:#fffaf0}
@@ -159,9 +162,20 @@ input[type=range]{width:100%;height:38px;accent-color:#e8a33d}
 .meter .band{position:absolute;top:0;bottom:0;background:rgba(240,168,50,.55);border-left:2px dashed #b97a1a;border-right:2px dashed #b97a1a}
 #catch-ball{position:absolute;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#e8a33d 70%);border:2px solid #2b2118;display:none}
 /* ===== 打擊感/全站回饋（網頁專屬強化） ===== */
-button{position:relative;overflow:hidden;transition:transform .08s ease}
+button{position:relative;overflow:hidden;transition:transform .06s ease,box-shadow .06s ease,filter .06s ease}
 button:active{transform:scale(.96)}
-button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.55);pointer-events:none;transform:translate(-50%,-50%) scale(0);animation:rippleFx .45s ease-out forwards}
+/* pointerdown 同幀壓下感：不等 click/結算；放開或 240ms 後自動解除 */
+.pressing{transform:scale(.94);filter:brightness(1.07);
+  box-shadow:inset 0 3px 8px rgba(43,33,24,.35),inset 0 0 0 2px rgba(240,168,50,.75)}
+.dock-btn.pressing{transform:translateY(2px) scale(.95)}
+.chip.pressing{transform:scale(.92)}
+#shaobo.pressing,#ex-walker.pressing,#bt-enemy.pressing{transform:translateX(-50%) scale(.93)}
+#home-cat.pressing,img.thumb.pressing,.spot-img.pressing{transform:scale(.92)}
+#shaobo,#home-cat,#ex-walker,#ex-cat,#bt-enemy,img.thumb,.spot-img{touch-action:manipulation}
+img.thumb,.spot-img{cursor:pointer;transition:transform .08s ease}
+#home-cat,#ex-walker{transition:transform .08s ease}
+.press-denied{animation:shakeX .18s ease}
+button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.55);pointer-events:none;transform:translate(-50%,-50%) scale(0);animation:rippleFx .35s ease-out forwards}
 @keyframes rippleFx{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
 #fx-layer{position:fixed;inset:0;max-width:480px;margin:0 auto;pointer-events:none;z-index:55;overflow:hidden}
 .float-txt{position:absolute;transform:translate(-50%,-50%);font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.45);animation:floatUp 1.05s ease-out forwards;white-space:nowrap}
@@ -213,15 +227,15 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
   animation:fxSun 3.2s ease-in-out infinite alternate}
 @keyframes fxSun{from{opacity:.65;transform:scale(1)}to{opacity:1;transform:scale(1.09)}}
 /* 面板/卡片滑入、選項逐個浮現 */
-.sheet.open{animation:fxSheetIn .3s cubic-bezier(.2,.9,.3,1)}
+.sheet.open{animation:fxSheetIn .18s cubic-bezier(.2,.9,.3,1)}
 @keyframes fxSheetIn{from{transform:translateY(46px);opacity:.4}to{transform:none;opacity:1}}
-.overlay.open .card{animation:fxCardIn .34s cubic-bezier(.2,.9,.3,1)}
+.overlay.open .card{animation:fxCardIn .18s cubic-bezier(.2,.9,.3,1)}
 @keyframes fxCardIn{from{transform:translateY(34px) scale(.97);opacity:0}to{transform:none;opacity:1}}
-.overlay.open .card h3{animation:fxTitleIn .5s ease}
+.overlay.open .card h3{animation:fxTitleIn .18s ease}
 @keyframes fxTitleIn{from{opacity:0;letter-spacing:.3em}to{opacity:1}}
-#card-actions .choice-btn,#card-actions .main-btn{animation:fxChoiceIn .38s ease both}
-#card-actions>*:nth-child(1){animation-delay:.05s}#card-actions>*:nth-child(2){animation-delay:.16s}
-#card-actions>*:nth-child(3){animation-delay:.27s}#card-actions>*:nth-child(4){animation-delay:.38s}
+#card-actions .choice-btn,#card-actions .main-btn{animation:fxChoiceIn .12s ease both}
+#card-actions>*:nth-child(1){animation-delay:0s}#card-actions>*:nth-child(2){animation-delay:.02s}
+#card-actions>*:nth-child(3){animation-delay:.04s}#card-actions>*:nth-child(4){animation-delay:.06s}
 @keyframes fxChoiceIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .choice-picked{background:#ffd24d!important;box-shadow:0 0 0 3px #b97a1a,0 0 26px rgba(255,190,60,.9);transform:scale(1.02)}
 /* 屍潮 */
@@ -239,7 +253,7 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
 #ex-scene-horde.shaking-horde{animation:fxHordeShake .3s linear infinite}
 #horde-text{font-weight:800}
 /* 探索 */
-.chip{transition:transform .1s ease}.chip:active{transform:scale(.9)}
+.chip{transition:transform .06s ease,box-shadow .06s ease}.chip:active{transform:scale(.92)}
 #ex-scene.walking #ex-band{transition:transform .68s cubic-bezier(.3,.7,.4,1);transform:translateX(-9%) scale(1.06)}
 #ex-scene.walking #ex-walker{animation:fxBob .34s ease-in-out infinite alternate}
 @keyframes fxBob{from{transform:translateX(-50%) translateY(0)}to{transform:translateX(-50%) translateY(-7px)}}
@@ -253,7 +267,7 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
 #shaobo.play-bounce{animation:fxPlayBounce .6s ease}
 .fx-zzz{position:absolute;pointer-events:none;font-weight:900;color:#b9c4d8;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 /* 戰鬥 */
-#bt-enemy{transition:transform .12s ease,filter .12s ease}
+#bt-enemy{transition:transform .08s ease,filter .08s ease}
 #bt-enemy.recoil{transform:translateX(-42%) rotate(4deg) scale(.96);filter:brightness(2.6) saturate(.2)}
 #bt-enemy.crit-recoil{transform:translateX(-36%) rotate(7deg) scale(.92);filter:brightness(3.2) sepia(.6)}
 #bt-card.heal-glow{box-shadow:0 0 0 3px #7dc46a,0 0 30px rgba(125,196,106,.95)}
@@ -276,8 +290,47 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
   border-radius:5px;transition:height .15s ease}
 .beer-glass.spill-warn{animation:shakeX .3s ease infinite}
 .meter.perfect-glow{box-shadow:0 0 0 3px #ffd24d,0 0 22px rgba(255,200,60,.9)}
+.menu-group{margin:14px 0 2px;font-size:15px;color:#8a5a12;letter-spacing:.14em}
+.menu-group:first-child{margin-top:2px}
+#quickbar{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;padding:7px 12px 0}
+#quickbar button{background:#fffaf0;border:1.5px solid #b8a67f;border-radius:11px;padding:7px 2px;font-size:14px;font-weight:600;position:relative}
+#quickbar .qb-badge{position:absolute;top:-7px;right:-4px;background:#e0532f;color:#fff;border:2px solid #2b2118;border-radius:50%;min-width:20px;height:20px;line-height:16px;font-size:12px;font-weight:900;padding:0 3px}
+#btn-dyn small{font-size:11.5px;font-weight:700;opacity:.85}
+#btn-dyn.dyn-urgent{background:#ffe1a8;border-color:#d98a1f;animation:dynPulse 1.15s ease-in-out infinite}
+@keyframes dynPulse{0%,100%{box-shadow:0 0 0 0 rgba(240,168,50,.0)}50%{box-shadow:0 0 0 5px rgba(240,168,50,.55)}}
+#btn-dyn.dyn-swap{animation:dynSwap .38s cubic-bezier(.2,.9,.3,1)}
+@keyframes dynSwap{0%{transform:translateY(9px) scale(.94);opacity:.35}60%{transform:translateY(-2px) scale(1.04)}100%{transform:none;opacity:1}}
+#bubble.need{pointer-events:auto;cursor:pointer;border-color:#d98a1f;background:#fff3d9;box-shadow:0 3px 12px rgba(217,138,31,.35)}
+#bubble.need::after{content:'點我';display:block;font-size:11px;font-weight:800;color:#a85d00;margin-top:2px}
+.codex-cell.locked img{filter:brightness(0);opacity:.32}
+img.thumb.silhouette{filter:brightness(0);opacity:.32}
+.map-wrap{position:relative;border:2px solid #2b2118;border-radius:12px;overflow:hidden;background:#dce8d8}
+.map-wrap img.map-bg{display:block;width:100%}
+.map-route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.map-node{position:absolute;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:2}
+.map-node i{display:block;width:13px;height:13px;margin:0 auto;border-radius:50%;border:2.5px solid #2b2118;background:#fffaf0}
+.map-node span{position:absolute;right:16px;top:50%;transform:translateY(-50%);background:rgba(255,250,240,.92);border:1.5px solid #2b2118;border-radius:7px;padding:1px 6px;font-size:13px;font-weight:800;line-height:1.35;white-space:nowrap}
+.map-node.done i{background:#7a9a5b}
+.map-node.now i{background:#f0a832;width:17px;height:17px;box-shadow:0 0 0 5px rgba(240,168,50,.5);animation:dynPulse 1.3s ease-in-out infinite}
+.map-node.now span{background:#ffe1a8}
+.map-node.locked{opacity:.75}.map-node.locked i{background:#9a958c;border-color:#6e675c}
+.map-node.locked span{background:rgba(154,149,140,.9);color:#f0e9d8;border-color:#6e675c}
+.catch-stage{min-height:330px;background:linear-gradient(180deg,#f7efdb,#ecd9ae)}
+#catch-shaobo{position:absolute;bottom:34px;height:196px;object-fit:contain;transform:translateX(-50%);transition:left .3s ease;filter:drop-shadow(0 7px 10px rgba(43,33,24,.3))}
+#catch-shaobo.caught{animation:fxPlayBounce .55s ease}
+#catch-ball{width:62px;height:62px;z-index:4;box-shadow:0 5px 12px rgba(43,33,24,.35);transform:translate(-50%,-50%)}
+.catch-ring{position:absolute;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:3}
+#catch-target{width:76px;height:76px;border:4px dashed #7a9a5b;background:rgba(125,196,106,.14)}
+#catch-timing{border:4px solid #e0532f}
+#catch-hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font-weight:800;font-size:16px;z-index:5;text-shadow:0 1px 0 #fffaf0}
+#catch-word{position:absolute;left:50%;top:16%;transform:translateX(-50%);font-size:30px;font-weight:900;z-index:6;text-shadow:0 2px 0 #fffaf0;white-space:nowrap}
+#catch-msg{position:absolute;left:8px;right:8px;bottom:6px;margin:0;font-size:15px;font-weight:700}
+.fly-food{position:absolute;width:56px;height:56px;object-fit:contain;transform:translate(-50%,-50%);z-index:8;filter:drop-shadow(0 5px 8px rgba(43,33,24,.4));transition:all .62s cubic-bezier(.3,-.15,.3,1)}
 @media (prefers-reduced-motion:reduce){.sheet.open,.overlay.open .card,#card-actions .choice-btn{animation:none}
-  #fx-weather .rain,#fx-weather .fog{animation:none}#view-horde.alarm::after{animation:none}}
+  #fx-weather .rain,#fx-weather .fog{animation:none}#view-horde.alarm::after{animation:none}
+  .pressing,#shaobo.pressing,#ex-walker.pressing,#bt-enemy.pressing{transform:none}
+  .press-denied,#shaobo.shy-pop,.cat-popping,#btn-dyn.dyn-urgent,#btn-dyn.dyn-swap,.map-node.now i{animation:none}
+  button .ripple{display:none}button,#shaobo,#home-cat,#ex-walker,#bt-enemy,img.thumb{transition:none}}
 @media (prefers-reduced-motion:reduce){#ex-scene.walking #ex-band{transition:none}#drive-bg,#drive-car{animation:none}.confetti,.float-txt{animation-duration:.01s}}
 </style></head><body>
 
@@ -301,7 +354,7 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
   <div id="start-card">
     <h1>顏少波</h1>
     <p class="tag">你的步數，就是他的活路。</p>
-    <p>末日裡，有人陪你走下去。帶著手機走路，少波就跟著你往南走——找物資、躲喪屍、遇見貓，一路走到台南。</p>
+    <p>末日裡，有人陪你走下去。帶著手機走路，少波就跟著你往南走——找物資、躲喪屍、遇見貓，一路往南走到底。</p>
     <p>開始時手機會跳出「動作與方向」權限詢問，那是計步用的。感測拿不到時，可以改用 GPS 步行計步，或用 iPhone 捷徑匯入健康步數。</p>
     <button id="btn-start">開始</button>
     <div id="start-denied">
@@ -333,8 +386,17 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
     <div id="bubble">……你來了。</div>
     <img id="shaobo" src="data:image/png;base64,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" alt="顏少波（點他摸摸）">
     <img id="home-cat" alt="同伴貓（點牠摸摸）">
+    <img id="home-cat2" class="home-cat-extra" alt="同伴貓（點牠摸摸）">
+    <img id="home-cat3" class="home-cat-extra" alt="同伴貓（點牠摸摸）">
   </div>
   <div id="steps-line"></div>
+  <nav id="quickbar" aria-label="常用快捷">
+    <button data-act="open-bag">背包</button>
+    <button data-act="open-cats">貓夥伴</button>
+    <button data-act="open-quests">任務</button>
+    <button data-act="open-market">市集</button>
+    <button data-act="open-letters">書信<span class="qb-badge" id="qb-letters" style="display:none"></span></button>
+  </nav>
   <nav id="dock">
     <button class="dock-btn" id="btn-feed">餵食</button>
     <button class="dock-btn" id="btn-dyn">物品</button>
@@ -355,6 +417,7 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
     <button id="btn-peek">窺探前方</button>
     <button id="btn-ex-bag">背包</button>
     <button id="btn-ex-market">市集</button>
+    <button id="btn-ex-quests">任務</button>
   </div>
   <div class="actions">
     <button id="btn-home">回家</button>
@@ -370,7 +433,6 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
   <div id="bt-card"><div><b>顏少波</b><br><span id="bt-myhp"></span></div><div class="log" id="bt-log"></div></div>
   <div class="grid2">
     <button id="btn-atk" class="amber">攻擊</button>
-    <button id="btn-step-atk"></button>
     <button id="btn-ability">潛變體質</button>
     <button id="btn-bt-item">用藥／吃東西</button>
     <button id="btn-bt-shoot">射擊迎擊</button>
@@ -463,7 +525,7 @@ window.__ASSETS__={"assets/scenes/home_taoyuan.png": "data:image/png;base64,iVBO
 // 人類遭遇：pendingHumanView(s), resolveHuman(s,action,rng)
 //   action=exchange|fight|detour|special
 // 戰鬥：startBattle(s,rng,opts), battleStepAttack(s,rng[,legacyEnemy]),
-//   battleAttack(s,rng,legacyEnemy)(相容舊UI), battleAbility(s,rng),
+//   battleAttack(s,rng,legacyEnemy)(=步數攻擊唯一路徑), battleAbility(s,rng),
 //   battleUseItem(s,itemId,rng), battleFlee(s,rng[,legacyEnemy]),
 //   startPendingEliteBattle(s,rng), resolveHordeOffer(s,choice,rng)
 // 射擊/屍潮：ShootingGame 類別(觸控:fire(x,y) 410x502 場景座標;update(dtMs)),
@@ -545,8 +607,11 @@ const SPOT_DEFS = [
 // ---------- 小工具 ----------
 function dateKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function clamp(v,lo,hi){ return Math.max(lo,Math.min(hi,v)); }
-function range(rng,lo,hi){ return lo + Math.floor(rng()*(hi-lo+1)); } // 含端點，照 Rng::Range
-function chance(rng,p){ return rng() < p; }
+function range(rng,lo,hi){ // 含端點，照 Rng::Range（種子 rng 走 Next()%n）
+  if (rng && rng.isSeededRng) return rng.range(lo,hi);
+  return lo + Math.floor(rng()*(hi-lo+1)); }
+function chance(rng,p){ // Rng::Chance = Float01() < p
+  return (rng && rng.isSeededRng ? rng.float01() : rng()) < p; }
 function pick(rng,arr){ return arr[Math.floor(rng()*arr.length)]; }
 function itemName(id){ const d = ITEM_DEFS[id]; return d ? d.name : ('物品'+id); }
 function isReadyFood(id){ const d = ITEM_DEFS[id]; return !!(d && d.ready_food); }
@@ -581,7 +646,7 @@ function newState(now){
     todaySteps:0, totalSteps:0, exploreSpent:0, battleSpent:0, mileageM:0, routeRemainder:0,
     affection:0, affectionToday:{care:0,together:0,event:0,bedtime:0}, affectionTotalToday:0,
     partnerConfirmed:false, blessCount:0, injured:false, exhausted:false, weakened:false,
-    bag:{1:2,2:1,3:1,64:2}, carried:{}, cats:defaultCats(),
+    bag:{5:2,1:2,3:2,10:3,20:1}, carried:{}, cats:defaultCats(), // 開局種子照實機
     exploring:false, depth:0, spots:[], noise:0, scouted:false, hordeMinDepth:0,
     exploreRemainder:0, tiltPeekDepth:-1, bestDepth:0, walkingHome:null,
     hordeToday:false, homeEventToday:0, petCountToday:0, moodInteractToday:0, restUntil:0,
@@ -591,7 +656,7 @@ function newState(now){
     house:{ level:1, cleanliness:80, decor:[0,0,0,0,0,0] },
     recipesUnlocked: DATA.recipes.filter(r=>r.unlock_node<0).map(r=>r.id),
     lastRecipeUnlocked:0, recipeRollDay:0, recipeRollCount:0,
-    weather:{ type:0, tempBand:3, real:false, typhoonSeen:false },
+    weather:{ type:0, tempBand:3, real:false, typhoonSeen:false, syncedAt:0 },
     events:{ flags:0, flagDay:{}, lastFired:{}, suppressedDay:0, suppressed:[],
       letterBits:[0,0,0], lettersRead:[0,0,0], relation:0,
       drawsSinceRare:0, homeEventsToday:0, cellsSinceEvent:0, totalFired:0 },
@@ -600,17 +665,23 @@ function newState(now){
     pendingHorde:false, pendingHordeOffer:false, battle:null, battleReturnExploring:false,
     lastEventId:-1, catGapCells:0, catJoinedPending:-1, npcFledMask:0, npcFledPending:-1,
     dispatch:null, dispatchReport:null,
-    stallFreeDay:0, stallFreeUsed:{},
+    stallFreeDay:0, stallFreeUsed:{}, tavernWinDay:0,
+    homeCountedEventId:-1, homeCountedDay:0,
     quests:[], questDay:0,
     today:{ steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 },
     foundMask:0, car:{ color:0, ownedMask:1, decoMask:0 }, drive:null,
     nodeArrivalPending:-1, levelUpPending:0,
     shakenUntil:0, reactionCooldownUntil:0,
     sleepSettled:false, pendingSummary:null, bedtimeEventId:-1,
+    sleepStartedAt:0, wakeAt:0, // 入睡時刻/可喚醒時刻（隔天07:00，存檔雲端繼承）
     capResetDateKey:'', capResetBySettlement:false,
     decayFrac:{ hunger:0, mood:0, energy:0, hpRegen:0, clean:0 },
     stepRemainder:0, companionRecAcc:{ e:0, h:0 }, minuteAcc:0,
     sleepHungerStart:0,
+    // 計步對帳基準（健康匯入高水位；雲端 sanitize 會剝掉、pull 時本機補回）
+    healthImport:{ dateKey:'', steps:0, pending:false },
+    shooting:null, restJustDone:false,
+    baseSeed:(Math.floor(Math.random()*4294967296)>>>0)||1, // 每存檔隨機種子（實機 rng_seed）
   };
   s.weather.type = weatherFor(s.day, 0);
   s.weather.tempBand = temperatureFor(s.day, s.weather.type);
@@ -619,40 +690,157 @@ function newState(now){
   return s;
 }
 // 存檔遷移：舊版補欄位、永不丟紀錄（v1 -> v2 升版；未知欄位原樣保留）
+// 繼承原則：raw 有的欄位逐欄原樣保留（深複製、不與 raw 共用物件）；
+// 缺的欄位（含深層物件裡缺的子欄位）用 newState 預設補齊；
+// bag/carried 等「內容本身就是紀錄」的字典不跟預設合併（空包就是空包，
+// 不可把開局物品塞回去）。唯一例外是牆鐘補算（增益/陪伴冷卻/派遣剩餘
+// 分鐘照離線時間扣）與 savedAt 更新——換日歸零不在這裡做，載入不觸發，
+// 真換日由 tick->noteDate 處理。
 function migrate(raw, now){
   now = now || new Date();
   if (!raw || typeof raw !== 'object') return newState(now);
+  let src;
+  try { src = JSON.parse(JSON.stringify(raw)); } // state 本來就必須 JSON-safe
+  catch (e) { src = Object.assign({}, raw); }
   const base = newState(now);
-  const s = Object.assign(base, raw);
+  const s = Object.assign({}, base, src);
   s.v = SAVE_VERSION;
-  // 深層物件逐一補齊（舊檔缺的用預設、有的保留）
-  const deep = (key) => { s[key] = Object.assign({}, base[key], raw[key] || {}); };
+  // 深層物件逐一補齊（舊檔缺的子欄位用預設、有的保留、未知子欄位保留）
+  const deep = (key) => {
+    const rawObj = (src[key] && typeof src[key] === 'object' && !Array.isArray(src[key]))
+      ? src[key] : {};
+    s[key] = Object.assign({}, base[key], rawObj);
+    // 數值子欄位壞掉（NaN/字串/undefined）退回預設，避免 NaN 傳染全狀態
+    for (const k of Object.keys(base[key]))
+      if (typeof base[key][k] === 'number'){
+        const n = Number(s[key][k]);
+        s[key][k] = isFinite(n) ? n : base[key][k];
+      }
+  };
   ['affectionToday','house','weather','events','today','car','decayFrac',
-   'companionRecAcc','bag','carried','searchByDepth','stallFreeUsed'].forEach(deep);
-  s.events.letterBits = (raw.events && raw.events.letterBits) || [0,0,0];
-  s.events.lettersRead = (raw.events && raw.events.lettersRead) || [0,0,0];
-  s.events.flagDay = (raw.events && raw.events.flagDay) || {};
-  s.events.lastFired = (raw.events && raw.events.lastFired) || {};
-  s.events.suppressed = (raw.events && raw.events.suppressed) || [];
-  s.house.decor = (raw.house && raw.house.decor) || [0,0,0,0,0,0];
-  // 貓：v1 cats 是 {} 或 {id:{joined,dispatchUntil}}，轉新格式不丟入隊紀錄
+   'companionRecAcc','healthImport'].forEach(deep);
+  // 字典型紀錄：有就原樣、沒有才給預設（絕不合併開局內容）
+  const dict = (key) => {
+    s[key] = (src[key] && typeof src[key] === 'object' && !Array.isArray(src[key]))
+      ? src[key] : base[key];
+  };
+  ['bag','carried','searchByDepth','stallFreeUsed'].forEach(dict);
+  if (!Array.isArray(s.events.letterBits)) s.events.letterBits = [0,0,0];
+  if (!Array.isArray(s.events.lettersRead)) s.events.lettersRead = [0,0,0];
+  if (!s.events.flagDay || typeof s.events.flagDay !== 'object') s.events.flagDay = {};
+  if (!s.events.lastFired || typeof s.events.lastFired !== 'object') s.events.lastFired = {};
+  if (!Array.isArray(s.events.suppressed)) s.events.suppressed = [];
+  if (!Array.isArray(s.house.decor)) s.house.decor = [0,0,0,0,0,0];
+  // 貓：v1 cats 是 {} 或 {id:{joined,dispatchUntil}}，轉新格式不丟入隊紀錄；
+  // 未知貓 id（未來版本）也原樣保留，不丟
   const cats = defaultCats();
-  if (raw.cats) for (const id of CAT_IDS){ const old = raw.cats[id];
-    if (old) cats[id] = Object.assign(cats[id], old, { joined: !!old.joined,
-      stage: old.stage != null ? old.stage : (old.joined ? 3 : 0) }); }
+  if (src.cats && typeof src.cats === 'object'){
+    for (const id of Object.keys(src.cats)){
+      const old = src.cats[id];
+      if (!old || typeof old !== 'object') continue;
+      if (cats[id]) cats[id] = Object.assign(cats[id], old, { joined: !!old.joined,
+        stage: old.stage != null ? old.stage : (old.joined ? 3 : 0) });
+      else cats[id] = old;
+    }
+  }
   s.cats = cats;
   if (!Array.isArray(s.buffs)) s.buffs = [];
   if (!Array.isArray(s.recipesUnlocked)) s.recipesUnlocked = base.recipesUnlocked;
-  if (!Array.isArray(s.quests)) s.quests = [];
+  if (!Array.isArray(s.quests)) s.quests = []; // questDay 缺時下方重新生成
   if (!Array.isArray(s.spots)) s.spots = [];
   if (!Array.isArray(s.log)) s.log = [];
-  if (s.moodInteractToday == null) s.moodInteractToday = s.petCountToday || 0;
-  if (s.homeEventToday == null) s.homeEventToday = s.events.homeEventsToday || 0;
+  // 頂層數值欄位壞掉退回預設（步數/雙帳/四狀態等不可變 NaN）
+  for (const k of Object.keys(base))
+    if (typeof base[k] === 'number'){
+      const n = Number(s[k]);
+      s[k] = isFinite(n) ? n : base[k];
+    }
+  // 範圍守門（壞檔/手改備份碼/未來版）：越界夾回合法範圍、不 crash、不丟紀錄。
+  // 天氣越界比照實機 Deserialize 以日+節點補擲模擬值。
+  {
+    const ci = (v,lo,hi) => clamp(Math.floor(v), lo, hi);
+    s.day = Math.max(1, Math.floor(s.day));
+    s.level = Math.max(1, Math.floor(s.level));
+    s.exp = Math.max(0, Math.floor(s.exp));
+    s.satiety = clamp(s.satiety, 0, 100); s.mood = clamp(s.mood, 0, 100);
+    s.affection = Math.max(0, s.affection);
+    s.affectionTotalToday = clamp(s.affectionTotalToday, 0, AFFECTION_TOTAL_CAP);
+    for (const k of Object.keys(s.affectionToday))
+      if (typeof s.affectionToday[k] === 'number')
+        s.affectionToday[k] = clamp(s.affectionToday[k], 0, AFFECTION_CAPS[k] || 99);
+    ['todaySteps','totalSteps','exploreSpent','battleSpent','mileageM','noise',
+     'bestDepth','blessCount','catGapCells','moodInteractToday','petCountToday',
+     'homeEventToday','recipeRollCount','companionBuffCdMin'].forEach(k => {
+       s[k] = Math.max(0, Math.floor(s[k])); });
+    s.depth = Math.max(0, Math.floor(s.depth));
+    s.exploreRemainder = ci(s.exploreRemainder, 0, 99);
+    s.routeRemainder = ci(s.routeRemainder, 0, 9);
+    s.stepRemainder = ci(s.stepRemainder, 0, 499);
+    s.house.level = ci(s.house.level, 1, DATA.safehouse.maxLevel);
+    s.house.cleanliness = clamp(s.house.cleanliness, 0, 100);
+    s.car.color = ci(s.car.color, 0, 4);
+    s.car.ownedMask = (s.car.ownedMask >>> 0) | 1;
+    s.car.decoMask = s.car.decoMask >>> 0;
+    s.stamina = clamp(s.stamina, 0, maxStamina(s));
+    s.hp = clamp(s.hp, 0, maxHp(s));
+    for (const key of ['bag','carried']){
+      for (const id of Object.keys(s[key])){
+        const n = Math.floor(Number(s[key][id]));
+        if (!isFinite(n) || n <= 0) delete s[key][id]; else s[key][id] = n;
+      }
+    }
+    for (const id of CAT_IDS){
+      const c = s.cats[id]; if (!c) continue;
+      const cap = DATA.companions.find(x=>x.id===id).max_hp;
+      c.stage = ci(Number(c.stage) || 0, 0, 3);
+      c.trust = Math.max(0, Number(c.trust) || 0);
+      c.hasteTier = ci(Number(c.hasteTier) || 0, 0, 2);
+      c.energy = clamp(Number(c.energy) || 0, 0, 100);
+      c.hp = clamp(Number(c.hp) || 0, 0, cap);
+    }
+    const node = cityIndex(s);
+    const simType = weatherFor(s.day, node);
+    if (!Number.isInteger(s.weather.type) || s.weather.type < 0 || s.weather.type > 5){
+      s.weather.type = simType; s.weather.real = false;
+    }
+    if (!Number.isInteger(s.weather.tempBand) || s.weather.tempBand < 0 || s.weather.tempBand > 5)
+      s.weather.tempBand = temperatureFor(s.day, s.weather.type);
+    s.weather.syncedAt = Math.max(0, s.weather.syncedAt || 0);
+    // 真實天氣覆寫不長期入檔：過期（>2.5h/跨日/無同步時刻）退回模擬，等 fetch 補回
+    if (s.weather.real){
+      const synced = s.weather.syncedAt;
+      if (!synced || now.getTime() - synced > 9000 * 1000 ||
+          dateKey(new Date(synced)) !== dateKey(now)){
+        s.weather.real = false; s.weather.type = simType;
+        s.weather.tempBand = temperatureFor(s.day, simType);
+      }
+    }
+    if (s.weather.type === 4) s.weather.typhoonSeen = true;
+    if (!s.baseSeed) s.baseSeed = base.baseSeed; // 舊檔種子0補隨機（任務不再全玩家相同）
+    s.baseSeed = s.baseSeed >>> 0;
+  }
+  // 缺日期鍵的舊檔補今天，避免 tick 誤判換日把今日步數歸零
+  if (!s.dateKey) s.dateKey = dateKey(now);
+  if (!s.searchDayKey) s.searchDayKey = s.dateKey;
+  if (src.moodInteractToday == null) s.moodInteractToday = s.petCountToday || 0;
+  if (src.homeEventToday == null) s.homeEventToday = s.events.homeEventsToday || 0;
   s.events.homeEventsToday = s.homeEventToday;
   if (!s.questDay) generateQuestsForDay(s, s.day);
-  // 增益牆鐘補算（CatchUpBuffs：離線分鐘扣增益時長）
-  if (raw.savedAt && now.getTime() - raw.savedAt >= 60000)
-    tickBuffMinutes(s, Math.floor((now.getTime() - raw.savedAt) / 60000));
+  // 牆鐘補算（離線分鐘扣增益時長與陪伴冷卻；派遣以 until 為準重算剩餘）
+  const elapsedMin = (src.savedAt && now.getTime() - src.savedAt >= 60000)
+    ? Math.floor((now.getTime() - src.savedAt) / 60000) : 0;
+  if (elapsedMin > 0){
+    tickBuffMinutes(s, elapsedMin);
+    if (s.companionBuffCdMin > 0)
+      s.companionBuffCdMin = Math.max(0, s.companionBuffCdMin - elapsedMin);
+  }
+  if (s.dispatch && typeof s.dispatch === 'object'){
+    if (s.dispatch.until)
+      s.dispatch.minutesLeft = Math.max(0,
+        Math.ceil((s.dispatch.until - now.getTime()) / 60000));
+    else if (s.dispatch.minutesLeft > 0)
+      s.dispatch.until = now.getTime() + s.dispatch.minutesLeft * 60000;
+  }
   s.savedAt = now.getTime();
   return s;
 }
@@ -751,12 +939,16 @@ function noteConversation(s, now){ // NoteConversation：睡覺時段算睡前�
 }
 
 // ---------- 任務（quests.cc 照搬；種子決定性生成）----------
-function seededRng(seed){ // Rng 等價的決定性產生器（任務生成/預覽共用）
-  let x = (seed >>> 0) || 1;
-  return function(){ x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0;
-    return x / 4294967296; };
+function seededRng(seed){ // rng.h Rng 逐字等價：xorshift32、Range=Next()%n、Chance=(Next>>8)/2^24
+  let x = (seed >>> 0) || 0x9E3779B9;
+  const next = () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x; };
+  const f = function(){ return (next() >> 8) / 16777216; }; // Float01
+  f.isSeededRng = true; f.next = next; f.float01 = f;
+  f.range = (lo,hi) => hi <= lo ? lo : lo + (next() % (hi - lo + 1));
+  f.chance = (p) => f() < p;
+  return f;
 }
-function daySeed(s, day){ const sd = ((s.baseSeed || 0x5eed) ^ Math.imul(day, 2654435761)) >>> 0;
+function daySeed(s, day){ const sd = (((s.baseSeed>>>0) || 0) ^ Math.imul(day, 2654435761)) >>> 0;
   return sd === 0 ? 1 : sd; }
 function makeQuest(typeIdx, rng){
   const Q = DATA.quests;
@@ -818,7 +1010,7 @@ function describeQuest(q){
 function questList(s){ return s.quests.map(q => Object.assign({}, q, describeQuest(q),
   { rewardName: itemName(q.rewardItem) })); }
 function tomorrowQuests(s){ const qs = generateQuests(seededRng(daySeed(s, s.day + 1)));
-  qs.forEach((q,i)=>{ q.variant = (s.day + 1 + i) % 3; });
+  // TomorrowSuggestions 只 Peek 不指派 variant：預告恆原句（variant 0）
   return qs.map(q => Object.assign({}, q, describeQuest(q), { rewardName: itemName(q.rewardItem) })); }
 
 // ---------- 天氣（weather.cc / weather_net.cc 照搬）----------
@@ -888,11 +1080,50 @@ function clearRealWeather(s){ if (!s.weather.real) return weatherInfo(s);
   s.weather.tempBand = temperatureFor(s.day, s.weather.type);
   if (s.weather.type === 4) s.weather.typhoonSeen = true;
   return weatherInfo(s); }
-function weatherInfo(s){ const w = WEATHERS[s.weather.type], t = TEMP_BANDS[s.weather.tempBand];
+function weatherInfo(s){
+  const type = clamp(Math.floor(s.weather.type) || 0, 0, WEATHERS.length - 1);
+  const band = clamp(Math.floor(s.weather.tempBand) || 0, 0, TEMP_BANDS.length - 1);
+  const w = WEATHERS[type], t = TEMP_BANDS[band];
+  s.weather.type = type; s.weather.tempBand = band;
   return { type:s.weather.type, name:w.displayName, topChar:w.topChar,
     tempBand:s.weather.tempBand, tempName:t.displayName, real:!!s.weather.real,
     isRain:weatherIsRain(s.weather.type), fogBonus:weatherFogBonus(s.weather.type),
     fogCap:weatherFogCap(s.weather.type), typhoonSeen:!!s.weather.typhoonSeen }; }
+
+// ---------- EnvLine 環境句（event_text PickEnvLine：shuffle-bag＋貓入隊閘）----------
+const envBagsByState = new WeakMap();
+function pickEnvLine(s, situation, rng){
+  rng = rng || Math.random;
+  const lines = (DATA.envLines || []).filter(l => l.situation === situation &&
+    ((l.cat_req_mask & 0x7) === 0 ||
+     (catJoinedMask(s) & (l.cat_req_mask & 0x7)) === (l.cat_req_mask & 0x7)));
+  if (!lines.length) return null;
+  let bags = envBagsByState.get(s);
+  if (!bags){ bags = {}; envBagsByState.set(s, bags); }
+  if (!bags[situation] || !bags[situation].length){
+    bags[situation] = lines.map(l => l.text);
+    for (let i = bags[situation].length - 1; i > 0; i--){
+      const j = Math.floor(rng() * (i + 1));
+      [bags[situation][i], bags[situation][j]] = [bags[situation][j], bags[situation][i]];
+    }
+  }
+  return bags[situation].pop();
+}
+function envLineForDepart(s, rng){ // 出門：雨/冷(tempBand<=1)/熱(>=4)，其餘 null
+  if (weatherIsRain(s.weather.type)) return pickEnvLine(s,'kDepartRain',rng);
+  if (s.weather.tempBand <= 1) return pickEnvLine(s,'kDepartCold',rng);
+  if (s.weather.tempBand >= 4) return pickEnvLine(s,'kDepartHot',rng);
+  return null;
+}
+function envLineForReturn(s, rng){ // 回家：雨天淋濕句，其餘 null
+  return weatherIsRain(s.weather.type) ? pickEnvLine(s,'kReturnWet',rng) : null;
+}
+function envLineForHome(s, rng, now){ // 在家：清晨/深夜時段句，其餘天氣句
+  now = now || new Date(); const h = now.getHours();
+  if (h >= 5 && h < 9) return pickEnvLine(s,'kHomeDawn',rng);
+  if (h >= 22 || h < 5) return pickEnvLine(s,'kHomeNight',rng);
+  return pickEnvLine(s,'kHomeWeather',rng);
+}
 
 // ---------- 增益（cooking.cc BuffSet：同型取代、異型共存）----------
 function addBuff(s, kind, magnitude, minutes, source){
@@ -960,6 +1191,15 @@ function updateZeroStates(s){
 function tick(s, now){
   now = now || new Date();
   noteDate(s, now);
+  // 健康匯入 pending：匯入當下存檔還停在昨天（換日未結算）時先掛著，
+  // noteDate 真換日歸零後在這裡只補差額入帳，不重複計、不被歸零吃掉。
+  if (s.healthImport && s.healthImport.pending){
+    if (s.healthImport.dateKey === s.dateKey){
+      s.healthImport.pending = false;
+      const diff = (s.healthImport.steps || 0) - (s.todaySteps || 0);
+      if (diff > 0) feedSteps(s, diff);
+    } else if (s.healthImport.dateKey < s.dateKey) s.healthImport.pending = false;
+  }
   s.hourOfDay = now.getHours();
   // 小睡結算（睡滿 3 分鐘才回復）
   if (s.restUntil && now.getTime() >= s.restUntil){
@@ -979,14 +1219,14 @@ function tick(s, now){
     const f = s.decayFrac;
     if (s.sleeping){
       s.stamina = clamp(s.stamina + applyRate(f,'energy',30,seconds,false), 0, maxStamina(s));
-      s.satiety = clamp(s.satiety + applyRate(f,'hunger',8*0.25,seconds,true), 0, 100);
+      s.satiety = clamp(s.satiety + applyRate(f,'hunger',8*SHAOBO.hunger_decay_mult*0.25,seconds,true), 0, 100);
       const floor = s.sleepHungerStart > 30 ? s.sleepHungerStart - 30 : 0;
       if (s.satiety < floor){ s.satiety = floor; f.hunger = 0; }
     } else {
-      s.satiety = clamp(s.satiety + applyRate(f,'hunger',8,seconds,true), 0, 100);
-      s.mood = clamp(s.mood + applyRate(f,'mood',6,seconds,true), 0, 100);
+      s.satiety = clamp(s.satiety + applyRate(f,'hunger',8*SHAOBO.hunger_decay_mult,seconds,true), 0, 100);
+      s.mood = clamp(s.mood + applyRate(f,'mood',6*SHAOBO.mood_decay_mult,seconds,true), 0, 100);
       s.stamina = clamp(s.stamina + applyRate(f,'energy',10*SHAOBO.energy_decay_mult,seconds,true), 0, maxStamina(s));
-      if (s.satiety <= 25) s.mood = clamp(s.mood + applyRate(f,'mood',6,seconds,true), 0, 100);
+      if (s.satiety <= 25) s.mood = clamp(s.mood + applyRate(f,'mood',6*SHAOBO.mood_decay_mult,seconds,true), 0, 100);
     }
     updateZeroStates(s);
     // 清潔度 -2/小時
@@ -1052,7 +1292,6 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
   if (d.cat === 'kFood'){
     if (!d.ready_food) return { ok:false, reason:'生食材，要先料理' };
     if (s.sleeping) return { ok:false, reason:'睡著了，先叫醒他' };
-    if (s.satiety >= 100 && d.aux <= 0) return { ok:false, reason:'已經吃飽了' };
     bagRemove(s,itemId,1);
     s.satiety = clamp(s.satiety + d.power, 0, 100);
     const fav = SHAOBO.fav_foods.includes(itemId);
@@ -1117,17 +1356,21 @@ function restLeftMin(s, now){ now = now || new Date();
 
 // ---------- 安全屋 / 背包 ----------
 const SLOT_NAMES = ['床','工作台','儲藏','燈','植物','牆面'];
+function petted100(s){ // pet_.Petted() 預設100%：心情+12/體力-2，不計遞減、不給陪伴增益
+  s.mood = clamp(s.mood + 12, 0, 100);
+  s.stamina = clamp(s.stamina - 2, 0, maxStamina(s));
+  return 12; }
 function cleanHouse(s){ if (s.exploring) return { ok:false, reason:'回家才能打掃' };
   s.house.cleanliness = 100;
-  const r = pet(s); // CleanHouse 近似：心情用摸摸加成（照正本）
-  return { ok:true, msg:'打掃乾淨了', gain:r.gain }; }
+  const gain = petted100(s); // CleanHouse 照實機 Petted()，不走 pet() 遞減
+  return { ok:true, msg:'打掃乾淨了', gain }; }
 function placeDecor(s, itemId){ const d = ITEM_DEFS[itemId];
   if (!d || d.cat !== 'kDecor') return { ok:false, reason:'不是裝飾品' };
   if (bagCount(s,itemId) <= 0) return { ok:false, reason:'背包裡沒有' };
   if (d.aux < 0 || d.aux >= 6) return { ok:false, reason:'這個裝飾品沒有對應槽位' };
   if (s.house.decor[d.aux]) return { ok:false, reason:SLOT_NAMES[d.aux]+'槽已經有'+itemName(s.house.decor[d.aux])+'，先取下' };
   bagRemove(s,itemId,1); s.house.decor[d.aux] = itemId;
-  pet(s);
+  petted100(s); // PlaceDecor 照實機 Petted()，不走 pet() 遞減
   return { ok:true, msg:'放上了'+d.name, slot:d.aux }; }
 function removeDecor(s, slot){ if (slot < 0 || slot >= 6) return { ok:false, reason:'沒有這個槽位' };
   const old = s.house.decor[slot];
@@ -1151,7 +1394,7 @@ function houseInfo(s){
           cost: cost.entries.map(e=>({ item:e.item, name:itemName(e.item), count:e.count,
             have:bagCount(s,e.item) })),
           missing,
-          reason: missing.length ? '材料不足：' + missing.map(m=>m.name+' 差 '+(m.need-m.have)).join('、') : '' } };
+          reason: missing.length ? '材料不足：還差 ' + missing.reduce((a,m)=>a+(m.need-m.have),0) + ' 份材料' : '' } };
 }
 function upgradeHouse(s){ const info = houseInfo(s);
   if (!info.upgrade.can) return { ok:false, reason:info.upgrade.reason };
@@ -1169,7 +1412,7 @@ function itemUseHint(s, itemId){
   if (d.cat === 'kCatFood'){
     const fav = catList(s).filter(c => c.favFood === itemId);
     const unjoined = fav.find(c => !c.joined), joined = fav.find(c => c.joined);
-    if (unjoined) return { hint:unjoined.name+' 最愛，探索遇見牠餵了入隊（選單→貓夥伴）', panel:'cats', label:'去貓夥伴' };
+    if (unjoined) return { hint:'某隻貓的最愛，探索遇見貓時餵了入隊（選單→貓夥伴）', panel:'cats', label:'去貓夥伴' };
     if (joined) return { hint:joined.name+' 最愛，餵貓加速派遣（選單→貓夥伴）', panel:'cats', label:'去餵貓' };
     return { hint:'貓食，餵貓加速派遣（選單→貓夥伴）', panel:'cats', label:'去餵貓' };
   }
@@ -1190,7 +1433,6 @@ function bagList(s){
     if (!d){ usable = false; reason = '未知物品'; }
     else if (d.cat === 'kCatFood'){ usable = false; reason = '貓食，餵貓用'; }
     else if (d.cat === 'kFood' && !d.ready_food){ usable = false; reason = '生食材，要先料理'; }
-    else if (d.cat === 'kFood' && s.satiety >= 100 && d.aux <= 0){ usable = false; reason = '已經吃飽了'; }
     else if (d.cat === 'kMedical' && s.hp >= maxHp(s) && !s.injured){ usable = false; reason = '沒傷沒病，不用藥'; }
     else if (d.cat === 'kEquipment'){ usable = false; reason = '裝備中（自動取最強）'; }
     else if (d.cat === 'kDecor'){ usable = false; reason = '裝飾品，放安全屋用'; }
@@ -1222,7 +1464,7 @@ function recipeList(s){
       satiety:recipeSatiety(r.id), unlocked, canCook:can, missing,
       ingredients:r.ingredients.map(ing=>({ item:ing.item, name:itemName(ing.item),
         count:ing.count, have:bagCount(s,ing.item) })),
-      reason: !unlocked ? '未解鎖（到'+DATA.routeNodes[r.unlock_node].county+'探索發現）'
+      reason: !unlocked ? '未解鎖・往南探索有機會學會'
         : s.exploring ? '回家才能下廚' : s.sleeping ? '睡著了'
         : missing.length ? '缺食材：'+missing.map(m=>m.name+' 差 '+(m.need-m.have)).join('、') : '' };
   });
@@ -1233,7 +1475,7 @@ function cookRecipe(s, recipeId){
   if (s.exploring) return { ok:false, reason:'回家才能下廚' };
   if (s.sleeping) return { ok:false, reason:'睡著了，先叫醒他' };
   if (!recipeUnlocked(s, recipeId))
-    return { ok:false, reason:'食譜未解鎖（到'+DATA.routeNodes[r.unlock_node].county+'探索發現）' };
+    return { ok:false, reason:'食譜未解鎖・往南探索有機會學會' };
   const need = {}; r.ingredients.forEach(ing => { need[ing.item] = (need[ing.item]||0) + ing.count; });
   for (const id in need) if (bagCount(s,+id) < need[id])
     return { ok:false, reason:'缺食材：'+itemName(+id)+' 差 '+(need[id]-bagCount(s,+id)) };
@@ -1293,8 +1535,12 @@ function feedCat(s, catId, itemId){ // FeedCat 兩層 buff（最愛30分/一般6
   if (bagCount(s,itemId) <= 0) return { ok:false, result:'kNoItem', reason:'背包裡沒有' };
   const def = DATA.cats[catIndex(catId)];
   const liked = itemId === def.likedFoodItem;
-  if (c.hasteTier >= 2 || (c.hasteTier >= 1 && !liked))
-    return { ok:false, result:'kAlreadyFull', reason:'已經吃飽待生效了' };
+  if (c.hasteTier >= 2 || (c.hasteTier >= 1 && !liked)){
+    const full = def.reactions.find(r => r.kind === 'kFeedFull');
+    return { ok:false, result:'kAlreadyFull', reason:'已經吃飽待生效了',
+      msg: full ? full.reaction : '已經吃飽待生效了',
+      shaoboLine: full ? full.shaobo_line : null,
+      emotion: full ? full.emotion : 'kNone' }; }
   bagRemove(s,itemId,1);
   c.hasteTier = liked ? 2 : 1;
   const reaction = def.reactions.find(r => r.kind === (liked ? 'kFeedLiked' : 'kFeedNormal'));
@@ -1302,6 +1548,13 @@ function feedCat(s, catId, itemId){ // FeedCat 兩層 buff（最愛30分/一般6
     msg: reaction ? reaction.reaction : '吃完了',
     shaoboLine: reaction ? reaction.shaobo_line : null,
     emotion: reaction ? reaction.emotion : 'kNone' };
+}
+function catFeedWaiting(s, catId){ // kFeedWaiting：開飯前等飯反應（UI 餵食面板可接）
+  const c = s.cats[catId];
+  if (!c || !c.joined) return null;
+  const def = DATA.cats[catIndex(catId)];
+  const r = def && def.reactions.find(x => x.kind === 'kFeedWaiting');
+  return r ? { msg:r.reaction, shaoboLine:r.shaobo_line, emotion:r.emotion } : null;
 }
 function petCat(s, catId, part, rng){ // 摸貓反應（批八文案；part=head|back|chin|belly）
   const c = s.cats[catId];
@@ -1322,6 +1575,7 @@ function catHomeLine(s, catId, rng, now){ // 在家貓台詞（條件：雨/晴�
   if (weatherIsRain(s.weather.type)) cond |= 1;
   if (s.weather.type === 0 && h >= 12 && h < 17) cond |= 2;
   if (h >= 17 && h < 19) cond |= 4;
+  if (s.weather.type === 1 || s.weather.type === 4) cond |= 8; // 風：多雲/颱風
   if (h >= 22 || h < 5) cond |= 16;
   const pool = def.homeLines.filter(l => l.condValue === 0 || (cond & l.condValue));
   return pool.length ? pick(rng, pool).text : null;
@@ -1423,10 +1677,12 @@ function eventEligibleCtx(s, def, scene, ctx){
     if (!(ctx.catMask & (1 << c.cat_req))) return false; }
   if (c.cat_req_mask !== 0){ const m = c.cat_req_mask;
     if (m & ~0xF) return false;
-    for (let i = 0; i < 3; i++) if ((m & (1<<i)) && !(ctx.catMask & (1<<i))) return false;
-    if ((m & 0x8) && ctx.catMask === 0) return false; }
-  if ((c.cat_dispatched_blocks || scene === 'home' || scene === 'bedtime') &&
-      ctx.catDispatchedMask !== 0) return false;
+    if (m & 0x8){ if (ctx.catMask === 0) return false; } // 泛稱位：任一貓入隊
+    else if ((ctx.catMask & (m & 0x7)) !== (m & 0x7)) return false; } // 具名全到
+  { // 派遣閘只擋具名貓（cat_req ∪ mask bit0-2）被派遣時（events.cc named_mask）
+    const namedMask = (c.cat_req >= 0 ? (1 << c.cat_req) : 0) | (c.cat_req_mask & 0x7);
+    if ((c.cat_dispatched_blocks || scene === 'home' || scene === 'bedtime') &&
+        (ctx.catDispatchedMask & namedMask) !== 0) return false; }
   if (c.affection_stage_min >= 0 && ctx.affectionStage < c.affection_stage_min) return false;
   return true;
 }
@@ -1514,7 +1770,8 @@ function grantThrottled(s, itemId, count, rng){ // 事件食物發放照存量�
     const f = foodProductionFactor(s); actual = 0;
     for (let i = 0; i < count; i++) if (chance(rng, f)) actual++;
   }
-  if (actual > 0) grantLoot(s, itemId, actual);
+  // 事件獎勵直入背包：不入攜帶帳/今日掉落/收集任務（實機 GrantEventItem）
+  if (actual > 0) bagAdd(s, itemId, actual);
   return actual;
 }
 function applyEventEffect(s, effect, rng){
@@ -1533,13 +1790,17 @@ function applyEventEffect(s, effect, rng){
 }
 function eventLine(def){ return def.line_shaobo || def.line_default || def.name; }
 function eventIsStall(def){ return def.id >= 283 && def.id <= 290; }
-function stallForEvent(def){ const st = DATA.stalls.find(x => x.event_id === def.id);
-  return st ? st.id : -1; }
-function fireEvent(s, def, scene, rng){
+function stallForEvent(def){ // 事件283-290 依序對攤位0-7（generated stalls 無 event_id 欄）
+  return eventIsStall(def) ? def.id - 283 : -1; }
+const EVENT_TABLE_COUNT = DATA.events.length; // 表內 id < 此值；貓鏈/受驚為表外
+function fireEvent(s, def, scene, rng, directed){
   const ev = s.events;
-  ev.lastFired[def.id] = s.day; ev.totalFired++;
-  if (def.rarity === 'kCommon') ev.drawsSinceRare++;
-  else ev.drawsSinceRare = 0;
+  if (def.id < EVENT_TABLE_COUNT) ev.lastFired[def.id] = s.day;
+  if (!directed){ // NoteDirectedFiring：定向不增總觸發/稀有保底計數
+    ev.totalFired++;
+    if (def.rarity === 'kCommon') ev.drawsSinceRare++;
+    else ev.drawsSinceRare = 0;
+  }
   s.lastEventId = def.id;
   let letter = null;
   if (def.cond.letter_set >= 0){
@@ -1579,7 +1840,8 @@ function rollSceneEvent(s, scene, rng, now){
   const ctx = eventCtx(s, scene, now);
   const id = bagDraw(s, scene, rng, ctx);
   if (id < 0) return { fired:false, reason:'emptyPool' };
-  if (scene === 'home'){ s.events.homeEventsToday++; s.homeEventToday = s.events.homeEventsToday; }
+  if (scene === 'home'){ s.events.homeEventsToday++; s.homeEventToday = s.events.homeEventsToday;
+    s.homeCountedEventId = id; s.homeCountedDay = s.day; } // 退款只退計數的那筆
   if (scene === 'explore') s.events.cellsSinceEvent = 0;
   return fireEvent(s, EVENT_DEFS[id], scene, rng);
 }
@@ -1639,10 +1901,14 @@ function resolveEventChoice(s, idx, rng){
   if (!req.ok) return { ok:false, reason:'需要 '+req.name+' x'+req.need+'（有 '+req.have+'）' };
   s.pendingEventId = -1; s.pendingEventScene = '';
   const isStall = eventIsStall(def);
+  let eatenCatFood = 0;
   if (!isStall){ // 市集 req 只是負擔檢查，不先扣
-    if (idx === 1 && DATA.cats.some(c => c.chainEvents[1].id === def.id))
+    if (idx === 1 && DATA.cats.some(c => c.chainEvents[1].id === def.id)){
+      // ConsumeCatFood(0)：物品表序第一份貓食，吃到最愛當場入隊
+      eatenCatFood = Object.keys(s.bag).map(Number).filter(id => isCatFood(id) && s.bag[id] > 0)
+        .sort((a,b)=>a-b)[0] || 0;
       consumeRequirement(s, { requires_item:255, requires_count:1 });
-    else consumeRequirement(s, choice);
+    } else consumeRequirement(s, choice);
   }
   const out = { ok:true, id:def.id, choiceIndex:idx, result:choice.result_shaobo || choice.result_default || '',
     grants:[], letter:null, battle:null, stallId:null, affectionAdded:0, sneak:null };
@@ -1682,7 +1948,7 @@ function resolveEventChoice(s, idx, rng){
   const reward = AFFECTION_REWARDS[def.id + ':' + idx];
   if (reward) out.affectionAdded = addAffection(s,'event',reward);
   // 貓連鎖選項
-  const catRes = resolveCatChainChoice(s, def, idx, choice, rng);
+  const catRes = resolveCatChainChoice(s, def, idx, choice, rng, eatenCatFood);
   if (catRes) out.cat = catRes;
   if (isStall && idx === 0){ const stallId = stallForEvent(def);
     if (stallId >= 0){ s.pendingStall = stallId; out.stallId = stallId; } }
@@ -1690,10 +1956,11 @@ function resolveEventChoice(s, idx, rng){
     out.battle = startBattle(s, rng, { type:choice.battle_type, source:'event' });
   return out;
 }
-function dismissPendingEvent(s){ // RefundEvent：關閉待決事件卡，當日抑制、退回袋中
+function dismissPendingEvent(s){ // RefundFiring：表外事件不進冷卻/抑制、只退計數回家額度
   if (s.pendingEventId < 0) return { ok:false, reason:'沒有待決事件' };
-  const id = s.pendingEventId, scene = s.pendingEventScene;
+  const id = s.pendingEventId;
   s.pendingEventId = -1; s.pendingEventScene = '';
+  if (id >= EVENT_TABLE_COUNT) return { ok:true, id }; // 貓鏈/受驚：不抑制不清 last-fired
   s.events.lastFired[id] = 0;
   if (s.events.totalFired > 0) s.events.totalFired--;
   if (s.events.suppressedDay !== s.day){ s.events.suppressedDay = s.day; s.events.suppressed = []; }
@@ -1701,15 +1968,17 @@ function dismissPendingEvent(s){ // RefundEvent：關閉待決事件卡，當日
   const bags = sceneBags(s);
   for (const sc in bags) if (bags[sc])
     bags[sc].forEach(m => { if (m.id === id) m.drawn = false; });
-  if (scene === 'home' && s.events.homeEventsToday > 0){
-    s.events.homeEventsToday--; s.homeEventToday = s.events.homeEventsToday; }
+  if (s.homeCountedEventId === id && s.homeCountedDay === s.day){
+    if (s.events.homeEventsToday > 0) s.events.homeEventsToday--;
+    s.homeEventToday = s.events.homeEventsToday;
+    s.homeCountedEventId = -1; s.homeCountedDay = 0; }
   return { ok:true, id };
 }
 function fireDirected(s, eventId, scene, rng){
   const def = EVENT_DEFS[eventId];
   if (!def) return { fired:false, reason:'unknown' };
   markDrawnAllScenes(s, eventId);
-  return fireEvent(s, def, scene, rng);
+  return fireEvent(s, def, scene, rng, true);
 }
 function fireNodeArrivalEvent(s, node, rng){ // 到站事件 168-175（定嚮）
   rng = rng || Math.random;
@@ -1757,7 +2026,8 @@ function tryCatChainEncounter(s, rng){
     if (s.day < c.chain.min_day || s.mileageM < c.chain.min_route_meters) continue;
     if (!chance(rng, 0.10)) return null;
     s.catGapCells = 0;
-    const eventId = c.chainEvents[st.stage].id;
+    const slot = st.stage === 0 ? 0 : st.stage === 2 ? 3 : 1; // Meet/Feed/Return(3)
+    const eventId = c.chainEvents[slot].id;
     const out = fireDirected(s, eventId, 'explore', rng);
     if (st.stage === 0) st.stage = 1;
     return out;
@@ -1771,7 +2041,7 @@ function tryCatJoinAtHome(s, rng, now){
     if (st.joined || st.stage < 3) continue;
     const guaranteed = weatherIsRain(s.weather.type) || now.getTime() < s.shakenUntil;
     if (!guaranteed && !chance(rng, 0.20)) return null;
-    return fireDirected(s, c.chainEvents[3].id, 'home', rng);
+    return fireDirected(s, c.chainEvents[2].id, 'home', rng); // Join slot=2
   }
   return null;
 }
@@ -1781,21 +2051,23 @@ function joinCat(s, catId){ const st = s.cats[catId];
   s.catJoinedPending = catIndex(catId);
   return { joined:true, catId };
 }
-function resolveCatChainChoice(s, def, idx, choice, rng){
+function resolveCatChainChoice(s, def, idx, choice, rng, eatenCatFood){
   for (const c of DATA.cats){
     const stageIdx = c.chainEvents.findIndex(e => e.id === def.id);
     if (stageIdx < 0) continue;
     const st = s.cats[c.id];
     if (stageIdx === 1){ // 餵食抉擇（req 已由一般流程扣除）
       if (idx === 2) return { catId:c.id, action:'leave', stage:st.stage };
-      if (idx === 0){ st.stage = 3; st.trust = 4; return Object.assign(joinCat(s,c.id), { action:'favFed' }); }
+      if (idx === 0 || eatenCatFood === c.favFoodItem){
+        st.stage = 3; st.trust = 4;
+        return Object.assign(joinCat(s,c.id), { action:'favFed', eaten:eatenCatFood || c.favFoodItem }); }
       st.stage = 2; st.trust = Math.max(st.trust, 2);
-      return { catId:c.id, action:'fed', stage:2 };
+      return { catId:c.id, action:'fed', stage:2, eaten:eatenCatFood };
     }
-    if (stageIdx === 2) // 回來了：加入/離開
+    if (stageIdx === 3) // 回訪 Return：跟我回家/先離開（維持階段2）
       return idx === 0 ? Object.assign(joinCat(s,c.id), { action:'join' })
                        : { catId:c.id, action:'leave', stage:st.stage };
-    if (stageIdx === 3) // 回家入隊：加入/觀察
+    if (stageIdx === 2) // 回家入隊 Join：帶牠回家/先再觀察
       return idx === 0 ? Object.assign(joinCat(s,c.id), { action:'join' })
                        : { catId:c.id, action:'observe', stage:st.stage };
     return { catId:c.id, action:'meet', stage:st.stage };
@@ -1807,9 +2079,9 @@ function resolveCatChainChoice(s, def, idx, choice, rng){
 function rollLoot(s, depth, rng, bonus){ // 回 {id,count}（未入包）
   bonus = bonus == null ? lootBonus(s) : bonus;
   const EX = DATA.exploration;
-  if (depth >= 4 && chance(rng, 0.08)){ // 裁定：裝備固定8%
+  if (depth >= 4 && chance(rng, 0.08)){ // 裁定：裝備預擲8%固定1件，不吃多掉加成
     const id = pick(rng, EX.lootPools.gear);
-    return { id, count:countFor(s, id, rng, bonus) };
+    return { id, count:1 };
   }
   const r = rng(); let pool;
   if (depth >= 8) pool = r < 0.25 ? EX.lootPools.tierC : r < 0.55 ? EX.lootPools.tierB : EX.lootPools.tierA;
@@ -1847,8 +2119,10 @@ function rollBiasedLoot(s, bias, rng){ // 回 {id,count}（未入包）
   if (bias === 'kMedical') return { id:pick(rng, EX.biasedLootPools.kMedical), count:1 };
   return { id:0, count:0 };
 }
-function grantBiased(s, bias, rng){ const got = rollBiasedLoot(s, bias, rng);
-  if (got.id) grantLoot(s, got.id, got.count);
+function grantBiased(s, bias, rng, opts){ const got = rollBiasedLoot(s, bias, rng);
+  if (got.id && opts && opts.human){ // 人類交換/特殊：直入背包+今日掉落，不入攜帶/任務
+    bagAdd(s, got.id, got.count); s.today.lootItems += got.count; }
+  else if (got.id) grantLoot(s, got.id, got.count);
   return got.id ? { id:got.id, name:itemName(got.id), count:got.count } : null; }
 
 // ---------- 探索 ----------
@@ -1923,20 +2197,29 @@ function rollCell(s, rng){ // Exploration::RollCell（順序照正本）
   }
   return { kind:'calm' };
 }
-function advance(s, rng){
+function exploreNextCellSteps(s){ // explore_next_cell_steps：只補 remainder 差額
+  const missing = cellCost(s) - (s.exploreRemainder || 0);
+  return missing > 0 ? missing : 0; }
+function advance(s, rng){ // AdvanceExploreOneCell：前進鈕只補差額、恰一格
   rng = rng || Math.random;
   if (!s.exploring) return { ok:false, reason:'還沒出門探索' };
   if (s.sleeping) return { ok:false, reason:'睡著了' };
+  if (s.walkingHome) return { ok:false, reason:'正在走回家' };
+  if (s.stamina <= 0 || s.satiety <= 0) return { ok:false, reason:'狀態見底，先回家' };
   const block = pendingBlockReason(s);
   if (block) return { ok:false, reason:BLOCK_REASON_TEXT[block] };
   if (s.battle) return { ok:false, reason:'戰鬥中' };
   if (s.weather.type === 4 && s.depth >= 4)
     return { ok:false, reason:'颱風太強，深入不了（先回家或等天氣）' };
-  const cost = cellCost(s);
-  if (exploreAvail(s) < cost)
-    return { ok:false, reason:'步數不足，還差 '+(cost - exploreAvail(s))+' 步（走路累積探索步數）',
-      missing:cost - exploreAvail(s), cost };
-  s.exploreSpent += cost; s.depth++; s.bestDepth = Math.max(s.bestDepth, s.depth);
+  const cost = cellCost(s), needed = exploreNextCellSteps(s);
+  if (exploreAvail(s) < needed)
+    return { ok:false, reason:'步數不足，還差 '+(needed - exploreAvail(s))+' 步（走路累積探索步數）',
+      missing:needed - exploreAvail(s), cost, needed };
+  s.exploreSpent += needed; s.exploreRemainder = 0; // remainder 已在餵入時記帳
+  return advanceCell(s, rng, cost);
+}
+function advanceCell(s, rng, cost){ // 已付清一格成本後推進（深度+1 再擲格）
+  s.depth++; s.bestDepth = Math.max(s.bestDepth, s.depth);
   const cell = rollCell(s, rng);
   // 貓連鎖/探索事件吃掉格子內容（MaybeExploreEvent 順序照正本）
   const catEvent = tryCatChainEncounter(s, rng);
@@ -1946,6 +2229,15 @@ function advance(s, rng){
   const handled = handleCell(s, cell, rng);
   return Object.assign({ ok:true, depth:s.depth, cost, encounter:handled.kind }, handled);
 }
+const FLAVOR_LINES = [ // 橋接 kFlavorLines 15句（flavor_index 對位）
+  '遠處傳來低吼聲，還好沒被發現。','風吹過空蕩的街道，平安無事。',
+  '發現一張舊地圖，標著附近的物資點。','騎樓下還留著機車的熱氣，柱子上貼著褪色的出租紙。',
+  '檳榔攤的玻璃櫃空著，保冷箱蓋子半開，涼氣早散了。','夜市收攤後，地上還黏著糖葫蘆的糖漬和竹籤。',
+  '田邊水溝映著天光，福壽螺的粉紅卵黏在溝壁上。','早餐店鐵捲門拉到一半，煎台上還留著蔥花的焦香。',
+  '巷口柑仔店的招牌歪了，門口塑膠椅排得整整齊齊。','公車站牌被藤蔓爬滿，班次表只剩邊角還看得清。',
+  '廟口的石獅子淋過雨，腳邊積著一小灘香灰水。','騎樓天花板滴著水，正好落在便利商店的傘架旁。',
+  '河堤邊的芒草晃著，遠處橋墩下有人生過火的痕跡。','老公寓樓梯間堆著回收紙箱，牆上日曆停在很久以前。',
+  '菜市場遮雨棚下還滴水，攤位鐵架上掛著一把秤。'];
 function handleCell(s, cell, rng){
   if (cell.kind === 'horde'){ s.pendingHorde = true;
     return { kind:'horde', msg:'屍潮逼近！迎擊還是逃跑？' }; }
@@ -1963,14 +2255,17 @@ function handleCell(s, cell, rng){
   }
   if (cell.kind === 'zombie') return zombieEncounter(s, cell.zombieType, rng);
   if (cell.kind === 'flavor') return { kind:'flavor', flavorIndex:cell.flavorIndex,
-    msg:pick(rng, ['風吹過廢墟，什麼也沒有','遠處有鳥叫','地上有舊腳印','安靜得不尋常']) };
+    msg:FLAVOR_LINES[clamp(cell.flavorIndex || 0, 0, FLAVOR_LINES.length - 1)] };
   return { kind:'calm', msg:'平安前進一格' };
 }
-function feedExploreSteps(s, n, rng){ // 步數驅動前進（走路推格/走回家）
+function feedExploreSteps(s, n, rng){ // FeedSteps 探索段：chunk 餵入即記探索帳（含 remainder）
   rng = rng || Math.random;
   feedSteps(s, n);
   const results = [];
+  if (s.exploring && !s.walkingHome && !s.battle &&
+      (s.stamina <= 0 || s.satiety <= 0)) walkHomeCheck(s);
   if (s.walkingHome){
+    s.exploreSpent += n; // 緩步回家步數全額記探索帳（實機 AdvanceExplore）
     s.exploreRemainder += n;
     while (s.walkingHome && s.exploreRemainder >= 50){
       s.exploreRemainder -= 50; s.walkingHome.cellsLeft--;
@@ -1981,16 +2276,20 @@ function feedExploreSteps(s, n, rng){ // 步數驅動前進（走路推格/走�
     }
     return results;
   }
-  if (!s.exploring) return results;
-  s.exploreRemainder += n;
-  while (s.exploring && !pendingBlockReason(s) && !s.battle){
+  if (!s.exploring || s.battle || pendingBlockReason(s)) return results;
+  if (s.weather.type === 4 && s.depth >= 4) return results; // 颱風擋步不記帳
+  let left = n;
+  while (s.exploring && !pendingBlockReason(s) && !s.battle && !s.walkingHome){
     const cost = cellCost(s);
-    if (s.exploreRemainder < cost) break;
+    if (s.exploreRemainder < cost){
+      if (left <= 0) break;
+      const chunk = Math.min(left, cost - s.exploreRemainder);
+      left -= chunk; s.exploreSpent += chunk; s.exploreRemainder += chunk;
+      if (s.exploreRemainder < cost) break; // 未滿一格：remainder 已記帳保留
+    }
     s.exploreRemainder -= cost;
-    const before = s.exploreSpent;
-    const r = advance(s, rng);
-    if (!r.ok){ s.exploreRemainder += cost; break; }
-    results.push(r);
+    results.push(advanceCell(s, rng, cost));
+    if (s.weather.type === 4 && s.depth >= 4) break;
   }
   return results;
 }
@@ -2013,31 +2312,34 @@ function searchSpot(s, i, rng){
   s.stamina = clamp(s.stamina - 2, 0, maxStamina(s));
   s.noise++; spot.searched = true;
   const out = { ok:true, spot:spot.name, drops:[], outcome:'empty', msg:'翻找了一番' };
-  // 搜查場景事件（85% 閘在 rollSceneEvent 內）
+  // UseSearchPoint：事件擲完照樣擲在地食物/食譜，事件不擋（found 含事件）
   const event = rollSceneEvent(s,'search',rng);
-  if (event.fired){ out.outcome = 'event'; out.event = event; out.msg = '翻找時有動靜…';
-    return out; }
+  if (event.fired){ out.outcome = 'event'; out.event = event; out.msg = '翻找時有動靜…'; }
   // 在地食物（35% x 存量曲線）+ 在地食譜（30%）
   const node = cityIndex(s);
   if (chance(rng, 0.35 * foodProductionFactor(s))){
     const id = DATA.routeNodes[node].local_food;
     grantLoot(s, id, 1);
-    out.drops.push({ id, name:itemName(id), count:1 }); out.outcome = 'found';
+    out.drops.push({ id, name:itemName(id), count:1 });
   }
   const recipeId = DATA.routeNodes[node].recipe_id;
   if (recipeId > 0 && !recipeUnlocked(s, recipeId) && chance(rng, 0.30)){
     s.recipesUnlocked.push(recipeId); s.lastRecipeUnlocked = recipeId;
-    out.recipeUnlocked = recipeId; out.outcome = 'found';
+    out.recipeUnlocked = recipeId;
   }
-  if (out.outcome === 'found'){
-    out.msg = '找到 '+out.drops.map(d=>d.name).join('、') +
+  if (out.drops.length || out.recipeUnlocked){
+    if (!out.event) out.outcome = 'found';
+    out.msg = (out.event ? '翻找時有動靜…' : '') +
+      (out.drops.length ? '找到 '+out.drops.map(d=>d.name).join('、') : '') +
       (out.recipeUnlocked ? '，學會食譜「'+RECIPES[out.recipeUnlocked].name+'」' : '');
     return out;
   }
+  if (out.event) return out; // 有事件即 found，不再走 SpotLoot  fallback
   // SpotLoot 分支（橋接 52/10/28/10：池物品/圖鑑/空/搜查戰鬥）
   const lootOut = spotLoot(s, rng, spot.id, spot.pool);
   out.outcome = lootOut.outcome; out.drops = lootOut.drops || [];
   out.codex = lootOut.codex || null; out.battle = lootOut.battle || null;
+  out.elite = lootOut.outcome === 'elite';
   out.msg = lootOut.msg;
   return out;
 }
@@ -2059,7 +2361,11 @@ function spotLoot(s, rng, spotId, pool){
       msg: codex.newFind ? '發現新收藏：'+codex.name : '又看到'+codex.name };
   }
   if (p < 0.90) return { outcome:'empty', drops:[], msg:'翻找了一番，沒什麼收穫' };
-  const battle = startBattle(s, rng, { type:zombieTypeRoll(s.depth, rng), source:'search' });
+  const type = zombieTypeRoll(s.depth, rng);
+  if (type === 3 && s.pendingEventId < 0){ // StartSearchBattle 可選菁英迎擊方式
+    s.pendingElite = { type:3, localIndex:-1 };
+    return { outcome:'elite', drops:[], battle:null, msg:'菁英喪屍出現！迎擊方式？' }; }
+  const battle = startBattle(s, rng, { type, source:'search' });
   return { outcome:'battle', drops:[], battle, msg:'翻找時驚動了喪屍！' };
 }
 function discoverCodex(s, rng, spotId){ // DiscoverRandomIdx：75%優先未發現、親和加權
@@ -2087,9 +2393,9 @@ function codexList(s){
 }
 function codexEnemies(s){ const node = cityIndex(s);
   return DATA.enemies.map(e => { const reached = e.node <= node;
-    return { index:e.index, name: reached ? e.name : '未抵達',
-      realName:e.name, node:e.node, county:DATA.routeNodes[e.node].county,
-      human:e.human, reached, reason: reached ? '' : '未抵達',
+    return { index:e.index, name: reached ? e.name : '？？？',
+      node:e.node, county: reached ? DATA.routeNodes[e.node].county : '？？？',
+      human: reached ? e.human : false, reached, reason: reached ? '' : '還沒走到那一帶',
       artIndex: e.index <= 15 ? e.index : -1 }; });
 }
 
@@ -2168,7 +2474,7 @@ function resolveHuman(s, action, rng){
     if (!cost) return { ok:false, reason: p.needsFood ? '沒有即食食物可以交換' : '沒有材料可以交換' };
     bagRemove(s, cost.item, cost.count);
     s.pendingHuman = null;
-    const drop = grantBiased(s, enemy.loot, rng);
+    const drop = grantBiased(s, enemy.loot, rng, { human:true });
     return { ok:true, action, drop, msg:'交換完成' + (drop ? '，得到 '+drop.name : '') };
   }
   if (action === 'detour'){
@@ -2178,7 +2484,7 @@ function resolveHuman(s, action, rng){
   if (action === 'special'){
     if (!p.special) return { ok:false, reason:'這個人沒有特殊解法' };
     s.pendingHuman = null;
-    const drop = grantBiased(s, enemy.loot, rng);
+    const drop = grantBiased(s, enemy.loot, rng, { human:true });
     return { ok:true, action, drop, intel:humanIntelText(p),
       msg: p.special === 'scare' ? '虛張聲勢嚇退對方' : '幫忙搬木頭，對方給了謝禮' };
   }
@@ -2218,6 +2524,10 @@ function generateEnemy(s, type, rng, localIndex){
 }
 function startBattle(s, rng, opts){
   rng = rng || Math.random; opts = opts || {};
+  if (s.battle) return { enemy:publicEnemy(s), firstStrike:null, lose:null, already:true };
+  if (s.walkingHome || s.exhausted) // StartBattle 零狀態守衛
+    return { enemy:null, firstStrike:null, lose:null, blocked:true,
+      reason: s.walkingHome ? '正在走回家' : '累癱了' };
   const enemy = generateEnemy(s, opts.type || 0, rng, opts.localIndex);
   enemy.source = opts.source || 'explore';
   if (opts.human) enemy.human = true;
@@ -2271,12 +2581,8 @@ function battleStepAttack(s, rng, legacyEnemy){
   const hit = playerStrike(s, rng, mult);
   return Object.assign({ ok:true, dmg:hit.dmg, crit:hit.crit }, afterPlayerTurn(s, rng));
 }
-function battleAttack(s, rng, legacyEnemy){ // 相容舊 UI（舊版免費普攻；新 UI 請用步數攻擊）
-  rng = rng || Math.random;
-  if (legacyEnemy && !s.battle) return legacyBattleAttack(s, rng, legacyEnemy, false);
-  if (!s.battle) return { ok:false, reason:'不在戰鬥中' };
-  const hit = playerStrike(s, rng, 1.0);
-  return Object.assign({ ok:true, dmg:hit.dmg, crit:hit.crit }, afterPlayerTurn(s, rng));
+function battleAttack(s, rng, legacyEnemy){ // 唯一攻擊＝步數攻擊（實機 battle.h 同路徑，無免費普攻）
+  return battleStepAttack(s, rng, legacyEnemy);
 }
 function legacyBattleAttack(s, rng, enemy, stepAttack){
   if (stepAttack){
@@ -2300,7 +2606,8 @@ function battleAbility(s, rng){ // 潛變體質：回復25%上限HP，一場一�
   if (!s.battle) return { ok:false, reason:'不在戰鬥中' };
   if (s.battle.abilityUsed) return { ok:false, reason:'這場已經用過能力了' };
   s.battle.abilityUsed = true;
-  const heal = Math.floor(maxHp(s) * 25 / 100);
+  const nominal = Math.floor(maxHp(s) * 25 / 100);
+  const heal = Math.min(nominal, Math.max(0, maxHp(s) - s.hp)); // 顯示實際回復量
   s.hp = Math.min(maxHp(s), s.hp + heal);
   const counter = enemyStrike(s, rng);
   if (s.hp <= 0) return { ok:true, heal, lose:true, taken:counter.taken,
@@ -2321,8 +2628,7 @@ function battleUseItem(s, itemId, rng){
     const fav = SHAOBO.fav_foods.includes(itemId);
     s.mood = clamp(s.mood + 5 + (fav ? 5 : 0), 0, 100);
     if (d.aux > 0) s.stamina = clamp(s.stamina + d.aux, 0, maxStamina(s));
-    if (d.power >= 30) s.hp = Math.min(maxHp(s), s.hp + 5);
-    addAffection(s,'care', fav ? 2 : 1); }
+    if (d.power >= 30) s.hp = Math.min(maxHp(s), s.hp + 5); } // 戰鬥吃食物不給好感（只有用藥）
   const counter = enemyStrike(s, rng);
   if (s.hp <= 0) return { ok:true, lose:true, taken:counter.taken,
     settlement:resolveBattleLose(s) };
@@ -2380,9 +2686,43 @@ function resolveBattleWin(s, rng){
   }
   checkQuestClaims(s);
   s.exploring = s.battleReturnExploring;
-  const afterBattle = s.exploring ? rollSceneEvent(s,'afterBattle',rng) : null;
+  const afterBattle = rollSceneEvent(s,'afterBattle',rng); // 回合戰勝利一律擲25%，含在家
   return { win:true, enemyName:b.name, xp:b.xp, levels, drop, special, fledText,
     afterBattle: afterBattle && afterBattle.fired ? afterBattle : null };
+}
+function loseCarriedHalf(s){ // LoseCarriedLoot：每種掉 ceil(半)，清攜帶帳
+  const lost = [];
+  for (const id in s.carried){
+    const lose = Math.ceil(s.carried[id] / 2);
+    if (lose > 0){ const have = Math.min(lose, bagCount(s,+id));
+      if (have > 0) bagRemove(s,+id,have);
+      lost.push({ id:+id, name:itemName(+id), count:have }); }
+  }
+  s.carried = {};
+  return lost;
+}
+function dropCarriedItems(s, maxItems){ // DropCarriedItems：低 id 先掉、最多 maxItems 件
+  const lost = []; let dropped = 0;
+  const ids = Object.keys(s.carried).map(Number).sort((a,b)=>a-b);
+  for (const id of ids){
+    while ((s.carried[id] || 0) > 0 && dropped < maxItems){
+      if (bagCount(s,id) > 0){ bagRemove(s,id,1); dropped++;
+        const ex = lost.find(x => x.id === id);
+        if (ex) ex.count++; else lost.push({ id, name:itemName(id), count:1 }); }
+      else { s.carried[id]--; if (s.carried[id] <= 0) delete s.carried[id]; }
+    }
+    if (dropped >= maxItems) break;
+  }
+  return { dropped, lost };
+}
+function applyDamage(s, n){ // ApplyDamage：倒下受傷/HP=1/掉半攜帶物/強制回家
+  if (n <= 0 || s.battle) return { down:false, hp:s.hp, lost:[] };
+  s.hp -= n;
+  if (s.hp > 0) return { down:false, hp:s.hp, lost:[] };
+  s.injured = true; s.hp = 1;
+  const lost = loseCarriedHalf(s);
+  s.exploring = false; s.depth = 0; s.walkingHome = null;
+  return { down:true, hp:s.hp, lost };
 }
 function resolveBattleLose(s){
   const b = s.battle; s.battle = null;
@@ -2419,7 +2759,7 @@ function resolveHordeOffer(s, choice, rng){ // choice: shooting|escape|dodge
   }
   if (choice === 'escape'){
     s.pendingHorde = false; s.pendingHordeOffer = false;
-    return { ok:true, escape:new HordeEscape(s.depth, cityIndex(s)) };
+    return { ok:true, escape:new HordeEscape(s.depth, cityIndex(s), s) };
   }
   if (choice === 'dodge'){
     if (!s.pendingHordeOffer) return { ok:false, reason:'屍潮已經逼近，躲不開了' };
@@ -2436,14 +2776,15 @@ function stallList(s){
     const free = st.free || st.pay_item === 0;
     const usedToday = free && s.stallFreeDay === s.day && s.stallFreeUsed[st.id];
     const afford = free || bagCount(s, st.pay_item) >= st.pay_count;
-    const nodeOk = node >= st.node_req;
+    const nodeOk = node === st.node_req; // 在地攤位才可逛，他縣市灰列標地點
     return { id:st.id, name:st.name, nodeReq:st.node_req,
       county:DATA.routeNodes[st.node_req].county, game:st.game,
       payItem:st.pay_item, payName:st.pay_item ? itemName(st.pay_item) : null,
       payCount:st.pay_count, getItem:st.get_item, getName:itemName(st.get_item),
       getCount:st.get_count, bonusCount:st.bonus_count, free,
       available: nodeOk && afford && !usedToday,
-      reason: !nodeOk ? '要到'+DATA.routeNodes[st.node_req].county+'才有這攤'
+      reason: !nodeOk ? (node < st.node_req ? '還沒走到那一帶'
+        : '在'+DATA.routeNodes[st.node_req].county+'，到當地才逛得到')
         : usedToday ? '今天玩過了，明天再來'
         : !afford ? '需要 '+itemName(st.pay_item)+' x'+st.pay_count+
             '（有 '+bagCount(s,st.pay_item)+'）' : '' };
@@ -2452,6 +2793,8 @@ function stallList(s){
 function transactStall(s, stallId, gameSuccess, rng){
   const st = STALLS[stallId];
   if (!st) return { ok:false, reason:'沒有這個攤位' };
+  if (cityIndex(s) !== st.node_req)
+    return { ok:false, reason:'在'+DATA.routeNodes[st.node_req].county+'，到當地才逛得到' };
   const free = st.free || st.pay_item === 0;
   if (s.stallFreeDay !== s.day){ s.stallFreeDay = s.day; s.stallFreeUsed = {}; }
   if (free && s.stallFreeUsed[stallId])
@@ -2485,15 +2828,17 @@ function tavernIntel(s, rng){ // 酒館情報：在地權重5、通用1
   for (const t of pool){ r -= t.node_req === node ? 5 : 1; if (r < 0){ picked = t; break; } }
   return picked ? picked.text : '';
 }
-function settleTavernPour(s, success){ // 倒酒成功：四項全滿（橋接 RefillAllStats）
+function settleTavernPour(s, success){ // 酒館是探索搜查點：探索中才結算、成功日限一次
+  if (!s.exploring) return { ok:false, success:false, reason:'酒館在探索路上，出門探索時再進' };
   if (!success) return { ok:true, success:false, msg:'酒灑了，老闆笑笑沒說話' };
+  s.tavernWinDay = s.day;
   s.satiety = 100; s.mood = 100; s.stamina = maxStamina(s); s.hp = maxHp(s);
   return { ok:true, success:true, msg:'倒得漂亮，四項狀態全滿' };
 }
 
 // ---------- 車 / 開車 ----------
-const CAR_COLORS = ['原廠灰','霧面黑','軍綠','磚紅','湖水藍'];
-const CAR_DECOS = ['車頂行李架','貼紙牆','霧燈','擋泥板','戰損勳章','掛飾','台南限定彩繪'];
+const CAR_COLORS = ['退色的青瓷','鏽紅','深海藍','沙漠黃','槍鐵灰']; // 正典車色
+const CAR_DECOS = ['帆布行李捲','車窗塗鴉貼','車頭旗','後照鏡吊飾','車門爪痕貼','拼裝小尾翼','備胎罩'];
 function unlockCarDeco(s, idx){ s.car.decoMask = (s.car.decoMask | (1 << idx)) >>> 0; }
 function carInfo(s){
   return { color:s.car.color, colorName:CAR_COLORS[s.car.color],
@@ -2547,6 +2892,30 @@ function endDrive(s, rng){ // 抵達後觸發到站事件（橋接開車演出�
 function canSleep(now){ now = now || new Date();
   const h = now.getHours();
   return h >= SHAOBO.sleep_start_hour || h < SHAOBO.sleep_end_hour; }
+// 可喚醒時刻＝入睡後第一個 sleep_end_hour:00（少波07:00）。
+// 23:30入睡→隔天07:00；凌晨03:00入睡→當天07:00（照實機睡眠窗）。
+function nextWakeAt(now){
+  const c = new Date(now.getFullYear(), now.getMonth(), now.getDate(),
+    SHAOBO.sleep_end_hour, 0, 0, 0);
+  if (c.getTime() <= now.getTime()) c.setDate(c.getDate() + 1);
+  return c.getTime();
+}
+// 喚醒閘（實機 CanWakeNow）：未到早上不成立、不結算、不跳天。
+function canWake(s, now){
+  now = now || new Date();
+  if (!s.sleeping && !s.sleepSettled)
+    return { ok:false, reason:'已經醒著了', wakeAt:0 };
+  let wakeAt = s.wakeAt > 0 ? s.wakeAt
+    : (s.sleepStartedAt > 0 ? nextWakeAt(new Date(s.sleepStartedAt)) : 0);
+  if (!wakeAt){ // 舊存檔無入睡時刻：照實機睡眠窗判定
+    if (!canSleep(now)) return { ok:true, reason:'', wakeAt:0 };
+    wakeAt = nextWakeAt(now);
+  }
+  if (now.getTime() < wakeAt)
+    return { ok:false, wakeAt,
+      reason:'還沒到早上，'+SHAOBO.sleep_end_hour+':00 才能喚醒他' };
+  return { ok:true, reason:'', wakeAt };
+}
 function nightSettlement(s, now, rng){
   const summary = { day:s.day + 1, gift:[], cabinet:null, bedtimeEventId:-1 };
   s.restUntil = 0;
@@ -2589,16 +2958,19 @@ function sleep(s, now, rng){
   if (s.exploring) return { ok:false, reason:'回家才能睡覺' };
   if (s.sleeping) return { ok:false, reason:'已經睡著了' };
   s.sleeping = true; s.sleepHungerStart = s.satiety;
+  s.sleepStartedAt = now.getTime(); s.wakeAt = nextWakeAt(now);
   s.restUntil = 0;
   const summary = nightSettlement(s, now, rng);
-  return { ok:true, msg:'晚安', summary };
+  return { ok:true, msg:'晚安', summary, wakeAt:s.wakeAt };
 }
 function wake(s, now, rng){
   now = now || new Date(); rng = rng || Math.random;
-  if (!s.sleeping && !s.sleepSettled) return { ok:false, reason:'已經醒著了' };
-  let summary = s.pendingSummary;
+  const gate = canWake(s, now);
+  if (!gate.ok) return { ok:false, reason:gate.reason, wakeAt:gate.wakeAt };
+  let summary = s.pendingSummary; // 入睡已結算：只呈現摘要、不重算
   if (s.sleeping && !s.sleepSettled) summary = nightSettlement(s, now, rng);
   s.sleeping = false; s.sleepSettled = false; s.pendingSummary = null;
+  s.sleepStartedAt = 0; s.wakeAt = 0;
   s.exploring = false; s.depth = 0; s.carried = {};
   s.satiety = 100; s.mood = 100; s.stamina = maxStamina(s);
   s.hp = maxHp(s); s.injured = false; updateZeroStates(s);
@@ -2618,7 +2990,7 @@ class BalanceGame{ // 五金材料行：傾斜維持（觸控拖曳可轉 tiltMd
     if (Math.abs(tiltMdeg) > this.overMdeg){ this.state = 'kFailed'; return this.state; }
     if (Math.abs(tiltMdeg) <= this.bandMdeg) this.heldMs += dtMs;
     if (this.heldMs >= this.holdMs){ this.state = 'kSuccess'; return this.state; }
-    if (this.elapsedMs >= this.timeoutMs) this.state = 'kFailed';
+    if (this.elapsedMs > this.timeoutMs) this.state = 'kFailed'; // 逾時 >20000
     return this.state; }
   get success(){ return this.state === 'kSuccess'; }
   get done(){ return this.state !== 'kPlaying'; }
@@ -2630,6 +3002,7 @@ class TimingTapGame{ // 木材行：時機敲擊（3 中成功、最多6次）
   targetMs(){ return this.fallStartMs + this.travelMs; }
   tap(nowMs){ if (!this.falling || this.done) return 'ignored';
     if (nowMs < this.targetMs() - this.windowMs) return 'early'; // 不消耗次數
+    if (nowMs > this.targetMs() + this.windowMs) return 'late'; // 逾窗點按不消耗、由 update 判落空
     this.attempts++; this.falling = false;
     if (Math.abs(nowMs - this.targetMs()) <= this.windowMs){ this.hits++; return 'hit'; }
     return 'miss'; }
@@ -2684,7 +3057,8 @@ class PourGame{ // 熱湯/茶水攤：倒到72-88%（觸控按住=flowing）
     if (this.fillPct >= 100){ this.fillPct = 100; this.state = 'kFailed'; }
     return this.state; }
   settle(){ if (this.state !== 'kPlaying') return this.state;
-    this.state = this.fillPct >= this.bandLo && this.fillPct <= this.bandHi
+    const pct = Math.floor(this.fillPct); // 整數%判定（88.9%→88 成功）
+    this.state = pct >= this.bandLo && pct <= this.bandHi
       ? 'kSuccess' : 'kFailed'; return this.state; }
   get success(){ return this.state === 'kSuccess'; }
   get done(){ return this.state !== 'kPlaying'; }
@@ -2746,7 +3120,8 @@ class CatchBallGame{ // 陪玩丟接球（catch_ball.h；觸控點按）
     this.catchXs = [150,205,260]; this.catchY = 257; this.dropY = 354;
     this.startX = 205; this.startY = 446;
     this.state = 'kIdle'; this.thrown = 0; this.caught = 0; this.perfect = 0;
-    this.streak = 0; this.catchX = 205; this.landAtMs = 0; this.reactUntilMs = 0;
+    this.streak = 0; this.bestStreak = 0; this.catchX = 205; this.landAtMs = 0; this.reactUntilMs = 0;
+    this.flightMs = 0; this.throwStartMs = 0;
     this.lastResult = null; }
   tap(nowMs){
     if (this.state === 'kIdle'){ this.throwBall(nowMs); return 'throw'; }
@@ -2755,9 +3130,9 @@ class CatchBallGame{ // 陪玩丟接球（catch_ball.h；觸控點按）
     if (remaining > this.goodMs) return 'early';
     this.thrown++;
     if (remaining >= -this.perfectMs && remaining <= this.perfectMs){
-      this.caught++; this.perfect++; this.streak++; this.lastResult = 'perfect';
+      this.caught++; this.perfect++; this.streak++; this.bestStreak = Math.max(this.bestStreak,this.streak); this.lastResult = 'perfect';
     } else if (remaining >= -this.goodMs){
-      this.caught++; this.streak++; this.lastResult = 'good';
+      this.caught++; this.streak++; this.bestStreak = Math.max(this.bestStreak,this.streak); this.lastResult = 'good';
     } else { this.streak = 0; this.lastResult = 'miss'; }
     this.state = 'kReact'; this.reactUntilMs = nowMs + this.reactMs;
     return this.lastResult;
@@ -2768,6 +3143,7 @@ class CatchBallGame{ // 陪玩丟接球（catch_ball.h；觸控點按）
     if (this.thrown === 0 && this.caught === 0 && this.streak === 0) flight = 1600;
     else { flight = Math.max(this.minFlightMs, this.baseFlightMs - this.streak * this.streakCutMs);
       flight = Math.floor(flight * (0.92 + this.rng() * 0.16)); }
+    this.flightMs = flight; this.throwStartMs = nowMs;
     this.landAtMs = nowMs + flight; this.state = 'kFlying';
   }
   update(nowMs){
@@ -2796,8 +3172,10 @@ class ShootingGame{
     this.rng = rng || Math.random;
     this.total = (kind === 'horde' ? 14 : kind === 'elite' ? 7 : 9) + node;
     const oldTotal = (kind === 'horde' ? 8 : 5) + node; // 實機總數（經驗縮放基準）
-    this.xpScale = (oldTotal + (kind === 'elite' ? 0.5 : 0)) / this.total; // 菁英獎勵不被總數稀釋太多
-    this.baseAmmo = 30 + node + (kind === 'horde' ? 8 : kind === 'elite' ? 4 : 2);
+    this.xpScale = oldTotal / this.total; // 經驗照舊/新總數等比（菁英不另加修正）
+    // 彈藥補償照總數（HP池）等比：實機基本配給 (30+節點) × 新/舊總數，
+    // 維持每隻殭屍可用彈藥量級（同屏12強化不變、經濟平衡）
+    this.baseAmmo = Math.round((30 + node) * this.total / oldTotal);
     this.bonusAmmo = bonusAmmo || 0;
     this.ammo = this.baseAmmo + this.bonusAmmo;
     this.baseIntervalMs = kind === 'elite' ? 700 : kind === 'horde' ? 420 : 520;
@@ -2923,48 +3301,76 @@ function startShooting(s, kind, rng){
   s.shooting = { kind, startedDepth:s.depth };
   return game;
 }
-function settleShooting(s, game, rng){ // 勝利/沒子彈結算（XP、子彈扣除、戰後事件）
+function settleShooting(s, game, rng){ // SettleShoot：所有出口扣備用彈+噪音+3
   rng = rng || Math.random;
   const used = game.bonusUsed();
   if (used > 0) bagRemove(s, 30, used);
+  s.noise += 3;
   const out = { victory:game.victory, kills:game.kills, xp:game.xp,
-    bonusAmmoUsed:used, levels:0, drop:null, battle:null, afterBattle:null };
+    bonusAmmoUsed:used, levels:0, drop:null, battle:null, afterBattle:null,
+    noise:s.noise };
   s.shooting = null;
   if (game.victory){
-    s.today.kills += game.kills; s.today.battlesWon++;
-    unlockCarDeco(s, 4);
-    addAffection(s,'together', game.kind === 'elite' ? 2 : 1);
+    // 實機勝利：XP + 固定電子零件x1 直入背包；不計擊殺/勝場/好感/任務/戰後事件
     out.levels = addExp(s, game.xp);
-    const got = rollLoot(s, s.depth, rng);
-    grantLoot(s, got.id, got.count);
-    out.drop = { id:got.id, name:itemName(got.id), count:got.count };
-    checkQuestClaims(s);
-    const ab = s.exploring ? rollSceneEvent(s,'afterBattle',rng) : null;
-    out.afterBattle = ab && ab.fired ? ab : null;
+    bagAdd(s, 13, 1);
+    out.drop = { id:13, name:itemName(13), count:1 };
   } else if (game.state === 'kOutOfAmmo'){
-    const type = game.kind === 'elite' ? 3 : zombieTypeRoll(s.depth, rng);
+    const type = game.kind === 'elite' ? 3 : 0; // 非菁英一律普通戰
     out.battle = startBattle(s, rng, { type, source:'shooting' });
     out.msg = '子彈打完了，轉入近身戰';
+  } else {
+    out.fled = true; out.msg = '撤出射擊'; // 手動撤退出口同結算噪音/備用彈
   }
   return out;
 }
-function applyShootingBite(s, damage){ // 被咬 HP-5（不致死，最低1）
-  s.hp = clamp(s.hp - (damage || 5), 1, maxHp(s));
-  return { hp:s.hp };
+function fleeShooting(s, game, rng){ // ShootFlee：手動撤退（UI 按鈕待 index 批接）
+  if (game && game.state === 'kPlaying') game.state = 'kFled';
+  return settleShooting(s, game, rng);
+}
+function applyShootingBite(s, damage){ // 被咬5走 ApplyDamage：可倒下掉半攜帶物回家
+  const r = applyDamage(s, damage || 5);
+  return { hp:s.hp, down:r.down, lost:r.lost,
+    msg: r.down ? '被撲倒了…受傷撤退' : '被咬了一口！' };
 }
 
 // ---------- 屍潮逃亡 / 搖晃偵測 ----------
 class HordeEscape{
-  constructor(depth, node){ this.required = Math.min(70, 40 + Math.min(depth,10) + 2 * node);
-    this.progress = 0; this.stepRemainder = 0; this.stage = 0; }
-  feedShake(n){ this.progress += n || 1; return this.checkStage(); }
-  feedSteps(n){ const total = this.stepRemainder + n;
-    this.progress += Math.floor(total / 15); this.stepRemainder = total % 15;
+  // state 有給時結算照實機橋接：每階段推進（未逃脫）HP-2 可倒下；
+  // 逃脫掉最多2件攜帶物、安全深度=當時深度+3。無 state 為純進度（測試/UI 預覽）。
+  constructor(depth, node, state){ this.required = Math.min(70, 40 + Math.min(depth,10) + 2 * node);
+    this.progress = 0; this.stepRemainder = 0; this.stage = 0;
+    this.state = state || null; this.startDepth = depth;
+    this.settled = false; this.failed = false; this.lost = []; this.dropped = 0; }
+  feedShake(n){ if (!this.failed) this.progress += n || 1; return this.checkStage(); }
+  feedSteps(n){ if (!this.failed){ const total = this.stepRemainder + n;
+      this.progress += Math.floor(total / 15); this.stepRemainder = total % 15; }
     return this.checkStage(); }
   checkStage(){ const stage = Math.min(4, Math.floor(this.progress / this.required * 4));
     const advanced = stage > this.stage; this.stage = stage;
-    return { progress:this.progress, required:this.required, stage,
-      stageAdvanced:advanced, escaped:this.escaped }; }
+    const out = { progress:this.progress, required:this.required, stage,
+      stageAdvanced:advanced, escaped:this.escaped && !this.failed,
+      failed:this.failed, caught:this.failed, lost:this.lost, dropped:this.dropped };
+    if (!this.state || this.settled) return out;
+    const s = this.state;
+    if (advanced && !this.escaped){
+      const r = applyDamage(s, 2); // 每階段抓傷 HP-2（跳階也只扣一次，照橋接）
+      out.hpDamage = 2; out.hp = s.hp;
+      if (r.down){ this.failed = true; this.settled = true; this.lost = r.lost;
+        out.failed = out.caught = true; out.escaped = false; out.lost = r.lost;
+        out.msg = '被屍潮衝倒了…受傷撤退'; }
+      return out;
+    }
+    if (this.escaped){
+      this.settled = true;
+      s.hordeMinDepth = this.startDepth + 3; // NotifyHordeEscaped 安全深度
+      const d = dropCarriedItems(s, 2);
+      this.dropped = d.dropped; this.lost = d.lost;
+      out.dropped = d.dropped; out.lost = d.lost; out.safeDepth = s.hordeMinDepth;
+      out.msg = '衝出屍潮了！（掉了 '+d.dropped+' 件物資）';
+    }
+    return out;
+  }
   get escaped(){ return this.progress >= this.required; }
 }
 class HordeShakeCounter{ // 峰值1900/重整1250/不反應240ms
@@ -3051,7 +3457,7 @@ class StepDetector{
 // ---------- 匯出 ----------
 const PetEngine = {
   PET_DATA:DATA, SAVE_VERSION, ITEMS, ITEM_DEFS, ROUTE, CATS, CAT_IDS,
-  AFFECTION_STAGES, CODEX, WEATHERS, TEMP_BANDS, SPOT_DEFS, CAR_COLORS, CAR_DECOS,
+  AFFECTION_STAGES, CODEX, FLAVOR_LINES, WEATHERS, TEMP_BANDS, SPOT_DEFS, CAR_COLORS, CAR_DECOS,
   newState, migrate, tick, noteDate, dateKey,
   maxHp, maxStamina, cityIndex, routeInfo, mapInfo, exploreAvail, battleAvail,
   cellCost, foodStock, readyFoodStock, foodWeight, foodLootWeight,
@@ -3061,13 +3467,13 @@ const PetEngine = {
   cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
   discoverRecipeRoll, buffList, buffSum,
-  catList, feedCat, petCat, catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
+  catList, feedCat, catFeedWaiting, petCat, catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
   rollSceneEvent, pendingEventView, resolveEventChoice, dismissPendingEvent,
   startPendingEventBattle, notifyShaken, fireNodeArrivalEvent,
   fireAffectionStageEvent, lettersView, markLetterRead, eventEligible,
   pendingHumanView, resolveHuman,
   goOut, goHome, advance, feedExploreSteps, searchSpot, spotLoot, tiltPeek,
-  feedSteps, loot, rollLoot, rollBiasedLoot,
+  feedSteps, chargeHordeSteps, exploreNextCellSteps, loot, rollLoot, rollBiasedLoot,
   discoverCodex, codexList, codexEnemies,
   startBattle, battleStepAttack, battleAttack, battleAbility, battleUseItem,
   battleFlee, startPendingEliteBattle, resolveHordeOffer,
@@ -3075,10 +3481,12 @@ const PetEngine = {
   carInfo, buyCarColor, setCarColor, startDrive, endDrive,
   weatherInfo, setRealWeather, applyOpenMeteo, openMeteoUrl, clearRealWeather,
   weatherFor, temperatureFor, weatherFromWmo, tempBandFromMeanTemp,
-  questList, tomorrowQuests, canSleep, sleep, wake,
+  pickEnvLine, envLineForDepart, envLineForReturn, envLineForHome,
+  questList, tomorrowQuests, canSleep, canWake, nextWakeAt, sleep, wake,
   BalanceGame, TimingTapGame, MeasureGame, LotGame, RingTossGame, PourGame,
   TavernPour, CatchBallGame, ShootingGame, startShooting, settleShooting,
-  applyShootingBite, HordeEscape, HordeShakeCounter, ShakeReactionDetector,
+  applyShootingBite, fleeShooting, applyDamage, dropCarriedItems,
+  HordeEscape, HordeShakeCounter, ShakeReactionDetector,
   StepDetector, seededRng,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = PetEngine;
@@ -3095,6 +3503,9 @@ global.PetEngine = PetEngine;
 //   - 日期必須是今天（本機日期），過期/未來日期不入帳，避免重播舊連結刷步。
 //   - 步數取「匯入值 vs 今日已計步數」最大值，只補差額：重複匯入不重複計，
 //     感測/GPS 已計的步不會被匯入值蓋掉或重算。
+//   - 存檔還停在昨天（換日未結算、todaySteps 是昨天的）時不直接入帳：
+//     先記 pending 高水位，engine tick 真換日歸零後只補差額，
+//     避免被歸零吃掉、也避免跟昨天步數相加雙計。
 //   - 合理上限 30000 步/日（超過視為異常值截斷並註明）。
 // 純邏輯、無 DOM 依賴；feedSteps 由呼叫端注入（engine 的 feedSteps）。
 (function (global) {
@@ -3129,8 +3540,15 @@ function importHealthSteps(state, params, now, feedSteps){
   const imported = Math.min(Math.floor(num), HEALTH_STEP_CAP);
   // 記錄今日匯入高水位，防重複匯入（存檔欄位，舊存檔沒有也沒關係）
   if (!state.healthImport || state.healthImport.dateKey !== today)
-    state.healthImport = { dateKey: today, steps: 0 };
-  state.healthImport.steps = Math.max(state.healthImport.steps, imported);
+    state.healthImport = { dateKey: today, steps: 0, pending:false };
+  state.healthImport.steps = Math.max(state.healthImport.steps || 0, imported);
+  if (state.dateKey && state.dateKey !== today){
+    // 存檔日期還沒換日結算：掛 pending，等 tick 歸零後補差額（見檔頭）
+    state.healthImport.pending = true;
+    return { ok:true, added:0, imported, capped, pending:true,
+      msg:'已收到健康步數 '+imported+' 步，換日結算後會補上，不會重複計算。' };
+  }
+  state.healthImport.pending = false;
   const target = Math.max(state.todaySteps || 0, imported);
   const added = target - (state.todaySteps || 0);
   if (added > 0 && typeof feedSteps === 'function') feedSteps(state, added);
@@ -3176,6 +3594,30 @@ function checksum(str){ // FNV-1a 32-bit，偵測截斷/損壞夠用（非資安
   return ('0000000' + (h >>> 0).toString(16)).slice(-8);
 }
 function clone(o){ return o == null ? o : JSON.parse(JSON.stringify(o)); }
+// canonical JSON：key 排序後序列化，雜湊不受物件 key 順序影響
+// （migrate/雲端/Firestore 回來的 key 順序可能不同，內容相同要算相同）。
+function canonical(value){
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value && typeof value === 'object')
+    return '{' + Object.keys(value).sort()
+      .filter(k => value[k] !== undefined)
+      .map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+  return JSON.stringify(value);
+}
+// 只隨牆鐘/tick 漂移、不算「進度變更」的欄位：內容雜湊排除它們，
+// 否則每次 render tick 都算改過（revision 狂漲、雲端永遠假衝突）。
+// 排除不丟資料：快照裡的舊值與其他欄位是同一時刻的一致狀態，
+// 載入後 tick 會照 lastTickAt 把衰減補算一次，不會雙扣。
+const VOLATILE_KEYS = ['savedAt','lastTickAt','hourOfDay','decayFrac',
+  'minuteAcc','companionRecAcc','restJustDone'];
+function contentOf(state){
+  const c = clone(state);
+  VOLATILE_KEYS.forEach(k => { delete c[k]; });
+  // weather.real/syncedAt 是 runtime 真實天氣旗標（實機不入檔、載入失效），
+  // 不算進度變更，避免抓到天氣就漲 revision
+  if (c.weather){ delete c.weather.syncedAt; delete c.weather.real; }
+  return c;
+}
 function isValidState(o){
   return !!o && typeof o === 'object' && !Array.isArray(o)
     && typeof o.day === 'number' && isFinite(o.day) && o.day >= 1;
@@ -3280,8 +3722,7 @@ function createStore(opts){
   let lastError = '';
 
   function contentHash(state){
-    const c = clone(state); delete c.savedAt;
-    return checksum(JSON.stringify(c));
+    return checksum(canonical(contentOf(state)));
   }
   function persist(){
     const raw = seal(env);
@@ -3475,7 +3916,8 @@ function createStore(opts){
 }
 
 const api = { SLOT_COUNT, SLOTS_KEY, SHADOW_KEY, CORRUPT_KEY, LEGACY_KEY,
-  BACKUP_REMIND_DAYS, checksum, isValidState, summarize, summaryText,
+  BACKUP_REMIND_DAYS, checksum, canonical, contentOf, VOLATILE_KEYS,
+  isValidState, summarize, summaryText,
   encodeBackup, decodeBackup, createStore };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.SaveManager = api;
@@ -3540,20 +3982,63 @@ function sanitizeForCloud(value){
     const out = {};
     for (const k of Object.keys(value)){
       if (STRIP_KEYS.test(k)) continue;
+      if (value[k] === undefined) continue; // Firestore 不收 undefined
       out[k] = sanitizeForCloud(value[k]);
     }
     return out;
   }
   return value;
 }
+// pull/衝突選雲端時，把本機被 sanitize 剝掉的計步對帳基準補回去：
+// 雲端不存 healthImport/gps 基準，但這台的基準不能因 pull 被洗掉，
+// 否則健康匯入/GPS 對帳失去高水位（步數總量與雙帳在雲端 state 裡
+// 原樣保留，基準補回後重複匯入只補差額、不雙計）。
+function preserveLocalBaselines(localState, pulledState){
+  if (!localState || !pulledState) return pulledState;
+  for (const k of Object.keys(localState)){
+    if (!STRIP_KEYS.test(k)) continue;
+    const v = localState[k];
+    if (k === 'healthImport' && v && typeof v === 'object'){
+      // migrate 補的空基準（dateKey:'')視同沒有，本機真基準要補回去
+      if (pulledState[k] && pulledState[k].dateKey) continue;
+      if (!v.dateKey) continue; // 空基準不用補
+      const copy = JSON.parse(JSON.stringify(v));
+      // 雲端存檔日期比基準舊：換日結算後才入帳，掛 pending 防雙計/被吃
+      if (pulledState.dateKey && copy.dateKey > pulledState.dateKey)
+        copy.pending = true;
+      else if (pulledState.dateKey && copy.dateKey < pulledState.dateKey)
+        continue; // 基準已過期，丟掉不補
+      pulledState[k] = copy;
+    } else if (pulledState[k] === undefined && v !== undefined) {
+      pulledState[k] = JSON.parse(JSON.stringify(v));
+    }
+  }
+  return pulledState;
+}
 function hashString(str){ // FNV-1a（同步雜湊比對用，非資安）
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return ('0000000' + (h >>> 0).toString(16)).slice(-8);
 }
+function canonical(value){ // key 排序序列化：Firestore 回來的順序不同也算同內容
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value && typeof value === 'object')
+    return '{' + Object.keys(value).sort()
+      .filter(k => value[k] !== undefined)
+      .map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+  return JSON.stringify(value);
+}
+// 只隨牆鐘/tick 漂移的欄位不算「本機改過」：否則每次 render tick 後
+// 本機永遠 dirty，雲端有新版也永遠假衝突、pull 不進來。
+const VOLATILE_KEYS = ['savedAt','lastTickAt','hourOfDay','decayFrac',
+  'minuteAcc','companionRecAcc','restJustDone'];
 function stateHash(state){
-  const c = sanitizeForCloud(state); delete c.savedAt;
-  return hashString(JSON.stringify(c));
+  const c = sanitizeForCloud(state);
+  VOLATILE_KEYS.forEach(k => { delete c[k]; });
+  // weather.real/syncedAt 是各裝置 runtime 旗標，不入雜湊，
+  // 避免兩台天氣同步狀態不同造成假衝突/ping-pong
+  if (c.weather){ delete c.weather.syncedAt; delete c.weather.real; }
+  return hashString(canonical(c));
 }
 function summarize(state){
   if (!state || typeof state.day !== 'number') return { empty:true };
@@ -3766,9 +4251,18 @@ function createCloudSync(opts){
     if (configured() && cloudMeta().enabled && adapter.init) await adapter.init();
     return status();
   }
-  function baseFor(slot){ return cloudMeta().base[slot] || { revision:0, hash:'' }; }
-  function setBase(slot, revision, hash){
-    const c = cloudMeta(); c.base[slot] = { revision, hash };
+  // 同步基準綁 uid：換 Google 帳號後舊基準不套用到新帳號的雲端文件，
+  // 視為無基準走首次同步（兩邊都有內容就跳衝突選，絕不靜默 pull 覆蓋）。
+  // 舊版基準沒有 uid 欄位：先接受一次、下次 setBase 補上 uid（遷移相容）。
+  function baseFor(slot, uid){
+    const b = cloudMeta().base[slot];
+    if (!b) return { revision:0, hash:'' };
+    if (b.uid && uid && b.uid !== uid) return { revision:0, hash:'' };
+    return b;
+  }
+  function setBase(slot, revision, hash, uid){
+    const c = cloudMeta();
+    c.base[slot] = { revision, hash, uid:uid || (user() ? user().uid : '') };
     c.lastSyncAt = Date.now();
     opts.setMeta({ cloud:c });
   }
@@ -3779,7 +4273,7 @@ function createCloudSync(opts){
     if (!user()) return { ok:false, code:'signed-out', msg:status().text };
     const uid = user().uid;
     const localHash = stateHash(localState);
-    const base = baseFor(slot);
+    const base = baseFor(slot, uid);
     const localDirty = localHash !== base.hash;
     let remote;
     try { remote = await adapter.getDoc(uid, slot); }
@@ -3787,26 +4281,32 @@ function createCloudSync(opts){
     const remoteRev = remote ? remote.revision || 0 : 0;
     const remoteChanged = remoteRev !== base.revision;
     if (remoteChanged && localDirty && remote && stateHash(remote.state) !== localHash){
-      pendingConflict = { slot, localState:JSON.parse(JSON.stringify(localState)), remote };
+      pendingConflict = { slot, uid, localState:JSON.parse(JSON.stringify(localState)), remote };
       return { ok:false, action:'conflict', conflict:true,
         localSummary:summarize(localState), remoteSummary:summarize(remote.state),
         msg:'這台手機和雲端都有新進度，請選要保留哪一份（不會自動蓋掉）。' };
     }
     if (remoteChanged && !localDirty && remote){
       const state = opts.migrate ? opts.migrate(JSON.parse(JSON.stringify(remote.state))) : remote.state;
-      setBase(slot, remoteRev, stateHash(state));
+      preserveLocalBaselines(localState, state);
+      setBase(slot, remoteRev, stateHash(state), uid);
       return { ok:true, action:'pull', state, msg:'已從雲端拿回最新紀錄。' };
+    }
+    if (!remote && base.revision > 0 && !localDirty){
+      // 雲端文件已被刪（另一台 deleteCloud）且本機沒新進度：不要自動 push 復活
+      setBase(slot, 0, localHash, uid);
+      return { ok:true, action:'none', msg:'雲端紀錄已被刪除，這台的紀錄還在（有新進度時會再上傳）。' };
     }
     if (localDirty || !remote){
       const doc = { updatedAt:Date.now(), summary:summarize(localState),
         state:sanitizeForCloud(localState), reason:reason || 'manual' };
       try {
         const saved = await adapter.putDoc(uid, slot, doc, remoteRev);
-        setBase(slot, saved.revision, localHash);
+        setBase(slot, saved.revision, localHash, uid);
         return { ok:true, action:'push', revision:saved.revision, msg:'已同步到雲端。' };
       } catch (e) {
         if (e && e.code === 'conflict' && e.remote){
-          pendingConflict = { slot, localState:JSON.parse(JSON.stringify(localState)), remote:e.remote };
+          pendingConflict = { slot, uid, localState:JSON.parse(JSON.stringify(localState)), remote:e.remote };
           return { ok:false, action:'conflict', conflict:true,
             localSummary:summarize(localState), remoteSummary:summarize(e.remote.state),
             msg:'這台手機和雲端都有新進度，請選要保留哪一份（不會自動蓋掉）。' };
@@ -3819,17 +4319,20 @@ function createCloudSync(opts){
   async function resolveConflict(choice){
     if (!pendingConflict) return { ok:false, msg:'目前沒有待處理的衝突。' };
     const { slot, localState, remote } = pendingConflict;
+    const conflictUid = pendingConflict.uid || (user() ? user().uid : '');
     if (choice === 'remote'){
       const state = opts.migrate ? opts.migrate(JSON.parse(JSON.stringify(remote.state))) : remote.state;
-      setBase(slot, remote.revision || 0, stateHash(state));
+      preserveLocalBaselines(localState, state);
+      setBase(slot, remote.revision || 0, stateHash(state), conflictUid);
       pendingConflict = null;
       return { ok:true, action:'pull', state, msg:'保留雲端那份，這台已換成雲端進度。' };
     }
+    if (!user()) return { ok:false, msg:'雲端已登出，無法把這台的紀錄上傳。請重新登入後再選一次。' };
     // 保留這台：以雲端目前 revision 為準強制上傳（玩家已明確選擇）
     const doc = { updatedAt:Date.now(), summary:summarize(localState),
       state:sanitizeForCloud(localState), reason:'conflict-keep-local' };
     const saved = await adapter.putDoc(user().uid, slot, doc, remote.revision || 0);
-    setBase(slot, saved.revision, stateHash(localState));
+    setBase(slot, saved.revision, stateHash(localState), user().uid);
     pendingConflict = null;
     return { ok:true, action:'push', revision:saved.revision, msg:'保留這台那份，已覆蓋雲端。' };
   }
@@ -3863,7 +4366,8 @@ function createCloudSync(opts){
     setAdapter(a){ adapter = a; } }; // 測試注入 mock 用
 }
 
-const api = { FIRESTORE_RULES, sanitizeForCloud, stateHash, summarize,
+const api = { FIRESTORE_RULES, sanitizeForCloud, preserveLocalBaselines,
+  canonical, VOLATILE_KEYS, stateHash, summarize,
   generateRescueCode, normalizeRescueCode, hashRescueCode,
   createMockAdapter, createFirebaseAdapter, createCloudSync };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -4019,6 +4523,15 @@ const store=SM.createStore({storage:localStorage,
   onError:msg=>{ saveErrorMsg=msg; try{ toast(msg); }catch(e){} }});
 const loadedSave=store.load(new Date());
 let s=loadedSave.state;
+/* 真實天氣 real 旗標是 runtime 狀態（實機不入檔）：載入時若同步時間
+   超過約 2.5 小時或不是今天，視為過期退回模擬，等開局 fetch 補回，
+   不讓多日前的舊真實天氣以「真實」身分無限期生效。 */
+function expireRealWeather(st){
+  if(!st||!st.weather||!st.weather.real) return;
+  const at=st.weather.syncedAt||0, nowMs=Date.now();
+  const sameDay=at&&new Date(at).toDateString()===new Date(nowMs).toDateString();
+  if(!at||!sameDay||nowMs-at>2.5*60*60*1000) E.clearRealWeather(st); }
+expireRealWeather(s);
 const cloud=window.CloudSync.createCloudSync({
   adapter:window.AI_PET_FIREBASE_CONFIG
     ? window.CloudSync.createFirebaseAdapter(window.AI_PET_FIREBASE_CONFIG) : null,
@@ -4065,9 +4578,11 @@ let actx=null, master=null, noiseBuf=null, lastSfxAt=0;
 function ensureAudio(){ if(!prefs.sound) return null;
   try{ if(!actx){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null;
       actx=new AC(); master=actx.createGain(); master.gain.value=0.18; master.connect(actx.destination);
-      noiseBuf=actx.createBuffer(1,Math.floor(actx.sampleRate*0.5),actx.sampleRate);
-      const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+      /* noise buffer 懶建：首次 pointerdown 只建 context 解鎖，不在反饋路徑填 0.5 秒噪聲 */ }
     if(actx.state==='suspended') actx.resume(); return actx; }catch(e){ return null; } }
+function ensureNoiseBuf(){ if(!noiseBuf){ noiseBuf=actx.createBuffer(1,Math.floor(actx.sampleRate*0.5),actx.sampleRate);
+    const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  return noiseBuf; }
 function tone(f,dur,opt){ opt=opt||{}; const t0=actx.currentTime+(opt.delay||0);
   const o=actx.createOscillator(), g=actx.createGain(); o.type=opt.type||'sine';
   o.frequency.setValueAtTime(f,t0);
@@ -4076,7 +4591,7 @@ function tone(f,dur,opt){ opt=opt||{}; const t0=actx.currentTime+(opt.delay||0);
   g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
   o.connect(g); g.connect(master); o.start(t0); o.stop(t0+dur+0.02); }
 function noiseSfx(dur,opt){ opt=opt||{}; const t0=actx.currentTime+(opt.delay||0);
-  const src=actx.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+  const src=actx.createBufferSource(); src.buffer=ensureNoiseBuf(); src.loop=true;
   const f=actx.createBiquadFilter(); f.type=opt.filter||'lowpass'; f.frequency.setValueAtTime(opt.freq||800,t0);
   if(opt.slide) f.frequency.exponentialRampToValueAtTime(opt.slide,t0+dur);
   const g=actx.createGain(); g.gain.setValueAtTime(0.0001,t0);
@@ -4150,32 +4665,157 @@ const SFX={
 function sfx(name,arg){ if(!prefs.sound||!ensureAudio()) return;
   lastSfxAt=Date.now(); document.body.dataset.lastSfx=name;
   try{ if(SFX[name]) SFX[name](arg); }catch(e){} }
+/* 反饋音效延後一個 task 合成：pointerdown 同幀只做視覺/震動，先讓反饋畫出來，
+   音效節點建立不擋幀。context 已在 pointerdown 手勢內建好/resume（ensureAudio），
+   延後合成不影響 iOS 解鎖。按壓當下靜音就不排，避免開回音效後補響。 */
+function sfxSoon(name,arg){ if(!prefs.sound) return; setTimeout(()=>sfx(name,arg),0); }
 const VIBE={tap:12,deny:[30,40,30],eat:[18,30,18],pet:[14,26,14],play:[16,30,16,30,16],
   pickup:22,event:[24,40,24],encounter:[70,40,70],horde:[90,50,90,50,120],attack:38,shot:26,
   hurt:[60,40,60],victory:[30,50,30,50,70],lose:[80,60,120],flee:30,home:[24,40,24],
   sleep:20,wake:[20,40,20],scare:[50,40,50],search:18,step:14,rest:16,coin:[16,30,16],
   gunshot:22,hitthud:34,headshot:[26,30,44],killfall:[30,40,60],lowclick:10,
   bite:[80,40,80],comboup:[18,26,18],alarm:[90,50,90,50,90],rumble:120,runstep:16,heartbeat:[40,60,40],breath:12,slash:30,crit:[30,30,60],healchime:[18,30,18],smokepoof:24,pour:8,fizz:10,ding:26,spill:[50,40,50],purr:[14,20,14,20,14],meow:20,sweep:[16,30,16],city:[24,40,24],whoosh:18,zzz:10};
+/* ===== 即時反饋（2026-12-12 實測修正）=====
+   分工講清：pointerdown 只做反饋（壓下/漣漪/物件彈跳/粒子/音效/震動），
+   動作仍在 click 執行，所以不會重複觸發、面板滑動也不會誤觸。
+   唯一例外：屍潮連點鈕動作遷移到 pointerdown（連點計次不能等放開），
+   並擋掉隨後的 click 防重複；鍵盤/程式 .click() 無 pointerdown 時照常走 click。
+   灰底鈕 pointerdown 當下就抖＋講原因，隨後 click 擋掉避免重複 toast。 */
+let lastPressFx=null, suppressClickFx=null, lastPointerDownAt=0;
+const pressingEls=new Set();
+window.__pressFx={count:0,lastMs:0,maxMs:0,lastKind:''}; /* 診斷/測試 seam */
+let reducedMql=null;
+function reducedMotion(){ try{ if(!reducedMql&&window.matchMedia)
+    reducedMql=matchMedia('(prefers-reduced-motion: reduce)'); /* 快取 MQL，每次按壓不重查 */
+  return !!(reducedMql&&reducedMql.matches); }catch(e){ return false; } }
+function centeredBase(el){ return (el&&(el.id==='shaobo'||el.id==='ex-walker'||el.id==='bt-enemy'))
+  ?'translateX(-50%) ':''; }
+function pressSound(kind,el,pos){ sfxSoon(kind); /* 合成延後，視覺/震動同幀先行 */
+  if(prefs.vibrate){ if(navigator.vibrate){ try{ navigator.vibrate(VIBE[kind]||12); }catch(e){} }
+    else if(el) fxRing(el,'#ffd24d',pos); } /* iOS 無震動 API：畫面波紋替代 */
+  lastPressFx={el:el||null,kind:kind,at:Date.now()}; }
 function feedback(kind,el,arg){
+  /* pointerdown 已給過同種反饋就不要 click 再響一次/再彈一次 */
+  if(lastPressFx&&lastPressFx.kind===kind&&Date.now()-lastPressFx.at<500
+     &&(!el||!lastPressFx.el||el===lastPressFx.el||kind==='tap')) return;
   sfx(kind,arg);
   if(prefs.vibrate&&navigator.vibrate){ try{ navigator.vibrate(VIBE[kind]||14); }catch(e){} }
   const target=el||document.querySelector('main.view.open')||document.body;
+  if(!target.classList||target.classList.contains('pressing')) return;
   const cls=(kind==='hurt'||kind==='encounter'||kind==='horde'||kind==='scare'||kind==='deny')?'shaking':'popping';
-  target.classList.remove('shaking','popping'); void target.offsetWidth; target.classList.add(cls);
-  setTimeout(()=>target.classList.remove(cls),450);
+  target.classList.add(cls); setTimeout(()=>target.classList.remove(cls),260);
+  if(!reducedMotion()&&target.animate){ const base=centeredBase(target);
+    try{ target.animate(cls==='shaking'
+      ?[{transform:base+'translateX(0)'},{transform:base+'translateX(-6px)'},
+        {transform:base+'translateX(5px)'},{transform:base+'translateX(0)'}]
+      :[{transform:base+'scale(1)'},{transform:base+'scale(1.03)'},{transform:base+'scale(1)'}],
+      {duration:220,easing:'ease-out'}); }catch(e){} }
 }
 document.addEventListener('pointerdown',()=>ensureAudio(),true);
 
-/* ===== 全站回饋：漣漪/浮字/飛入背包/慶祝（不擋點擊、尊重開關） ===== */
+/* ===== 全站回饋：pointerdown 同幀反饋/浮字/飛入背包/慶祝 ===== */
+function pressObjectFor(btn){ if(!btn) return null;
+  const inside=btn.querySelector&&btn.querySelector('img'); if(inside) return inside;
+  const row=btn.closest&&btn.closest('.row');
+  const thumb=row&&row.querySelector('img.thumb'); if(thumb) return thumb;
+  if(btn.id==='btn-atk') return $('bt-enemy');
+  if(['btn-feed','btn-dyn','btn-out','btn-home','btn-advance'].indexOf(btn.id)>=0) return $('shaobo');
+  return null; }
+function bounceObject(el){ if(!el||!el.classList) return;
+  el.classList.add('press-bounce'); clearTimeout(el.__bounceTimer);
+  el.__bounceTimer=setTimeout(()=>el.classList.remove('press-bounce'),300);
+  if(reducedMotion()||!el.animate) return;
+  if(el.__pressAnim){ try{ el.__pressAnim.cancel(); }catch(e){} }
+  const base=centeredBase(el);
+  try{ el.__pressAnim=el.animate(
+    [{transform:base+'scale(.92)'},
+     {transform:base+'scale(1.07) rotate(-1.5deg)',offset:.45},
+     {transform:base+'scale(1)'}],
+    {duration:260,easing:'cubic-bezier(.2,.9,.3,1)'}); }catch(e){} }
+function shakePress(el){ el.classList.add('press-denied');
+  clearTimeout(el.__denyTimer);
+  el.__denyTimer=setTimeout(()=>el.classList.remove('press-denied'),220);
+  if(reducedMotion()||!el.animate) return;
+  const base=centeredBase(el);
+  try{ el.animate([{transform:base+'translateX(0)'},{transform:base+'translateX(-7px)'},
+    {transform:base+'translateX(6px)'},{transform:base+'translateX(-4px)'},
+    {transform:base+'translateX(0)'}],{duration:180,easing:'ease-out'}); }catch(e){} }
 document.addEventListener('pointerdown',e=>{
-  const btn=e.target.closest&&e.target.closest('button'); if(!btn) return;
-  const r=btn.getBoundingClientRect(), d=Math.max(r.width,r.height)*2.2;
-  const sp=document.createElement('span'); sp.className='ripple';
-  sp.style.width=sp.style.height=d+'px';
-  sp.style.left=(e.clientX-r.left)+'px'; sp.style.top=(e.clientY-r.top)+'px';
-  btn.appendChild(sp); setTimeout(()=>sp.remove(),480);
+  const t0=(window.performance&&performance.now)?performance.now():Date.now();
+  const tgt=e.target; if(!tgt||!tgt.closest) return;
+  if(tgt.closest('input,textarea,select,#shoot-canvas')) return; /* 射擊/拉桿有自己的即時路徑 */
+  const btn=tgt.closest('button');
+  const objEl=tgt.closest('#shaobo,#home-cat,#ex-walker,#ex-cat,#bt-enemy,img.thumb,.spot-img');
+  const el=btn||objEl; if(!el) return;
+  const rowBtn=(!btn&&objEl&&objEl.classList.contains('thumb')&&objEl.closest('.row'))
+    ?objEl.closest('.row').querySelector('button[data-act]'):null;
+  const actBtn=btn||rowBtn;
+  /* btn-start-gps 的 data-reason 是副標而非禁用，交給它自己的 click 判斷 */
+  const reason=(actBtn&&actBtn.id!=='btn-start-gps'&&actBtn.dataset)
+    ?(actBtn.dataset.reason||''):'';
+  const grey=!!reason;
+  const obj=objEl||pressObjectFor(btn);
+  let kind='tap';
+  if(grey) kind='deny';
+  else if(['shaobo','home-cat','ex-walker','ex-cat'].indexOf(el.id)>=0) kind='pet';
+  else if(el.id==='bt-enemy'||el.id==='btn-atk') kind='attack';
+  /* 先量測、後改 DOM：所有 rect 在 pressing/漣漪/彈跳寫入前讀完，
+     真機上不觸發 forced reflow；位置傳給粒子/波紋共用，不重複量。 */
+  const btnRect=btn?btn.getBoundingClientRect():null;
+  const objPos=obj?fxPos(obj):null;
+  const ringPos=(prefs.vibrate&&!navigator.vibrate&&el.id!=='btn-horde-tap')
+    ?((obj===el&&objPos)?objPos:fxPos(el)):null;
+  const hordePos=el.id==='btn-horde-tap'?fxPos(el):null;
+  lastPointerDownAt=Date.now();
+  el.classList.add('pressing'); pressingEls.add(el);
+  clearTimeout(el.__pressTimer);
+  el.__pressTimer=setTimeout(()=>{ el.classList.remove('pressing'); pressingEls.delete(el); },240);
+  if(btn){ const r=btnRect, d=Math.max(r.width,r.height)*2.2;
+    const sp=document.createElement('span'); sp.className='ripple';
+    sp.style.cssText='width:'+d+'px;height:'+d+'px;left:'+
+      ((e.clientX||r.left+r.width/2)-r.left)+'px;top:'+
+      ((e.clientY||r.top+r.height/2)-r.top)+'px';
+    btn.appendChild(sp); setTimeout(()=>sp.remove(),380); }
+  if(obj){ bounceObject(obj);
+    if(!reducedMotion()) fxParticles(obj,6,
+      grey?['#cbbfa5','#9a958c']:['#ffd24d','#fff3b0','#f0a832'],
+      {dist:54,rise:34,size:6,ms:520,pos:objPos}); } /* 沿用 FX2 粒子上限 FX_MAX */
+  if(grey){ shakePress(el); toast(reason);
+    suppressClickFx={el:actBtn||el,at:Date.now()}; }
+  if(el.id==='btn-horde-tap'){ lastPressFx={el:el,kind:'runstep',at:Date.now()};
+    suppressClickFx={el:el,at:Date.now()}; hordeProgress(1,false,hordePos); }
+  else pressSound(kind,el,ringPos);
+  if(el.dataset) el.dataset.pressFx=kind;
+  const ms=((window.performance&&performance.now)?performance.now():Date.now())-t0;
+  window.__pressFx.count++; window.__pressFx.lastMs=ms;
+  window.__pressFx.maxMs=Math.max(window.__pressFx.maxMs,ms);
+  window.__pressFx.lastKind=kind;
 },true);
-function fxPos(el){ const layer=$('fx-layer').getBoundingClientRect();
+function releasePress(e){ const tgt=e.target;
+  const el=tgt&&tgt.closest?tgt.closest(
+    'button,#shaobo,#home-cat,#ex-walker,#ex-cat,#bt-enemy,img.thumb,.spot-img'):null;
+  if(el){ el.classList.remove('pressing'); pressingEls.delete(el); } }
+document.addEventListener('pointerup',releasePress,true);
+document.addEventListener('pointercancel',releasePress,true);
+/* 擋掉已在 pointerdown 處理完的 click（灰底原因/屍潮計次）防重複；
+   物品/攤位縮圖本身可點：click 轉交同一列的按鈕（動作只跑一次） */
+document.addEventListener('click',e=>{
+  const tgt=e.target; if(!tgt||!tgt.closest) return;
+  if(suppressClickFx&&Date.now()-suppressClickFx.at<700){
+    const hit=tgt.closest('button,#shaobo,#home-cat,#ex-walker,#bt-enemy,img.thumb,.spot-img');
+    const rowBtn=(hit&&hit.classList&&hit.classList.contains('thumb')&&hit.closest('.row'))
+      ?hit.closest('.row').querySelector('button[data-act]'):null;
+    if(hit===suppressClickFx.el||rowBtn===suppressClickFx.el){
+      suppressClickFx=null; e.preventDefault(); e.stopPropagation(); return; } }
+  const thumb=tgt.closest('img.thumb');
+  if(thumb){ const row=thumb.closest('.row');
+    const b=row&&row.querySelector('button[data-act]');
+    if(b){ e.preventDefault(); e.stopPropagation(); b.click(); } }
+},true);
+let fxLayerRect=null; /* fx-layer 是 fixed inset:0，捲動不影響，只需 resize 時失效 */
+window.addEventListener('resize',()=>{ fxLayerRect=null; });
+function fxPos(el){ if(!fxLayerRect) fxLayerRect=$('fx-layer').getBoundingClientRect();
+  const layer=fxLayerRect;
   const r=el?el.getBoundingClientRect():layer;
   return {x:r.left-layer.left+r.width/2, y:r.top-layer.top+r.height/2}; }
 function floatText(el,text,color,size){
@@ -4215,13 +4855,24 @@ function catPop(el){ if(!el) return;
   setTimeout(()=>el.classList.remove('cat-popping'),540); }
 
 /* ===== FX2 全系統反饋工具（粒子有上限、動畫不擋點擊、可打斷） ===== */
-const FX_MAX=90; let fxCount=0;
+const FX_MAX=90; let fxCount=0; const fxQueue=[];
+const particlePool=[]; /* 粒子節點回收再用：連點不反覆 createElement/style 物件 churn */
 function fxLayerEl(){ return $('fx-layer'); }
-function fxAnimate(el,frames,opt){ try{ if(el.animate) el.animate(frames,opt); }catch(e){} }
-function fxAdd(node,ms){ if(fxCount>=FX_MAX){ const old=fxLayerEl().querySelector('.fx-particle,.fx-glyph,.confetti');
-    if(old){ old.remove(); fxCount--; } else return null; }
-  fxCount++; fxLayerEl().appendChild(node);
-  setTimeout(()=>{ if(node.parentNode) node.remove(); fxCount=Math.max(0,fxCount-1); },ms||1100);
+function fxAnimate(el,frames,opt){ try{ if(el.animate) return el.animate(frames,opt); }catch(e){} return null; }
+function fxRecycle(node){ if(node.className==='fx-particle'&&!node.__fxPooled&&
+    particlePool.length<FX_MAX){ node.__fxPooled=true; particlePool.push(node); } }
+function fxEvictOldest(){ const old=fxQueue.shift(); if(!old) return false;
+  if(old.__fxCounted){ old.__fxCounted=false; fxCount--;
+    if(old.parentNode) old.remove(); fxRecycle(old); }
+  return true; }
+function fxAdd(node,ms){ /* 上限淘汰走佇列，連點時不掃 DOM */
+  while(fxCount>=FX_MAX&&fxQueue.length) fxEvictOldest();
+  if(fxCount>=FX_MAX) return null;
+  node.__fxCounted=true; fxQueue.push(node); fxCount++;
+  fxLayerEl().appendChild(node);
+  setTimeout(()=>{ if(node.parentNode) node.remove();
+    const i=fxQueue.indexOf(node); if(i>=0) fxQueue.splice(i,1);
+    if(node.__fxCounted){ node.__fxCounted=false; fxCount=Math.max(0,fxCount-1); } },ms||1100);
   return node; }
 function fxFlash(color,peak,ms){ const f=$('fx-flash'); if(!f) return;
   f.style.background=color||'#fff'; f.style.transition='none'; f.style.opacity=peak||0.55;
@@ -4229,30 +4880,54 @@ function fxFlash(color,peak,ms){ const f=$('fx-flash'); if(!f) return;
 function fxVignette(kind,peak,ms){ const v=$('fx-vignette'); if(!v) return;
   v.className=kind||''; v.style.transition='none'; v.style.opacity=peak||0.9;
   requestAnimationFrame(()=>{ v.style.transition='opacity '+(ms||650)+'ms ease'; v.style.opacity=0; }); }
-function fxParticles(el,n,colors,opt){ opt=opt||{}; const p=fxPos(el);
-  for(let i=0;i<(n||14);i++){ const d=document.createElement('div'); d.className='fx-particle';
+function fxParticles(el,n,colors,opt){ if(reducedMotion()) return; opt=opt||{};
+  const p=opt.pos||fxPos(el), ms=opt.ms||900;
+  /* 批次輕量化：先淘汰騰位、cssText 一次寫入、fragment 一次 append、
+     整批共用一個移除 timer、節點回收進 pool。視覺與上限語意不變。 */
+  let want=n||14;
+  while(fxCount+want>FX_MAX&&fxQueue.length) fxEvictOldest();
+  want=Math.min(want,Math.max(0,FX_MAX-fxCount)); if(!want) return;
+  const frag=document.createDocumentFragment(), nodes=[], gens=[], dirs=[];
+  for(let i=0;i<want;i++){ const d=particlePool.pop()||document.createElement('div');
+    d.__fxPooled=false;
+    if(d.__fxAnim){ try{ d.__fxAnim.cancel(); }catch(e){} d.__fxAnim=null; }
+    d.className='fx-particle';
     const sz=(opt.size||7)*(0.6+Math.random()*0.9);
-    d.style.width=d.style.height=sz+'px';
-    d.style.background=colors[i%colors.length];
-    d.style.left=p.x+'px'; d.style.top=p.y+'px';
-    if(!fxAdd(d,opt.ms||900)) break;
+    d.style.cssText='width:'+sz+'px;height:'+sz+'px;background:'+colors[i%colors.length]+
+      ';left:'+p.x+'px;top:'+p.y+'px';
+    d.__fxCounted=true; d.__fxGen=(d.__fxGen||0)+1;
+    fxQueue.push(d); fxCount++; frag.appendChild(d); nodes.push(d); gens.push(d.__fxGen);
     const ang=Math.random()*Math.PI*2, dist=(opt.dist||86)*(0.4+Math.random()*0.9);
-    const dx=Math.cos(ang)*dist, dy=Math.sin(ang)*dist-(opt.rise||26);
-    fxAnimate(d,[{transform:'translate(-50%,-50%)',opacity:1},
-      {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.35)',opacity:0}],
-      {duration:opt.ms||900,easing:'cubic-bezier(.2,.8,.3,1)'}); } }
-function fxGlyph(el,text,color,size,ms,dy){ const p=fxPos(el);
+    dirs.push([Math.cos(ang)*dist,Math.sin(ang)*dist-(opt.rise||26)]); }
+  fxLayerEl().appendChild(frag);
+  for(let i=0;i<nodes.length;i++)
+    nodes[i].__fxAnim=fxAnimate(nodes[i],
+      [{transform:'translate(-50%,-50%)',opacity:1},
+       {transform:'translate(calc(-50% + '+dirs[i][0]+'px),calc(-50% + '+dirs[i][1]+'px)) scale(.35)',opacity:0}],
+      {duration:ms,easing:'cubic-bezier(.2,.8,.3,1)'});
+  setTimeout(()=>{ let removed=0;
+    for(let i=0;i<nodes.length;i++){ const d=nodes[i];
+      if(d.__fxGen!==gens[i]) continue; /* 已被淘汰並回收再用，舊 timer 不碰新粒子 */
+      if(d.parentNode) d.remove();
+      if(d.__fxCounted){ d.__fxCounted=false; fxCount--; removed++; }
+      fxRecycle(d); }
+    if(removed){ fxCount=Math.max(0,fxCount);
+      for(let i=fxQueue.length-1;i>=0;i--)
+        if(nodes.indexOf(fxQueue[i])>=0&&!fxQueue[i].__fxCounted) fxQueue.splice(i,1); }
+  },ms); }
+function fxGlyph(el,text,color,size,ms,dy,pos){ const p=pos||fxPos(el);
   const d=document.createElement('div'); d.className='fx-glyph'; d.textContent=text;
-  d.style.left=p.x+'px'; d.style.top=p.y+'px'; d.style.color=color||'#fff6e3';
-  d.style.fontSize=(size||20)+'px';
+  d.style.cssText='left:'+p.x+'px;top:'+p.y+'px;color:'+(color||'#fff6e3')+
+    ';font-size:'+(size||20)+'px';
   if(!fxAdd(d,ms||1150)) return;
   fxAnimate(d,[{transform:'translate(-50%,-50%) scale(.7)',opacity:0},
     {transform:'translate(-50%,-62%) scale(1.12)',opacity:1,offset:.25},
     {transform:'translate(-50%,calc(-50% - '+(dy||58)+'px)) scale(1)',opacity:0}],
     {duration:ms||1150,easing:'ease-out'}); }
-function fxRing(el,color){ const p=fxPos(el); const d=document.createElement('div');
-  d.className='fx-ring'; if(color) d.style.borderColor=color;
-  d.style.left=p.x+'px'; d.style.top=p.y+'px'; fxAdd(d,580); }
+function fxRing(el,color,pos){ const p=pos||fxPos(el); const d=document.createElement('div');
+  d.className='fx-ring';
+  d.style.cssText='left:'+p.x+'px;top:'+p.y+'px'+(color?';border-color:'+color:'');
+  fxAdd(d,580); }
 function fxHearts(el,n,broken){ for(let i=0;i<(n||5);i++)
   setTimeout(()=>fxGlyph(el,broken?'💔':'♥',broken?'#9a958c':'#ff7d9c',18+Math.random()*12,1250,86),i*110); }
 function fxStars(el,n){ fxParticles(el,n||12,['#ffd24d','#fff3b0','#f0a832'],{dist:96,rise:44,size:8});
@@ -4300,12 +4975,15 @@ function fxXpBar(xp,level){ const host=document.querySelector('main.view.open');
   host.appendChild(bar);
   requestAnimationFrame(()=>{ bar.querySelector('i').style.width='100%'; });
   setTimeout(()=>bar.remove(),2100); }
-let fxChoiceTimer=null;
-function fxPickChoice(btn,cb){ /* 高亮閃爍再結算；再點一次立刻結算（可打斷） */
-  if(btn.dataset.picked){ clearTimeout(fxChoiceTimer); btn.dataset.picked=''; cb(); return; }
+let fxChoiceTimer=null, fxChoicePending=null;
+function fxPickChoice(btn,cb){ /* 高亮 120ms 再結算；期間再點任何選項立刻結算已選的（可打斷、不吞） */
+  if(fxChoicePending){ const p=fxChoicePending; fxChoicePending=null;
+    clearTimeout(fxChoiceTimer); p.btn.dataset.picked=''; p.cb(); return; }
   btn.dataset.picked='1'; btn.classList.add('choice-picked'); feedback('tap',btn);
   fxRing(btn,'#ffd24d');
-  fxChoiceTimer=setTimeout(()=>{ btn.dataset.picked=''; cb(); },300); }
+  fxChoicePending={btn:btn,cb:cb};
+  fxChoiceTimer=setTimeout(()=>{ const p=fxChoicePending; fxChoicePending=null;
+    if(p){ p.btn.dataset.picked=''; p.cb(); } },120); }
 function fxGoodBad(good){ if(good){ fxVignette('warm',0.85,800); }
   else { fxVignette('dark',0.95,850); } }
 
@@ -4326,7 +5004,7 @@ function statFloaters(){
 /* ===== 共用 UI 小件：灰底＋原因 ===== */
 function greyAttrs(reason){ return reason?' class="grey" aria-disabled="true" data-reason="'+esc(reason)+'"':''; }
 function rowBtn(o){ // o:{img,title,sub,act,arg,reason,label,plain}
-  return '<div class="row">'+(o.img?'<img class="thumb" src="'+o.img+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')
+  return '<div class="row">'+(o.img?'<img class="thumb'+(o.imgClass?' '+o.imgClass:'')+'" src="'+o.img+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')
    +'<div class="grow"><b>'+esc(o.title)+'</b>'+(o.sub?'<br><span class="note">'+esc(o.sub)+'</span>':'')+'</div>'
    +'<button data-act="'+o.act+'" data-arg="'+esc(o.arg==null?'':o.arg)+'"'
    +(o.reason?' class="grey" aria-disabled="true" data-reason="'+esc(o.reason)+'"':(o.plain?' class="plain"':''))
@@ -4334,15 +5012,19 @@ function rowBtn(o){ // o:{img,title,sub,act,arg,reason,label,plain}
 function setGrey(btn,label,reason){ btn.classList.toggle('grey',!!reason);
   if(reason){ btn.setAttribute('aria-disabled','true'); btn.dataset.reason=reason; }
   else { btn.removeAttribute('aria-disabled'); delete btn.dataset.reason; }
+  if(btn.dataset.greyLabel===label&&(btn.dataset.greyReason||'')===(reason||'')) return;
+  btn.dataset.greyLabel=label; btn.dataset.greyReason=reason||'';
   btn.innerHTML=esc(label)+(reason?'<small>'+esc(reason)+'</small>':''); }
-function openPanel(kind,title,html){ panelKind=kind; $('panel-title').textContent=title;
-  $('panel-body').innerHTML=html; $('panel').classList.add('open'); $('panel').scrollTop=0; }
-function closePanel(){ $('panel').classList.remove('open'); panelKind=''; }
+function openPanel(kind,title,html){ const wasOpen=$('panel').classList.contains('open');
+  const sameKind=wasOpen&&panelKind===kind; panelKind=kind;
+  $('panel-title').textContent=title; $('panel-body').innerHTML=html;
+  $('panel').classList.add('open'); if(!sameKind) $('panel').scrollTop=0; }
+function closePanel(){ $('panel').classList.remove('open'); panelKind=''; pumpHomeAnims(); }
 $('panel-close').onclick=()=>{ feedback('tap'); closePanel(); };
 function refreshPanel(){ const k=panelKind; if(!k) return;
   const builders={feed:feedPanel,bag:bagPanel,cook:cookPanel,cats:catPanel,market:marketPanel,
     quests:questPanel,codex:codexPanel,map:mapPanel,car:carPanel,house:housePanel,
-    letters:lettersPanel,status:statusPanel,menu:menuPanel,weather:weatherPanel,health:healthPanel,saves:savesPanel};
+    letters:lettersPanel,status:statusPanel,menu:menuPanel,weather:weatherPanel,health:healthPanel,saves:savesPanel,settings:settingsPanel};
   if(builders[k]) builders[k](); }
 let cardOnClose=null;
 function openCard(o){ $('card-title').textContent=o.title||'';
@@ -4351,13 +5033,18 @@ function openCard(o){ $('card-title').textContent=o.title||'';
   $('card-actions').innerHTML=o.actionsHtml||'<button class="main-btn" data-act="card-ok">知道了</button>';
   cardOnClose=o.onClose||null; $('overlay-card').classList.add('open'); }
 function closeCard(){ $('overlay-card').classList.remove('open');
-  const f=cardOnClose; cardOnClose=null; if(f) f(); }
+  const f=cardOnClose; cardOnClose=null; if(f) f(); pumpHomeAnims(); }
 $('card-close').onclick=()=>{ feedback('tap'); closeCard(); };
 
-function say(t,img){ $('bubble').textContent=t; if(img) setShaobo(img); }
+let bubbleAct=null;
+let lastSayAt=0;
+function say(t,img,act){ $('bubble').textContent=t; if(img) setShaobo(img);
+  lastSayAt=Date.now();
+  bubbleAct=act||null; $('bubble').classList.toggle('need',!!act); }
 function narrate(t){ $('narrative').textContent=t; }
 let shaoboAnim=null, shaoboTransientUntil=0;
-function setShaobo(name){ $('shaobo').src=A('assets/shaobo/'+name+'.png'); }
+function setShaobo(name){ const src=A('assets/shaobo/'+name+'.png');
+  if($('shaobo').getAttribute('src')!==src) $('shaobo').src=src; }
 function playFrames(imgEl,frames,ms,done){ stopFrames();
   let i=0; imgEl.src=frames[0];
   shaoboAnim=setInterval(()=>{ i++; if(i>=frames.length){ stopFrames(); if(done)done(); return; }
@@ -4372,19 +5059,139 @@ function shaoboStateImg(){ if(s.sleeping) return 'sleep';
   return 'idle'; }
 function joinedCats(){ return E.catList(s).filter(c=>c.joined); }
 function homeCatId(){ const list=joinedCats().filter(c=>!c.away); return list.length?list[0].id:null; }
+function homeCats(){ return joinedCats().filter(c=>!c.away); } // 主畫面多貓同場（實機兩貓/三貓）
 
 /* ===== 主渲染 ===== */
 function dotColor(v,max){ const p=v/(max||100); return p>=0.5?'#7a9a5b':p>=0.25?'#e8a33d':'#c94f42'; }
-function dynAction(){ // 第二顆動態格：治療＞打掃＞玩耍＞休息＞睡覺，預設物品
-  const med=E.bagList(s).find(i=>i.cat==='medical'&&i.usable);
-  if((s.injured||s.hp<E.maxHp(s)*0.6)&&med) return {id:'heal',label:'治療',arg:med.id};
-  if(s.house.cleanliness<=50) return {id:'clean',label:'打掃'};
-  if(s.mood<70) return {id:'play',label:'玩耍'};
-  if(s.stamina<40) return {id:'rest',label:'休息'};
-  if(E.canSleep(new Date())) return {id:'sleep',label:'睡覺'};
-  return {id:'bag',label:'物品'}; }
+function pickHealMed(){ // 治療選藥照實機：藥品＞維他命＞繃帶（不是背包排序第一個）
+  const prio={21:0,22:1,20:2};
+  return E.bagList(s).filter(i=>i.cat==='medical'&&i.count>0)
+    .sort((a,b)=>((prio[a.id]==null?3:prio[a.id])-(prio[b.id]==null?3:prio[b.id]))
+      ||(b.power-a.power))[0]||null; }
+/* 動態格遲滯（實機 petui6.9 定版）：進/出門檻不同，避免在門檻邊界跳來跳去。
+   治療 受傷或HP<30%進、未受傷且HP≥45%出（無藥也出現、按了明講沒藥）；
+   打掃 清潔<50進、≥60出；玩耍 心情<35進、≥45出；休息 體力<25進、≥35出。 */
+let dynLatch={heal:false,clean:false,play:false,rest:false}, dynLatchFor=null;
+function dynAction(){ // 第二顆動態格：治療＞打掃＞玩耍＞休息＞睡覺，預設物品（實機優先序）
+  if(dynLatchFor!==s){ dynLatch={heal:false,clean:false,play:false,rest:false}; dynLatchFor=s; }
+  const hpPct=s.hp/E.maxHp(s);
+  if(s.injured||hpPct<0.30) dynLatch.heal=true;
+  else if(hpPct>=0.45) dynLatch.heal=false;
+  if(s.house.cleanliness<50) dynLatch.clean=true;
+  else if(s.house.cleanliness>=60) dynLatch.clean=false;
+  if(s.mood<35) dynLatch.play=true;
+  else if(s.mood>=45) dynLatch.play=false;
+  if(s.stamina<25) dynLatch.rest=true;
+  else if(s.stamina>=35) dynLatch.rest=false;
+  if(dynLatch.heal){ const med=pickHealMed();
+    return {id:'heal',label:'治療',arg:med?med.id:0,
+      reason:(s.injured?'受傷了':'血量偏低')+(med?'':'・背包裡沒有藥'),
+      urgent:s.injured||hpPct<0.35,
+      line:med?'傷口在抽痛。……幫我處理一下。'
+        :'傷口在抽痛。……可是背包裡沒有藥，得先弄到藥。'}; }
+  if(dynLatch.clean) return {id:'clean',label:'打掃',reason:'屋裡有點亂',
+    urgent:s.house.cleanliness<=25,line:'屋裡亂成這樣。……看不下去。'};
+  if(dynLatch.play) return {id:'play',label:'玩耍',reason:'心情有點低',
+    urgent:s.mood<35,line:'……陪我丟會兒球？'};
+  if(dynLatch.rest) return {id:'rest',label:'休息',reason:'體力快見底',
+    urgent:s.stamina<25,line:'眼睛快睜不開了。……躺一下。'};
+  if(E.canSleep(new Date())) return {id:'sleep',label:'睡覺',reason:'夜深了',
+    line:'夜深了。睡吧，明天還要走。'};
+  return {id:'bag',label:'物品',reason:'看看背包'}; }
+function needAction(){ // 氣泡主動需求：與動態鈕同源，餓了優先提醒（餵食是第一顆鈕）
+  const dyn=dynAction();
+  if(dyn.id!=='heal'&&!s.sleeping&&!s.exploring&&s.satiety<=25)
+    return {id:'feed',label:'餵食',reason:'肚子餓了',urgent:s.satiety<=10,
+      line:'肚子空了。……有吃的嗎。'};
+  return dyn.id==='bag'?null:dyn; }
+let needBubbleShown={id:'',at:0}, catLineAt=0, catLineIdx=0;
+function maybeNeedBubble(){ // 需求新產生才說、同需求冷卻 3 分鐘防洗版；面板開著/不在家先不說
+  if(!started||curView!=='home'||s.sleeping) return;
+  if($('panel').classList.contains('open')||$('overlay-card').classList.contains('open')) return;
+  const need=needAction(), now=Date.now();
+  if(need){
+    if(needBubbleShown.id===need.id&&now-needBubbleShown.at<180000) return;
+    needBubbleShown={id:need.id,at:now};
+    say(need.line,null,need.id); return; }
+  /* 無需求時家居泡泡貓台詞輪播（實機 cat_lines round-robin）：
+     在家未派遣的貓輪流、90 秒冷卻、不蓋掉剛說的話。 */
+  if(s.exploring||now-catLineAt<90000||now-lastSayAt<20000) return;
+  const cats=homeCats(); if(!cats.length) return;
+  const c=cats[catLineIdx++%cats.length];
+  const line=E.catHomeLine(s,c.id,Math.random,new Date());
+  if(line){ catLineAt=now; say(line); } }
+/* ===== 待播動畫佇列：面板動作先關面板回首頁才播，連續不遺失不重疊，
+   中途開面板/離開首頁就保留，關掉回來接著播 ===== */
+const pendingAnims=[]; let animPlaying=false;
+window.__pendingAnims=pendingAnims; /* 測試 seam */
+function queueHomeAnim(kind,data){ pendingAnims.push({kind:kind,data:data||{}}); pumpHomeAnims(); }
+function pumpHomeAnims(){ if(animPlaying||!pendingAnims.length||!started) return;
+  if(curView!=='home'||$('panel').classList.contains('open')
+     ||$('overlay-card').classList.contains('open')) return;
+  const a=pendingAnims.shift(); animPlaying=true;
+  let finished=false;
+  const done=()=>{ if(finished) return; finished=true; animPlaying=false; pumpHomeAnims(); };
+  setTimeout(done,2600); /* 保底：動畫路徑出錯也不卡佇列 */
+  try{ playHomeAnim(a,done); }catch(e){ done(); } }
+function playHomeAnim(a,done){ const d=a.data, sh=$('shaobo');
+  shaoboTransientUntil=Date.now()+1900;
+  if(a.kind==='eat'){ // 食物飛向少波→咀嚼影格→滿足浮字
+    if(d.img){ const im=document.createElement('img'); im.className='fly-food'; im.src=d.img;
+      const from=fxPos($('dock')), to=fxPos(sh);
+      im.style.left=from.x+'px'; im.style.top=(from.y-30)+'px';
+      $('fx-layer').appendChild(im);
+      requestAnimationFrame(()=>{ im.style.left=to.x+'px'; im.style.top=(to.y-46)+'px';
+        im.style.transform='translate(-50%,-50%) scale(.55)'; });
+      setTimeout(()=>im.remove(),700); }
+    feedback('eat',sh);
+    setTimeout(()=>playFrames(sh,[1,2,3,4,5,6,7,8,9].map(i=>A('assets/shaobo/eat/f'+i+'.png')),
+      165,()=>{ setShaobo(shaoboStateImg());
+        fxGlyph(sh,d.floatText||'好吃','#ffd9a0',22,1250,86);
+        if(d.fav){ fxHearts(sh,6); fxGlyph(sh,'最愛！','#ffd24d',20,1250,118); }
+        say(d.msg||'……吃飽了。','happy'); done(); }),560);
+    return; }
+  if(a.kind==='heal'){ feedback('healchime',sh);
+    fxParticles(sh,16,['#7dc46a','#c8f0a8','#fff'],{dist:74,rise:60,size:7});
+    fxGlyph(sh,'治療','#a8e063',22,1250,84); say(d.msg||'好多了。','happy');
+    setTimeout(done,950); return; }
+  if(a.kind==='clean'){ feedback('sweep',sh); fxDust($('stage')); fxSparkle(sh);
+    fxGlyph(sh,'乾淨了','#ffe9a8',20,1150,84); say(d.msg||'打掃乾淨了。','happy');
+    setTimeout(done,950); return; }
+  if(a.kind==='play'){ feedback('play',sh);
+    sh.classList.remove('play-bounce'); void sh.offsetWidth; sh.classList.add('play-bounce');
+    fxHearts(sh,5); say(d.msg||'……還不錯。','happy');
+    setTimeout(()=>{ sh.classList.remove('play-bounce'); done(); },950); return; }
+  if(a.kind==='rest'){ feedback('rest',sh);
+    fxGlyph(sh,'Z z z','#b9c4d8',24,1700,96); say(d.msg||'躺下休息一會。','sleepy');
+    setTimeout(done,950); return; }
+  if(a.kind==='catfeed'||a.kind==='catjoin'){ feedback('victory',sh); sfx('meow');
+    fxHearts(sh,7); if(a.kind==='catjoin'){ celebrate(true); toast(d.msg); }
+    say(d.line||d.msg||'貓吃得很開心。','happy');
+    setTimeout(done,1150); return; }
+  if(a.kind==='level'){ feedback('victory',sh); celebrate(true);
+    fxStars(sh,20); fxRing(sh); floatText(sh,'Lv'+d.level+'！','#ffd24d',26);
+    toast('升級了！現在 Lv'+d.level); say('變強了一點。Lv'+d.level+'。','happy');
+    setTimeout(done,1300); return; }
+  if(a.kind==='houseup'){ feedback('victory',sh); celebrate(true); fxSparkle(sh);
+    say(d.msg||'安全屋升級了。','happy'); setTimeout(done,1150); return; }
+  done(); }
 let pendingShownFor='';
-function render(){
+/* render 不擋反饋：真實點按後 120ms 內的 render 排到下一幀、多次呼叫合併成一次，
+   讓 pointerdown 反饋先畫出來；動作本身（引擎結算）仍在 click 當下同步跑，
+   連點不吞不排隊。無 pointerdown 的呼叫（排程/鍵盤/程式）同步重繪。
+   切背景/關頁前 flush，確保存檔不漏。 */
+let renderQueued=false;
+function render(){ if(Date.now()-lastPointerDownAt>120){ flushRender(); renderNow(); return; }
+  if(renderQueued) return; renderQueued=true;
+  const run=()=>{ if(!renderQueued) return; renderQueued=false; renderNow(); };
+  if(window.requestAnimationFrame) requestAnimationFrame(run); else setTimeout(run,16); }
+function flushRender(){ if(renderQueued){ renderQueued=false; renderNow(); } }
+window.__flushRender=flushRender; /* 診斷/測試 seam */
+window.__petState=()=>s; /* 測試 seam */
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) flushRender(); });
+window.addEventListener('pagehide',flushRender);
+let lastDotsHtml='';
+function renderNow(){
   E.tick(s,new Date());
   const now=new Date(), ci=E.cityIndex(s), city=E.ROUTE[ci], w=E.weatherInfo(s);
   $('day-pill').textContent='Day '+s.day;
@@ -4393,15 +5200,17 @@ function render(){
   $('top-steps').textContent=s.todaySteps+' 步';
   $('aff-stage').textContent=E.AFFECTION_STAGES[E.affectionStage(s)]+'・Lv'+s.level;
   const stats=[['飽',s.satiety,100],['心',s.mood,100],['力',s.stamina,E.maxStamina(s)],['血',s.hp,E.maxHp(s)]];
-  $('dots').innerHTML=stats.map(x=>'<span class="d"><i style="background:'+dotColor(x[1],x[2])+'"></i>'+x[0]+Math.round(x[1])+'</span>').join('');
+  const dotsHtml=stats.map(x=>'<span class="d"><i style="background:'+dotColor(x[1],x[2])+'"></i>'+x[0]+Math.round(x[1])+'</span>').join('');
+  if(dotsHtml!==lastDotsHtml){ lastDotsHtml=dotsHtml; $('dots').innerHTML=dotsHtml; }
   $('city-now').textContent=city[0];
   const next=E.ROUTE[ci+1];
-  $('city-next').textContent=next?next[0]:'台南';
+  $('city-next').textContent=next?'？？？':'終點'; // 爆雷：未抵達縣市不揭示
   $('route-fill').style.width=(next?Math.min(100,(s.mileageM-city[1])/(next[1]-city[1])*100):100)+'%';
   $('mileage').textContent='已走 '+(s.mileageM/1000).toFixed(1)+' km';
-  $('to-tainan').textContent='離台南 '+Math.max(0,300-s.mileageM/1000).toFixed(0)+' km';
+  $('to-tainan').textContent=next?'離終點 '+Math.max(0,300-s.mileageM/1000).toFixed(0)+' km':'已到終點';
   const night=now.getHours()>=19||now.getHours()<6;
-  $('home-scene').src=A('assets/scenes/home_'+CITIES[ci]+(night?'_night':'')+'.png');
+  const sceneSrc=A('assets/scenes/home_'+CITIES[ci]+(night?'_night':'')+'.png');
+  if($('home-scene').getAttribute('src')!==sceneSrc) $('home-scene').src=sceneSrc;
   $('rain-overlay').style.display=w.isRain?'block':'none';
   const src=stepSource();
   $('steps-line').textContent='今日 '+s.todaySteps+' 步'
@@ -4415,16 +5224,31 @@ function render(){
     window.__zzzAt=Date.now(); fxGlyph($('shaobo'),'Z z z','#b9c4d8',20,1900,92); sfx('zzz'); }
   if(started&&(curView==='home'||curView==='explore'))
     fxWeather(w.isRain?'rain':w.type===5?'fog':w.type===0?'sun':'none');
-  const hc=prefs.companionCat?homeCatId():null;
-  const catEl=$('home-cat');
-  if(hc&&!s.sleeping){ catEl.style.display='block'; catEl.src=catImg(hc,'idle',catFrame%8); catEl.dataset.cat=hc; }
-  else catEl.style.display='none';
+  const homeCatList=prefs.companionCat&&!s.sleeping?homeCats():[];
+  ['home-cat','home-cat2','home-cat3'].forEach((elId,i)=>{
+    const catEl=$(elId), c=homeCatList[i];
+    if(c){ catEl.style.display='block'; catEl.src=catImg(c.id,'idle',catFrame%8);
+      catEl.dataset.cat=c.id; }
+    else { catEl.style.display='none'; delete catEl.dataset.cat; } });
   // dock 灰底原因
   const feedWhy=s.sleeping?'睡著了，先叫醒他':s.exploring?'探索中，回家才能餵':'';
   setGrey($('btn-feed'),'餵食',feedWhy);
-  const dyn=dynAction(); $('btn-dyn').dataset.dyn=dyn.id; $('btn-dyn').dataset.arg=dyn.arg||'';
+  const dyn=dynAction(), dynBtn=$('btn-dyn');
   const dynWhy=s.sleeping?'睡著了，先叫醒他':'';
-  setGrey($('btn-dyn'),dyn.label,dynWhy);
+  if(dynBtn.dataset.dyn!==dyn.id&&dynBtn.dataset.dyn){ // 切換動畫
+    dynBtn.classList.remove('dyn-swap'); void dynBtn.offsetWidth;
+    dynBtn.classList.add('dyn-swap'); }
+  dynBtn.dataset.dyn=dyn.id; dynBtn.dataset.arg=dyn.arg||'';
+  dynBtn.classList.toggle('grey',!!dynWhy);
+  dynBtn.classList.toggle('dyn-urgent',!!dyn.urgent&&!dynWhy);
+  if(dynWhy){ dynBtn.setAttribute('aria-disabled','true'); dynBtn.dataset.reason=dynWhy; }
+  else { dynBtn.removeAttribute('aria-disabled'); delete dynBtn.dataset.reason; }
+  const dynHtml=esc(dyn.label)+'<small>'+esc(dynWhy||dyn.reason||'')+'</small>';
+  if(dynBtn.dataset.dynHtml!==dynHtml){ dynBtn.dataset.dynHtml=dynHtml;
+    dynBtn.innerHTML=dynHtml; }
+  const unreadLetters=E.lettersView(s).filter(l=>l.unread).length;
+  const qb=$('qb-letters'); qb.style.display=unreadLetters?'block':'none';
+  qb.textContent=unreadLetters||'';
   let outWhy='';
   if(s.sleeping) outWhy='睡著了，先叫醒他';
   else if(s.restUntil&&Date.now()<s.restUntil) outWhy='休息中，還剩 '+E.restLeftMin(s,now)+' 分鐘';
@@ -4441,16 +5265,17 @@ function render(){
   }
   prevReady=readyNow;
   $('sleep-overlay').classList.toggle('open',!!s.sleeping&&started);
+  if(s.sleeping){ const wg=E.canWake(s,new Date());
+    setGrey($('btn-wake'),'喚醒少波',wg.ok?'':wg.reason); }
   if(walkMode) $('walk-steps').textContent='今日 '+s.todaySteps+' 步';
   renderMotion();
   if(s.restJustDone){ s.restJustDone=false; feedback('wake'); say('睡滿了，體力回復。','happy'); toast('小睡 3 分鐘睡滿，體力回復'); }
-  if(s.levelUpPending>0){ const n=s.levelUpPending; s.levelUpPending=0;
-    feedback('victory'); celebrate(true); fxStars($('shaobo'),20); fxRing($('shaobo'));
-    floatText($('shaobo'),'Lv'+s.level+'！','#ffd24d',26);
-    toast('升級了！現在 Lv'+s.level); say('變強了一點。Lv'+s.level+'。','happy'); }
+  if(s.levelUpPending>0){ s.levelUpPending=0;
+    queueHomeAnim('level',{level:s.level}); }
   if(s.catJoinedPending>=0){ const c=E.catList(s)[s.catJoinedPending]; s.catJoinedPending=-1;
-    if(c){ feedback('victory'); celebrate(true); sfx('meow'); fxHearts($('shaobo'),7);
-      toast(c.name+' 入隊了！在選單「貓夥伴」派遣、餵貓'); } }
+    if(c) queueHomeAnim('catjoin',{catId:c.id,
+      msg:c.name+' 入隊了！在「貓夥伴」派遣、餵貓',
+      line:c.name+'跟上來了。……以後一起走。'}); }
   statFloaters();
   if(started&&s.dispatchReport&&!$('overlay-card').classList.contains('open')){
     const r=E.collectDispatch(s,new Date(),Math.random);
@@ -4463,6 +5288,7 @@ function render(){
   if(started&&s.nodeArrivalPending>=0&&!s.exploring&&!s.battle&&curView==='home'
      &&!$('overlay-card').classList.contains('open')&&s.pendingEventId<0){
     const node=s.nodeArrivalPending; startDriveView(node,true); }
+  maybeNeedBubble(); pumpHomeAnims();
   save();
 }
 function showView(name){ curView=name;
@@ -4471,6 +5297,7 @@ function showView(name){ curView=name;
   $('mode-label').textContent={home:s.sleeping?'睡覺中':'待機中',explore:'探索中',battle:'戰鬥中',
     shoot:'射擊中',horde:'屍潮逃亡',drive:'開車中'}[name]||'';
   if(name==='explore') startWalkAnim(); else stopWalkAnim();
+  if(name==='home') pumpHomeAnims();
 }
 function bandInfo(){ const i=Math.min(3,Math.floor(s.depth/6)); return [i,BANDS[i][0],BANDS[i][1]]; }
 let walkFrame=1, walkTimer=null, catFrame=0, prevReady=null;
@@ -4481,50 +5308,66 @@ function startWalkAnim(){ if(walkTimer) return;
   },150); }
 function stopWalkAnim(){ if(walkTimer){ clearInterval(walkTimer); walkTimer=null; } }
 setInterval(()=>{ catFrame++;
-  if(prefs.companionCat&&curView==='home'){ const hc=homeCatId();
-    if(hc&&!s.sleeping) $('home-cat').src=catImg(hc,'idle',catFrame%8); }
+  if(prefs.companionCat&&curView==='home'&&!s.sleeping)
+    ['home-cat','home-cat2','home-cat3'].forEach(elId=>{ const el=$(elId);
+      if(el.dataset.cat) el.src=catImg(el.dataset.cat,'idle',catFrame%8); });
   if(s.sleeping&&started) $('sleep-img').src=A('assets/shaobo/sleep/f'+(catFrame%6+1)+'.png');
 },420);
 
 /* ===== 面板：選單/狀態/餵食/背包/料理 ===== */
-function menuPanel(){
+function menuPanel(){ // 實機四分類全展開：照顧／出門／物品／日常（手冊三層結構）
   const can=E.canSleep(new Date()), left=E.restLeftMin(s);
   const sleepWhy=s.sleeping?'已經睡著了':s.exploring?'回家才能睡覺':can?'':'還沒到睡覺時間（23:00–07:00）';
   const playWhy=s.sleeping?'睡著了':s.exploring?'回家才能陪玩':'';
   const restWhy=s.sleeping?'睡著了':s.exploring?'回家才能休息':'';
+  const healMed=E.bagList(s).find(i=>i.cat==='medical'&&i.usable);
+  const healWhy=s.sleeping?'睡著了':s.exploring?'回家才能治療'
+    :(s.injured||s.hp<E.maxHp(s))?(healMed?'':'背包裡沒有藥'):'沒傷沒病，不用治療';
+  const cleanWhy=s.sleeping?'睡著了':s.exploring?'回家才能打掃':'';
+  const outWhy=s.sleeping?'睡著了':s.exploring?'已經在探索中':'';
   const unread=E.lettersView(s).filter(l=>l.unread).length;
+  const joined=joinedCats();
+  const metCat=E.catList(s).some(c=>c.stage>0&&!c.joined);
   const cell=(act,label,sub,why,ready)=>'<button data-act="'+act+'"'+(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':ready?' class="ready"':'')
     +'>'+label+'<small>'+esc(why||sub||'')+'</small></button>';
+  const group=(name,cells)=>'<h3 class="menu-group">'+name+'</h3><div class="menu-grid">'+cells+'</div>';
   openPanel('menu','選單',
-   '<div class="menu-grid">'
-   +cell('open-bag','背包','分類整理')
-   +cell('open-feed','餵食／料理',E.cookReady(s)?'有料理可煮！':'現煮現餵','',E.cookReady(s))
-   +cell('open-cats','貓夥伴',joinedCats().length?joinedCats().map(c=>c.name).join('、'):'還沒遇見貓')
-   +cell('open-market','市集','8 攤＋酒館')
-   +cell('open-quests','任務','每日任務')
-   +cell('open-codex','圖鑑','收藏與敵人')
-   +cell('open-map','地圖',E.routeInfo(s).county)
-   +cell('open-car','車庫／開車',E.carColorReady(s)?'車色可兌換！':E.carInfo(s).colorName,'',E.carColorReady(s))
-   +cell('open-house','安全屋',E.houseUpgradeReady(s)?'Lv'+s.house.level+'・可升級！':'Lv'+s.house.level,'',E.houseUpgradeReady(s))
-   +cell('open-letters','書信',unread?unread+' 封未讀':'')
-   +cell('open-status','詳細狀態','四狀態／增益')
-   +cell('open-weather','天氣',E.weatherInfo(s).name+'・'+weatherSource)
-   +'</div>'
-   +rowBtn({title:'陪玩丟接球',sub:'8 投一輪，抓時機點球',act:'play-open',label:'玩耍',reason:playWhy})
-   +rowBtn({title:left>0?'休息中（小睡）':'休息（小睡 3 分鐘）',
-     sub:left>0?'還剩 '+left+' 分鐘，睡滿才回復；再按取消不回復':'躺下 3 分鐘，睡滿才回復體力',
-     act:'rest',label:left>0?'取消休息':'休息',reason:restWhy})
-   +rowBtn({title:'睡覺（23:00–07:00）',sub:'睡覺＝一天結束，喚醒鈕叫醒，醒來全滿',
-     act:'sleep',label:'睡覺',reason:sleepWhy})
-   +'<h3 style="margin:16px 0 4px">計步與設定</h3>'
-   +'<div id="menu-settings"></div>'
-   +'<h3 style="margin:16px 0 4px">你的紀錄</h3>'
-   +rowBtn({title:'存檔與備份',sub:saveMenuSub(),act:'open-saves',label:'開啟'})
+    group('照顧',
+      cell('open-feed','餵食','飽食 '+Math.round(s.satiety))
+     +cell('open-cook','料理',E.cookReady(s)?'有料理可煮！':'現煮現餵','',E.cookReady(s))
+     +cell('menu-heal','治療','血量 '+Math.round(s.hp)+' / '+E.maxHp(s),healWhy,
+        !healWhy&&(s.injured||s.hp<E.maxHp(s)*0.6))
+     +cell('play-open','玩耍','丟接球・心情 '+Math.round(s.mood),playWhy)
+     +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、')
+        :metCat?'遇見過貓了':'還沒遇見貓'))
+   +group('出門',
+      cell('menu-out','探索',s.exploring?'探索中・深度 '+s.depth:E.routeInfo(s).county,outWhy)
+     +cell('open-quests','任務','每日任務')
+     +cell('open-market','市集','攤位與酒館')
+     +cell('open-car','車庫／開車',E.carColorReady(s)?'車色可兌換！':E.carInfo(s).colorName,'',E.carColorReady(s)))
+   +group('物品',
+      cell('open-bag','背包','分類整理')
+     +cell('open-cook','料理',E.cookReady(s)?'有料理可煮！':'用食材現煮','',E.cookReady(s))
+     +cell('open-equip','裝備','自動取最強')
+     +cell('open-codex','圖鑑','收藏與敵人'))
+   +group('日常',
+      cell('open-house','安全屋',E.houseUpgradeReady(s)?'Lv'+s.house.level+'・可升級！':'Lv'+s.house.level,'',E.houseUpgradeReady(s))
+     +cell('house-clean','打掃','清潔度 '+Math.round(s.house.cleanliness),cleanWhy,
+        !cleanWhy&&s.house.cleanliness<=50)
+     +cell('open-letters','書信',unread?unread+' 封未讀':'')
+     +cell('open-settings','設定','計步／音效／震動')
+     +cell('open-saves','存檔',saveMenuSub())
+     +cell('rest',left>0?'取消休息':'休息',
+        left>0?'小睡中，還剩 '+left+' 分鐘':'小睡 3 分鐘，睡滿才回復',restWhy)
+     +cell('sleep','睡覺','一天結束，醒來全滿',sleepWhy))
    +(store.shouldRemindBackup(new Date())
      ?'<p class="note">已經一陣子沒備份了。匯出備份檔或備份碼存好，換手機、清瀏覽器資料都不怕。</p>':'')
    +(!isStandalone()&&!store.meta().a2hsDismissed
-     ?'<p class="note">把遊戲加到主畫面，紀錄比較不會被瀏覽器清掉（iPhone Safari 沒加的話，7 天沒開可能清掉紀錄）。在「存檔與備份」裡有步驟。</p>':'')
+     ?'<p class="note">把遊戲加到主畫面，紀錄比較不會被瀏覽器清掉（iPhone Safari 沒加的話，7 天沒開可能清掉紀錄）。在「存檔」裡有步驟。</p>':'')
    +'<p class="note" style="text-align:center;margin-top:12px">同步至實機 6.17.77</p>');
+}
+function settingsPanel(){
+  openPanel('settings','設定','<div id="menu-settings"></div>');
   renderSettings();
 }
 function renderSettings(){
@@ -4550,8 +5393,9 @@ function renderSettings(){
   +rowBtn({title:'音效',sub:'簡單遊戲音效',act:'toggle-sound',label:prefs.sound?'開':'關'})
   +rowBtn({title:'震動回饋',sub:navigator.vibrate?'Android 真震動':'iOS Safari 沒有震動 API，用音效＋畫面晃動替代',
      act:'toggle-vibrate',label:prefs.vibrate?'開':'關'})
-  +rowBtn({title:'主畫面同伴貓',sub:'關掉只隱藏常駐貓，貓仍在隊伍、派遣照常',
-     act:'toggle-cat',label:prefs.companionCat?'開':'關'})
+  +(joinedCats().length?rowBtn({title:'主畫面同伴貓',sub:'關掉只隱藏常駐貓，貓仍在隊伍、派遣照常',
+     act:'toggle-cat',label:prefs.companionCat?'開':'關'}):'')
+  +'<p class="note">回家訊號：網頁版沒有「到家自動感應」，不會自己判斷你到家了（實機連家裡 Wi-Fi 的備案也還沒做）。步數靠感測、GPS 或捷徑匯入；iPhone 捷徑可以設「到家時」自動化執行匯入，當作到家訊號。</p>'
   +'<p class="note">'+esc(diagText())+'</p>';
 }
 /* ===== 存檔與備份面板（多格/備份/主畫面引導/雲端選配） ===== */
@@ -4566,7 +5410,7 @@ function lastBackupText(){ const t=store.meta().lastBackupAt;
   return t?'上次備份 '+new Date(t).toLocaleDateString('zh-TW'):'還沒備份過'; }
 function saveMenuSub(){ const cur=store.list()[store.activeIndex()];
   return '第 '+(store.activeIndex()+1)+' 格・'+SM.summaryText(cur.summary)+'・'+lastBackupText(); }
-function applyState(ns,msg){ s=ns; save();
+function applyState(ns,msg){ expireRealWeather(ns); s=ns; save();
   if(s.battle){ renderBattle(); showView('battle'); }
   else if(s.exploring){ showView('explore'); renderExplore(); }
   else showView('home');
@@ -4584,7 +5428,7 @@ function a2hsHtml(){
 function cloudHtml(){
   const st=cloud.status(), conf=cloud.getConflict();
   let html='<h3 style="margin:16px 0 4px">雲端同步（選配）</h3>'
-    +'<p class="note">'+esc(st.text)+'</p>'
+    +'<p class="note">'+esc(st.text)+'雲端只跟目前這一格同步，其他格切過去才會同步。</p>'
     +(cloudMsg?'<p class="note"><b>'+esc(cloudMsg)+'</b></p>':'');
   if(conf){
     html+='<p class="note"><b>兩邊都有新進度，請選保留哪一份：</b><br>'
@@ -4739,8 +5583,8 @@ function statusPanel(){
    +'<div class="row"><div class="grow"><b>步數雙帳</b><br><span class="note">今日 '+s.todaySteps+' 步・總計 '+s.totalSteps
    +' 步<br>探索帳可用 '+E.exploreAvail(s)+'（已用 '+s.exploreSpent+'）・戰鬥帳可用 '+E.battleAvail(s)+'（已用 '+s.battleSpent+'）</span></div></div>'
    +'<div class="row"><div class="grow"><b>南下里程</b><br><span class="note">'+E.routeInfo(s).county+'・已走 '
-   +(s.mileageM/1000).toFixed(1)+' km'+(E.routeInfo(s).nextCounty?'・離'+E.routeInfo(s).nextCounty+' '
-   +(E.routeInfo(s).metersToNext/1000).toFixed(1)+' km':'・已抵達台南')+'</span></div></div>'
+   +(s.mileageM/1000).toFixed(1)+' km'+(E.routeInfo(s).nextCounty?'・離下一站 '
+   +(E.routeInfo(s).metersToNext/1000).toFixed(1)+' km':'・已到終點')+'</span></div></div>'
    +'<div class="row"><div class="grow"><b>天氣</b><br><span class="note">'+E.weatherInfo(s).name+'・'
    +E.weatherInfo(s).tempName+'（'+weatherSource+'）</span></div></div>'
    +'<h3 style="margin:14px 0 4px">增益</h3>'
@@ -4760,15 +5604,20 @@ function feedPanel(){
       act:'feed-item',arg:i.id,label:'餵食',reason:i.usable?'':i.reason})).join('')
      :'<p class="note">背包裡沒有食物，出門探索找吧。</p>')
    +'<h3 style="margin:16px 0 4px">料理（現煮現餵）</h3>'
-   +recipes.map(r=>rowBtn({img:dishImg(r.id),title:r.name,
+   +recipes.map(r=>r.unlocked?rowBtn({img:dishImg(r.id),title:r.name,
       sub:'飽食 +'+r.satiety+'・'+r.buffName+' +'+r.magnitude+'（'+r.minutes+' 分）・'
         +r.ingredients.map(x=>x.name+' '+x.have+'/'+x.count).join('、'),
-      act:'cook',arg:r.id,label:'煮來吃',reason:r.canCook?'':r.reason})).join(''));
+      act:'cook',arg:r.id,label:'煮來吃',reason:r.canCook?'':r.reason})
+     :rowBtn({title:'？？？',sub:'還沒學會的料理',
+      act:'cook',arg:r.id,label:'未解鎖',reason:'未解鎖・往南探索有機會學會'})).join(''));
 }
 function cookPanel(){ feedPanel(); panelKind='cook'; }
 function bagPanel(){
+  const ownedCats=new Set(E.bagList(s).map(i=>i.cat));
   const cats=[['all','全部'],['food','食物'],['catfood','貓食'],['material','材料'],
-    ['medical','醫療'],['ammo','彈藥'],['equipment','裝備'],['decor','裝飾']];
+    ['medical','醫療'],['ammo','彈藥'],['equipment','裝備'],['decor','裝飾']]
+    .filter(c=>c[0]==='all'||ownedCats.has(c[0])); // 爆雷：沒拿到的分類不顯示
+  if(!cats.some(c=>c[0]===bagFilter)) bagFilter='all';
   const items=E.bagList(s).filter(i=>bagFilter==='all'||i.cat===bagFilter);
   openPanel('bag','背包',
     '<div class="tabs">'+cats.map(c=>'<button data-act="bag-filter" data-arg="'+c[0]+'"'
@@ -4793,13 +5642,15 @@ function catPanel(){
     '<p class="note">貓永遠是同伴，不當主控。探索遇見貓→餵牠最愛的食物→入隊；入隊後可派遣探索、餵貓加速。</p>'
    +(report?rowBtn({title:'派遣報告待領',sub:'點領取看帶回什麼',act:'dispatch-collect',label:'領報告'}):'')
    +cats.map(c=>{
+     const met=c.joined||c.stage>0; // 爆雷：未遇見不顯示名字/最愛/圖
+     if(!met) return '<div class="row"><div class="grow"><b>？？？</b>'
+       +'<br><span class="note">還沒遇見的貓。往南探索，有機會碰上。</span></div></div>';
      let h='<div class="row"><img class="thumb" src="'+catImg(c.id,c.joined?'idle':'sleepy',0)+'" alt="">'
-       +'<div class="grow"><b>'+esc(c.name)+'</b> '+(c.joined?'（已入隊）':'（未入隊）')
+       +'<div class="grow"><b>'+esc(c.name)+'</b> '+(c.joined?'（已入隊）':'（遇見過，還沒入隊）')
        +'<br><span class="note">最愛：'+esc(c.favFoodName)
        +(c.joined?'・體力 '+Math.round(c.energy)+'・HP '+Math.round(c.hp)+'/'+c.maxHp
            +(c.away?'・派遣中，還剩 '+c.dispatchMinutesLeft+' 分鐘':'')
-         :'・第 '+c.chainMinDay+' 天、里程 '+(c.chainMinMeters/1000)+' km 後，探索有機會遇見'
-           +(c.stage>0?'・已遇見（階段 '+c.stage+'/3）':''))
+         :'・餵最愛的食物，牠就會跟上來')
        +'</span></div></div>';
      if(c.joined){
        h+=rowBtn({title:'餵 '+c.name,sub:'貓食加速派遣（最愛加速最多）',act:'cat-feed-open',arg:c.id,
@@ -4811,12 +5662,12 @@ function catPanel(){
        h+=rowBtn({title:'派遣探索',sub:'約 2 小時（餵貓可加速到 1 小時／30 分），帶回物資',
          act:'cat-dispatch',arg:c.id,label:'派遣',reason:c.canDispatch?'':c.dispatchReason});
      } else {
-       h+=rowBtn({title:'餵貓／派遣',sub:'先在探索遇見牠，餵最愛的'+c.favFoodName+'入隊',
-         act:'cat-feed-open',arg:c.id,label:'餵貓',reason:'還沒入隊，先探索遇見牠'});
+       h+=rowBtn({title:'餵貓／派遣',sub:'先餵最愛的'+c.favFoodName+'入隊',
+         act:'cat-feed-open',arg:c.id,label:'餵貓',reason:'還沒入隊，先餵最愛的食物'});
      }
      return h; }).join('')
-   +rowBtn({title:'主畫面同伴貓',sub:'關掉只隱藏常駐貓，派遣照常',act:'toggle-cat',
-     label:prefs.companionCat?'開':'關'}));
+   +(joinedCats().length?rowBtn({title:'主畫面同伴貓',sub:'關掉只隱藏常駐貓，派遣照常',act:'toggle-cat',
+     label:prefs.companionCat?'開':'關'}):''));
 }
 function catFeedPanel(catId){
   const c=E.catList(s).find(x=>x.id===catId);
@@ -4830,25 +5681,38 @@ function catFeedPanel(catId){
 }
 const GAME_LABEL={kTiltBalance:'傾斜保持',kTimingCatch:'時機敲擊',kDragMeasure:'拖曳量布',
   kShakeLot:'搖籤筒',kRingToss:'套圈圈',kTimingFlip:'時機翻面',kTiltPour:'倒湯',kPickupPour:'倒茶'};
+/* 酒館 gating（實機是探索搜查點；網頁搜查點池未移植前先做引擎外最小 gating）：
+   探索中才進得去、倒酒成功每天限一次（s.tavernWinDay 記遊戲日）。 */
+function tavernGateReason(){
+  if(s.sleeping) return '睡著了';
+  if(s.tavernWinDay===s.day) return '今天已經喝過了，明天再來';
+  if(!s.exploring) return '酒館在探索路上，出門探索時再進';
+  return ''; }
 function marketPanel(){
-  const stalls=E.stallList(s);
+  const stalls=E.stallList(s), node=E.cityIndex(s);
   openPanel('market','市集',
-    '<p class="note">8 個攤位隨南下里程解鎖。玩小遊戲，成功多拿一份；免費攤每天一次。</p>'
-   +rowBtn({img:A('assets/spots/tavern.png'),title:'酒館',sub:'倒酒挑戰成功四項全滿；也可以聽情報',
-     act:'tavern-open',label:'進酒館',reason:s.sleeping?'睡著了':''})
-   +stalls.map(st=>rowBtn({img:A('assets/spots/stall.png'),title:st.name+'（'+st.county+'）',
+    '<p class="note">攤位隨南下里程陸續遇見，只有當地攤位逛得到（他縣市灰列標地點）。玩小遊戲，成功多拿一份；免費攤每天一次。酒館在探索路上，探索中才進得去。</p>'
+   +rowBtn({img:A('assets/spots/tavern.png'),title:'酒館',sub:'倒酒挑戰成功四項全滿（每天限成功一次）；也可以聽情報',
+     act:'tavern-open',label:'進酒館',reason:tavernGateReason()})
+   +stalls.map(st=>st.nodeReq>node // 爆雷：未解鎖攤位不揭示名稱/商品/價格
+     ?rowBtn({title:'？？？',sub:'還沒走到那一帶的攤位',
+        act:'stall-open',arg:st.id,label:'未抵達',reason:'還沒走到那一帶'})
+     :rowBtn({img:A('assets/spots/stall.png'),title:st.name+'（'+st.county+'）',
       sub:GAME_LABEL[st.game]+'・'+(st.free?'免費':'付 '+st.payName+' x'+st.payCount)
         +' → '+st.getName+(st.getCount?' x'+st.getCount:'')+'（成功再 +'+st.bonusCount+'）',
-      act:'stall-open',arg:st.id,label:'玩',reason:st.available?'':st.reason})).join(''));
+      act:'stall-open',arg:st.id,label:st.nodeReq<node?'不在當地':'玩',
+      reason:st.nodeReq<node?('在'+st.county+'，到當地才逛得到')
+        :(st.available?'':st.reason)})).join(''));
 }
 function questPanel(){
-  const q=E.questList(s), t=E.tomorrowQuests(s);
+  const q=E.questList(s);
   const row=x=>'<div class="row"><div class="grow"><b>'+esc(x.title)+'</b><br><span class="note">進度 '
     +esc(x.progress)+'・獎勵 '+esc(x.rewardName)+' x'+x.rewardCount
     +(x.completed?'・已完成，獎勵已入包':'')+'</span></div>'
     +(x.completed?'<b>完成</b>':'')+'</div>';
   openPanel('quests','每日任務','<h3 style="margin:4px 0">今天</h3>'+q.map(row).join('')
-    +'<h3 style="margin:16px 0 4px">明天預告</h3>'+t.map(row).join(''));
+    +'<h3 style="margin:16px 0 4px">明天</h3>'
+    +'<div class="row"><div class="grow"><b>？？？</b><br><span class="note">睡醒才揭曉明天的任務</span></div></div>');
 }
 function codexPanel(){
   let html='<div class="tabs"><button data-act="codex-tab" data-arg="items"'
@@ -4863,24 +5727,42 @@ function codexPanel(){
         +(x.found?'':' data-reason="還沒發現，搜查探索點有機會找到"')
         +'><img src="'+A(x.asset)+'" alt="">'+esc(x.name)+'</button>').join('')+'</div>';
   } else {
-    html+=E.codexEnemies(s).map(e=>rowBtn({
+    html+=E.codexEnemies(s).map(e=>e.reached?rowBtn({
       img:e.artIndex>=0?A('assets/enemies/enemy_'+CITIES[e.node]+'_'+(e.artIndex+1)+'.png'):A('assets/scenes/zombie0.png'),
       title:e.name,sub:e.county+(e.human?'・人類':''),
-      act:'codex-enemy',arg:e.index,label:e.reached?'查看':'未抵達',
-      reason:e.reached?'':'未抵達'+e.county+'，先往南走'})).join('');
+      act:'codex-enemy',arg:e.index,label:'查看'})
+     :rowBtn({img:A('assets/scenes/zombie0.png'),imgClass:'silhouette',
+      title:'？？？',sub:'還沒走到那一帶',
+      act:'codex-enemy',arg:e.index,label:'未抵達',reason:'還沒走到那一帶，先往南走'})).join('');
   }
   openPanel('codex','圖鑑',html);
 }
-function mapPanel(){
+const MAP_XY=[[43.9,15.5],[41,20.7],[39.8,25.9],[37.3,38.2],[36.8,41.8],[37.3,49.2],[39,54.4],[43.9,67.3]];
+function mapPanel(){ // 底圖不重畫：疊縣市標籤＋路線，未抵達一律？？？反灰
   const m=E.mapInfo(s);
+  const pts=MAP_XY.map(p=>p[0]+','+p[1]).join(' ');
+  const donePts=MAP_XY.slice(0,m.currentNode+1).map(p=>p[0]+','+p[1]).join(' ');
+  const dy=[0,0,0,-15,15,0,0,0]; // 台中/彰化標籤錯開不重疊
   openPanel('map','地圖・南下路線',
-    '<img src="'+A('assets/drive/tw_map.png')+'" alt="台灣地圖" style="width:100%;border-radius:12px;border:2px solid #2b2118">'
+    '<div class="map-wrap"><img class="map-bg" src="'+A('assets/drive/tw_map.png')+'" alt="台灣地圖">'
+   +'<svg class="map-route" viewBox="0 0 100 100" preserveAspectRatio="none">'
+   +'<polyline points="'+pts+'" fill="none" stroke="#9a958c" stroke-width="1.1" stroke-dasharray="2.4 1.8" vector-effect="non-scaling-stroke"/>'
+   +(m.currentNode>0?'<polyline points="'+donePts+'" fill="none" stroke="#5a7d4f" stroke-width="2.2" vector-effect="non-scaling-stroke"/>':'')
+   +'</svg>'
+   +m.nodes.map(n=>'<div class="map-node '+(n.current?'now':n.reached?'done':'locked')
+      +'" style="left:'+MAP_XY[n.index][0]+'%;top:'+MAP_XY[n.index][1]+'%">'
+      +'<i></i><span style="transform:translateY(calc(-50% + '+dy[n.index]+'px))">'
+      +(n.reached?esc(n.county)+(n.current?'・目前':''):'？？？')+'</span></div>').join('')
+   +'</div>'
    +'<p class="note">已走 '+(m.mileageM/1000).toFixed(1)+' km。步數累積里程，抵達新縣市解鎖在地食物、食譜與攤位。</p>'
-   +m.nodes.map(n=>rowBtn({img:A('assets/drive/sign_'+CITIES[n.index]+'.png'),
+   +m.nodes.map(n=>n.reached?rowBtn({img:A('assets/drive/sign_'+CITIES[n.index]+'.png'),
       title:n.county+(n.current?'（目前在這）':''),sub:(n.atMeters/1000)+' km・在地食物 '
         +esc((E.ITEM_DEFS[n.localFood]||{}).name||''),
-      act:'map-node',arg:n.index,label:n.reached?'已抵達':'未抵達',
-      reason:n.reached?'':'未抵達，還差 '+Math.max(0,(n.atMeters-m.mileageM)/1000).toFixed(1)+' km'})).join(''));
+      act:'map-node',arg:n.index,label:n.current?'目前位置':'已抵達'})
+     :rowBtn({img:A('assets/drive/sign_blank.png'),imgClass:'silhouette',
+      title:'？？？',sub:'還差 '+Math.max(0,(n.atMeters-m.mileageM)/1000).toFixed(1)+' km',
+      act:'map-node',arg:n.index,label:'未抵達',
+      reason:'未抵達，還差 '+Math.max(0,(n.atMeters-m.mileageM)/1000).toFixed(1)+' km'})).join(''));
 }
 function carPanel(){
   const car=E.carInfo(s);
@@ -4889,14 +5771,18 @@ function carPanel(){
    +rowBtn({title:'開車出遊',sub:'沿著南下路線兜風，看看路牌',act:'drive-start',
       label:'出發',reason:s.sleeping?'睡著了':s.exploring?'回家才能開車':''})
    +'<h3 style="margin:16px 0 4px">車色（目前：'+esc(car.colorName)+'）</h3>'
-   +car.colors.map(c=>rowBtn({title:c.name,
-      sub:c.owned?(c.current?'使用中':'已擁有'):c.cost.map(x=>x.name+' '+x.have+'/'+x.count).join('、'),
-      act:'car-color',arg:c.index,label:c.current?'使用中':c.owned?'換上':'兌換',
-      reason:c.current?'已經是這個顏色了':c.owned?'':c.canBuy?'':c.reason})).join('')
+   +car.colors.map(c=>c.owned?rowBtn({title:c.name,
+      sub:c.current?'使用中':'已擁有',
+      act:'car-color',arg:c.index,label:c.current?'使用中':'換上',
+      reason:c.current?'已經是這個顏色了':''})
+     :rowBtn({title:'？？？',sub:'需要一些材料兌換', // 爆雷：未解鎖車色/條件泛稱
+      act:'car-color',arg:c.index,label:'兌換',
+      reason:c.canBuy?'':(s.exploring?'回家才能改車':'材料還不夠')})).join('')
    +'<h3 style="margin:16px 0 4px">裝飾</h3>'
-   +car.decos.map((d,i)=>rowBtn({img:A('assets/drive/car_deco_'+(i+1)+'.png'),title:d.name,
-      sub:d.unlocked?'已解鎖':'戰鬥／抵達新縣市解鎖',act:'car-deco',arg:i,
-      label:d.unlocked?'已解鎖':'未解鎖',reason:d.unlocked?'':d.reason})).join(''));
+   +car.decos.map((d,i)=>d.unlocked?rowBtn({img:A('assets/drive/car_deco_'+(i+1)+'.png'),title:d.name,
+      sub:'已解鎖',act:'car-deco',arg:i,label:'已解鎖'})
+     :rowBtn({title:'？？？',sub:'戰鬥／往南走有機會解鎖',
+      act:'car-deco',arg:i,label:'未解鎖',reason:'未解鎖'})).join(''));
 }
 function housePanel(){
   const h=E.houseInfo(s);
@@ -4909,7 +5795,7 @@ function housePanel(){
    +rowBtn({title:'打掃',sub:'清潔度回滿，少波心情變好',act:'house-clean',label:'打掃',
       reason:s.exploring?'回家才能打掃':s.sleeping?'睡著了':''})
    +rowBtn({title:'升級安全屋'+(h.upgrade.targetLevel?'到 Lv'+h.upgrade.targetLevel:''),
-      sub:h.upgrade.cost?h.upgrade.cost.map(x=>x.name+' '+x.have+'/'+x.count).join('、'):'',
+      sub:h.upgrade.cost?h.upgrade.cost.map(x=>(x.have>0?x.name:'？？？材料')+' '+x.have+'/'+x.count).join('、'):'',
       act:'house-upgrade',label:'升級',reason:h.upgrade.can?'':h.upgrade.reason})
    +'<h3 style="margin:16px 0 4px">裝飾槽</h3>'
    +h.decor.map(d=>rowBtn({img:d.item?itemImg(d.item):'',title:d.slotName+'：'+(d.name||'（空）'),
@@ -4922,12 +5808,14 @@ function lettersPanel(){
   const sets=['日記','情書','郵差的信'];
   const list=E.lettersView(s);
   openPanel('letters','書信',
-    sets.map((name,set)=>'<h3 style="margin:14px 0 4px">'+name+'</h3>'
+    sets.map((name,set)=>{
+      const anyGot=list.some(l=>l.set===set&&l.got); // 爆雷：整組未拿到不揭示主題
+      return '<h3 style="margin:14px 0 4px">'+(anyGot?name:'？？？')+'</h3>'
       +list.filter(l=>l.set===set).map(l=>rowBtn({
         title:l.title+(l.unread?'（未讀）':''),
         sub:l.got?(l.read?'已讀':'點開閱讀'):'探索事件中獲得',
         act:'letter-open',arg:set+':'+l.index,label:l.got?'閱讀':'未拿到',
-        reason:l.got?'':'這封信還沒拿到'})).join('')).join(''));
+        reason:l.got?'':'這封信還沒拿到'})).join(''); }).join(''));
 }
 function weatherPanel(){
   const w=E.weatherInfo(s);
@@ -4955,17 +5843,23 @@ function healthPanel(){
    +rowBtn({title:'改用 GPS 計步',act:'gps-on',label:'開啟 GPS',
       reason:gpsState==='on'?'已經開著了':''}));
 }
-let lastWeatherFetchAt=0;
+let lastWeatherFetchAt=0, lastWeatherFailAt=0;
 async function fetchWeather(manual){
-  // 預設直串真實天氣（目前縣市座標，不需定位權限）；抓不到自動退模擬，不跳錯誤
-  if(weatherBusy) return; weatherBusy=true; lastWeatherFetchAt=Date.now();
+  // 預設直串真實天氣（目前縣市座標，不需定位權限）；抓不到真的退模擬，不跳錯誤
+  // 失敗退避約 20 分鐘（比照實機 kWeatherRetrySec），手動重抓不受退避限制
+  if(weatherBusy) return;
+  if(!manual&&lastWeatherFailAt&&Date.now()-lastWeatherFailAt<20*60*1000) return;
+  weatherBusy=true; lastWeatherFetchAt=Date.now();
   try{
     const res=await fetch(E.openMeteoUrl(s));
     if(!res.ok) throw new Error('http '+res.status);
     const json=await res.json();
-    if(E.applyOpenMeteo(s,json,new Date())) weatherSource='Open-Meteo 真實天氣';
-    else weatherSource='模擬天氣（真實天氣資料不完整）';
-  }catch(e){ weatherSource='模擬天氣（抓不到真實天氣，自動退回）'; }
+    const r=E.applyOpenMeteo(s,json,new Date());
+    if(r&&r.ok){ weatherSource='Open-Meteo 真實天氣'; lastWeatherFailAt=0; }
+    else { E.clearRealWeather(s); lastWeatherFailAt=Date.now();
+      weatherSource='模擬天氣（真實天氣資料不完整，已退回模擬）'; }
+  }catch(e){ E.clearRealWeather(s); lastWeatherFailAt=Date.now();
+    weatherSource='模擬天氣（抓不到真實天氣，已退回模擬）'; }
   weatherBusy=false; render(); if(panelKind==='weather') weatherPanel();
 }
 
@@ -4981,13 +5875,15 @@ function renderExplore(){
   const hc=homeCatId();
   $('ex-cat').style.display=hc?'block':'none';
   if(hc) $('ex-cat').src=catImg(hc,'walk',catFrame%8);
-  $('chips').innerHTML=s.spots.map((sp,i)=>{
+  const chipsHtml=s.spots.map((sp,i)=>{
     const why=sp.searched?'這裡已經搜過了':s.stamina<=2?'體力見底了，翻不動東西':s.satiety<=0?'餓得眼前發黑，得先吃點東西':'';
     return '<button class="chip'+(sp.searched?' searched':'')+'" data-act="spot-open" data-arg="'+i+'"'
       +(why?' data-reason="'+esc(why)+'"':'')+'>'
       +'<img src="'+A('assets/spots/'+sp.id+'.png')+'" alt="">'
       +'<div class="dir">'+DIRS[i]+'</div><div class="nm">'+esc(sp.name)+'</div>'
       +'<div class="st">'+(sp.searched?'已搜完':'可搜查')+'</div></button>'; }).join('');
+  if(chipsHtml!==renderExplore._chips){ renderExplore._chips=chipsHtml;
+    $('chips').innerHTML=chipsHtml; }
   const cost=E.cellCost(s), avail=E.exploreAvail(s);
   const block=E.pendingBlockReason(s);
   const why=advancing?'正在前進…':s.battle?'戰鬥中':block?E.BLOCK_REASON_TEXT[block]
@@ -5115,12 +6011,13 @@ function renderBattle(){
   $('bt-hp').textContent=Math.max(0,b.hp)+' / '+b.maxHp;
   $('bt-hpfill').style.width=Math.max(0,b.hp/b.maxHp*100)+'%';
   $('bt-band').src=A('assets/scenes/band'+bandInfo()[0]+'.png');
-  $('bt-enemy').src=enemyImg(b);
-  $('bt-myhp').textContent='HP '+Math.round(s.hp)+' / '+E.maxHp(s)
-    +'・戰鬥步數 '+E.battleAvail(s);
+  const enemySrc=enemyImg(b);
+  if($('bt-enemy').getAttribute('src')!==enemySrc) $('bt-enemy').src=enemySrc;
+  $('bt-myhp').textContent='HP '+Math.round(s.hp)+' / '+E.maxHp(s);
   $('bt-log').textContent=battleLog;
-  const dis=E.battleAvail(s)<50;
-  setGrey($('btn-step-atk'),'步數攻擊・50步',dis?'戰鬥步數不足，還差 '+(50-E.battleAvail(s))+' 步':'');
+  const miss=50-E.battleAvail(s); // 唯一攻擊消耗戰鬥步數 50（實機 battle.h），不顯示步數池
+  setGrey($('btn-atk'),'攻擊',miss>0?'步數不足，還差 '+miss+' 步':'');
+  if(miss<=0) $('btn-atk').innerHTML='攻擊<small>消耗 50 步</small>';
   setGrey($('btn-ability'),'潛變體質',b.abilityUsed?'這場已經用過能力了':'');
   if(!b.abilityUsed) $('btn-ability').innerHTML='潛變體質<small>回復 25% 血量，一場一次</small>';
 }
@@ -5427,18 +6324,19 @@ function renderHorde(){ if(!hordeEscape) return;
   $('horde-text').textContent='逃跑進度 '+hordeEscape.progress+' / '+hordeEscape.required
     +'（階段 '+hordeEscape.stage+'/4）'+(pct>=80?'・快甩掉了！':pct>=50?'・牠們還在追！':''); }
 let hordeBeatAt=0;
-function hordeProgress(n,fromSteps){
+function hordeProgress(n,fromSteps,pos){
   if(!hordeEscape) return;
   const r=fromSteps?hordeEscape.feedSteps(n):hordeEscape.feedShake(n);
   renderHorde();
   const pct=hordeEscape?hordeEscape.progress/hordeEscape.required:1;
-  sfx('runstep');
+  sfxSoon('runstep'); /* 連點計次/進度同幀，音效合成延後不擋 */
   if(prefs.vibrate&&navigator.vibrate) try{ navigator.vibrate(14+pct*26); }catch(e){}
-  fxRing($('btn-horde-tap'),pct>=0.8?'#ffd24d':'#ff8a70');
-  fxGlyph($('btn-horde-tap'),'+'+n,pct>=0.8?'#ffd24d':'#ffb59a',20,720,54);
+  const tapPos=pos||fxPos($('btn-horde-tap'));
+  fxRing($('btn-horde-tap'),pct>=0.8?'#ffd24d':'#ff8a70',tapPos);
+  fxGlyph($('btn-horde-tap'),'+'+n,pct>=0.8?'#ffd24d':'#ffb59a',20,720,54,tapPos);
   const now=Date.now(), beatGap=950-pct*520;
-  if(now-hordeBeatAt>beatGap){ hordeBeatAt=now; sfx('heartbeat',pct>=0.65);
-    if(pct>=0.5) sfx('breath'); }
+  if(now-hordeBeatAt>beatGap){ hordeBeatAt=now; sfxSoon('heartbeat',pct>=0.65);
+    if(pct>=0.5) sfxSoon('breath'); }
   if(r.escaped){ hordeEscape=null; stopHordeFx(); feedback('victory');
     celebrate(true); fxVignette('warm',0.9,900); sfx('breath');
     showView('explore'); narrate('甩掉屍潮了！喘口氣，繼續走。'); renderExplore(); render(); }
@@ -5500,6 +6398,10 @@ function finishStall(stallId,success){
 }
 function startStallGame(stallId){
   const st=E.stallList(s).find(x=>x.id===stallId); if(!st) return;
+  // 在地攤才可點（事件攤位 pendingStall 是當下縣市事件觸發，不受此限）
+  if(st.nodeReq!==E.cityIndex(s)&&s.pendingStall!==stallId){
+    toast(st.nodeReq<E.cityIndex(s)?('這攤在'+st.county+'，到當地才逛得到'):'還沒走到那一帶');
+    feedback('deny'); return; }
   if(!st.available){ toast(st.reason); feedback('deny'); return; }
   closePanel(); $('overlay-card').classList.remove('open');
   const head='<p class="note">'+esc(st.name)+'：'+(st.free?'免費':('付 '+st.payName+' x'+st.payCount))
@@ -5629,9 +6531,11 @@ function startStallGame(stallId){
   }
 }
 function startTavern(){
+  const gate=tavernGateReason();
+  if(gate){ toast(gate); feedback('deny'); return; }
   const game=new E.TavernPour(); let angle=0;
   gamePanel('酒館・倒酒挑戰',
-    '<p class="note">傾斜手機或拖曳滑桿倒酒：超過 17° 開始流，倒到 70–82% 之間扶正（10° 以下）結算。歪超過 35° 會灑，灑太多失敗。成功四項狀態全滿。</p>'
+    '<p class="note">先扶穩手機抓基準角度，再傾斜倒酒（或拖曳滑桿）：相對傾斜超過 17° 開始流，倒到 70–82% 之間扶正（10° 以下）結算。歪超過 35° 會灑，灑太多失敗。成功四項狀態全滿，每天限成功一次。</p>'
    +'<div class="game-stage beer-stage" id="g-stage"><div class="big" id="g-val">0%</div>'
    +'<div class="beer-glass" id="g-glass"><div class="beer-stream" id="g-stream"></div>'
    +'<div class="beer-liquid" id="g-liquid"><div class="beer-foam" id="g-foam"></div></div></div>'
@@ -5643,8 +6547,21 @@ function startTavern(){
   const slider=$('g-slider');
   slider.addEventListener('input',()=>{ angle=+slider.value; });
   let wasPerfect=false, pourSfxAt=0, lastSpill=0;
-  const iv=setInterval(()=>{ const useAngle=orient.seen&&document.activeElement!==slider
-      ?Math.min(50,Math.abs(orient.gamma)):angle;
+  /* 相對 gamma 基線（實機 tavern_pour 進場抓基線）：先丟 1 tick、
+     平均 4 tick 的 gamma 當基準，之後用相對傾斜角判定，
+     手持微傾進場不會自動出酒。滑桿 fallback 維持絕對角度。 */
+  let gammaBase=null; const gammaSamples=[]; let gammaSkip=1;
+  const iv=setInterval(()=>{
+    const useOrient=orient.seen&&document.activeElement!==slider;
+    if(useOrient&&gammaBase==null){
+      if(gammaSkip>0){ gammaSkip--; }
+      else { gammaSamples.push(orient.gamma);
+        if(gammaSamples.length>=4)
+          gammaBase=gammaSamples.reduce((a,v)=>a+v,0)/gammaSamples.length; }
+      $('g-msg').textContent='先扶穩手機，抓基準角度中…';
+      return; }
+    const useAngle=useOrient
+      ?Math.min(50,Math.abs(orient.gamma-gammaBase)):angle;
     game.updateAngle(useAngle);
     const pct=Math.min(100,game.fill), perfect=pct>=70&&pct<=82;
     const rate=game.pouring?Math.min(1,Math.max(0,(Math.min(useAngle,35)-17)/18)):0;
@@ -5673,6 +6590,7 @@ function startTavern(){
       fxParticles($('g-glass'),16,['#ffd968','#e8a33d','#fff'],{dist:100,rise:30,size:8});
       if(prefs.vibrate&&navigator.vibrate) try{ navigator.vibrate([40,30,40]); }catch(e){} }
     if(game.done){ clearInterval(iv); stopGame();
+      if(game.success) s.tavernWinDay=s.day; // 成功日限（失敗可再挑戰）
       const r=E.settleTavernPour(s,game.success);
       const grade=!game.success?'灑太多了'
         :(game.fill>=73&&game.fill<=79&&game.spill===0)?'完美的一杯！'
@@ -5687,43 +6605,91 @@ function startTavern(){
       render(); } },200);
   gameCleanup=()=>clearInterval(iv);
 }
-function startCatchBall(){
-  const game=new E.CatchBallGame(Math.random); let raf=null;
+function startCatchBall(){ // 丟接球：玩家拋出弧線→少波手邊，時機環合上瞬間點接（catch_ball.h 數值）
+  const game=new E.CatchBallGame(Math.random); let raf=null, wordUntil=0, reactFrom=null;
+  window.__catchGame=game; /* 測試 seam */
   gamePanel('陪玩・丟接球',
-    '<p class="note">點畫面丟球，球落到少波手邊的瞬間再點接住。8 投一輪。</p>'
-   +'<div class="game-stage" id="g-stage" style="min-height:260px">'
-   +'<img src="'+A('assets/shaobo/happy.png')+'" alt="少波" style="height:170px;object-fit:contain">'
+    '<p class="note">你拋球給少波：點畫面拋出，球飛到他手邊、紅圈縮到跟綠圈一樣大的瞬間再點一下，他就接得住。接住他會丟回來給你。8 球一輪，漏接不扣分。</p>'
+   +'<div class="game-stage catch-stage" id="g-stage">'
+   +'<div id="catch-hud"><span id="catch-score">接住 0</span><span id="catch-count">第 1 / 8 球</span></div>'
+   +'<div id="catch-word"></div>'
+   +'<img id="catch-shaobo" src="'+A('assets/shaobo/idle.png')+'" alt="少波" style="left:50%">'
+   +'<div class="catch-ring" id="catch-target" style="display:none"></div>'
+   +'<div class="catch-ring" id="catch-timing" style="display:none"></div>'
    +'<div id="catch-ball"></div>'
-   +'<p class="note" id="g-msg">點一下丟球！</p></div>');
-  const stage=$('g-stage'), ball=$('catch-ball'), msg=$('g-msg');
+   +'<p class="note" id="g-msg">點一下，把球拋給少波！</p></div>');
+  const stage=$('g-stage'), ball=$('catch-ball'), msg=$('g-msg'), word=$('catch-word');
+  const shImg=$('catch-shaobo'), target=$('catch-target'), timing=$('catch-timing');
+  const hand=()=>({x:game.catchX/410*100,y:40}); // 少波手邊（胸口高度）
+  function showWord(txt,color){ word.textContent=txt; word.style.color=color||'#2b2118';
+    wordUntil=performance.now()+900; }
+  function hud(){ $('catch-score').textContent='接住 '+game.caught
+      +(game.perfect?'・完美 '+game.perfect:'')+(game.streak>1?'・連續 '+game.streak:'');
+    $('catch-count').textContent='第 '+Math.min(8,game.thrown+(game.state==='kIdle'?1:0))+' / 8 球'; }
+  function placeBall(x,y){ ball.style.display='block';
+    ball.style.left=x+'%'; ball.style.top=y+'%'; }
   function loop(now){ const u=game.update(now);
-    if(u==='miss'){ feedback('deny',stage); msg.textContent='沒接到…（接住 '+game.caught+'/'+game.thrown+'）'; }
-    if(game.state==='kFlying'){ const total=game.landAtMs-(game.landAtMs-1150);
-      const remain=game.landAtMs-now;
-      const p=Math.max(0,Math.min(1,1-remain/1600));
-      ball.style.display='block';
-      ball.style.left=(10+p*70)+'%'; ball.style.top=(10+Math.sin(p*Math.PI)*-30+p*55)+'%'; }
-    else if(game.state==='kReact'){ ball.style.display='block'; ball.style.top='62%'; }
-    else ball.style.display='none';
+    if(u==='miss'){ feedback('deny',stage); showWord('太晚了…','#c94f42');
+      shImg.src=A('assets/shaobo/scared.png');
+      msg.textContent='球從他手邊掉下去了。沒關係，下一球。'; reactFrom='miss'; }
+    if(wordUntil&&now>wordUntil){ word.textContent=''; wordUntil=0; }
+    const h=hand();
+    shImg.style.left=h.x+'%';
+    if(game.state==='kFlying'){
+      const p=Math.max(0,Math.min(1.25,(now-game.throwStartMs)/game.flightMs));
+      const sx=50,sy=92,cx=(sx+h.x)/2,cy=Math.min(sy,h.y)-34; // 拋物弧線
+      const q=Math.min(1,p), x=(1-q)*(1-q)*sx+2*(1-q)*q*cx+q*q*h.x,
+            y=(1-q)*(1-q)*sy+2*(1-q)*q*cy+q*q*h.y;
+      placeBall(x,y);
+      target.style.display='block'; timing.style.display='block';
+      target.style.left=h.x+'%'; target.style.top=h.y+'%';
+      const ring=Math.max(46,196-(196-76)*p); // 紅圈縮到綠圈(76)＝球到手邊
+      timing.style.width=ring+'px'; timing.style.height=ring+'px';
+      timing.style.left=h.x+'%'; timing.style.top=h.y+'%';
+      timing.style.borderColor=p>=0.82&&p<=1.18?'#7a9a5b':'#e0532f';
+    } else if(game.state==='kReact'){
+      target.style.display='none'; timing.style.display='none';
+      const rp=Math.max(0,Math.min(1,1-(game.reactUntilMs-now)/game.reactMs));
+      if(reactFrom==='catch'){ // 少波接住後丟回給玩家
+        const cx=(h.x+50)/2, cy=h.y-26;
+        placeBall((1-rp)*(1-rp)*h.x+2*(1-rp)*rp*cx+rp*rp*50,
+                  (1-rp)*(1-rp)*h.y+2*(1-rp)*rp*cy+rp*rp*92);
+      } else placeBall(h.x,h.y+(88-h.y)*rp); // 漏接落地
+    } else { ball.style.display='none'; target.style.display='none';
+      timing.style.display='none';
+      if(game.state==='kIdle'&&!game.done){ shImg.src=A('assets/shaobo/idle.png');
+        msg.textContent='點一下，把球拋給少波！'; } }
+    hud();
     if(game.done){ cancelAnimationFrame(raf);
       const r=E.play(s); feedback('play');
-      openPanel('menu','陪玩結束','<p style="font-size:17px;line-height:1.7">接住 '+game.caught
-        +' / '+game.thrown+'（完美 '+game.perfect+'）<br>'+esc(r.msg||r.reason||'')+'</p>'
+      openPanel('menu','陪玩結束','<p style="font-size:17px;line-height:1.75">'
+        +'接住 <b>'+game.caught+' / '+game.thrown+'</b> 球（完美 '+game.perfect
+        +'・最高連續 '+game.bestStreak+'）<br>'
+        +(r.ok?'心情 +'+r.gain+(r.pct<100?'（今日遞減 '+r.pct+'%）':'')
+          +'・好感 +1・陪伴增益生效<br>':'')
+        +esc(r.msg||r.reason||'')+'</p>'
         +'<button class="main-btn" data-act="card-ok-panel">好</button>');
-      say(r.msg||'陪他玩了一會兒','happy'); render(); return; }
+      queueHomeAnim('play',{msg:game.caught>=6?'……接得不錯。下次再來。':'陪他丟了一會兒球。'});
+      render(); return; }
     raf=requestAnimationFrame(loop); }
   raf=requestAnimationFrame(loop);
   stage.addEventListener('pointerdown',()=>{
     const r=game.tap(performance.now());
-    if(r==='throw'){ feedback('play',stage); msg.textContent='球來了…抓時機點！'; }
-    else if(r==='perfect'||r==='good'){ feedback('pickup',stage);
+    if(r==='throw'){ feedback('play',stage); reactFrom=null;
+      shImg.src=A('assets/shaobo/idle.png');
+      msg.textContent='球過去了——紅圈跟綠圈合上的瞬間點！'; }
+    else if(r==='perfect'||r==='good'){ feedback('pickup',stage); reactFrom='catch';
       if(r==='perfect'){ fxStars(stage,16); sfx('ding'); }
-      const im=stage.querySelector('img'); if(im){ im.classList.remove('play-bounce');
-        void im.offsetWidth; im.style.animation='fxPlayBounce .6s ease';
-        setTimeout(()=>im.style.animation='',650); }
-      msg.textContent=(r==='perfect'?'完美接住！':'接住了！')+'（'+game.caught+'/'+game.thrown+'）'; }
-    else if(r==='miss'){ feedback('deny',stage); msg.textContent='太晚了…'; }
-    else if(r==='early'){ msg.textContent='還太早，等球靠近一點'; } });
+      shImg.src=A('assets/shaobo/happy.png');
+      shImg.classList.remove('caught'); void shImg.offsetWidth; shImg.classList.add('caught');
+      showWord(r==='perfect'?'完美接住！':'接住了！',r==='perfect'?'#b97a1a':'#5a7d4f');
+      msg.textContent='少波接住，又丟回來給你了。'; }
+    else if(r==='miss'){ feedback('deny',stage); reactFrom='miss';
+      shImg.src=A('assets/shaobo/scared.png'); showWord('太晚了…','#c94f42');
+      msg.textContent='慢了一步，球掉下去了。'; }
+    else if(r==='early'){ feedback('tap',stage); showWord('太早了','#c94f42');
+      msg.textContent='還太早——等紅圈縮到跟綠圈一樣大再點。球還在飛，可以再點。'; }
+    hud(); });
   gameCleanup=()=>cancelAnimationFrame(raf);
 }
 
@@ -5735,8 +6701,9 @@ let hiddenAt=0, hiddenFix=null, hiddenSteps=0;
 const inIframe=(()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
 function addSteps(n){
   if(n<=0) return;
-  if(hordeEscape){ /* 屍潮逃跑：步數計入戰鬥帳並推逃跑進度 */
-    s.todaySteps+=n; s.totalSteps+=n; s.today.steps+=n; s.battleSpent+=n;
+  if(hordeEscape){ /* 屍潮逃跑：照實機 ChargeHordeSteps 走引擎計帳
+       （今日/總步數/里程/步數任務全入帳＋全額記戰鬥帳），再推逃跑進度 */
+    E.chargeHordeSteps(s,n);
     hordeProgress(n,true); render(); return; }
   if(s.exploring&&started&&!s.battle&&!E.pendingBlockReason(s)&&curView==='explore'){
     const results=E.feedExploreSteps(s,n,Math.random);
@@ -5822,7 +6789,7 @@ function renderMotion(){
   $('motion-pill').classList.toggle('on',!!src);
   $('motion-label').textContent=src?'計步中・'+src:
     (motionState==='unsupported'&&gpsState==='unsupported')?'無法計步':'計步未開啟';
-  if(panelKind==='menu') renderSettings();
+  if(panelKind==='settings') renderSettings();
 }
 function stopGPS(){
   if(gpsWatchId!=null&&navigator.geolocation) navigator.geolocation.clearWatch(gpsWatchId);
@@ -6006,12 +6973,14 @@ function doPet(){
   render();
 }
 $('shaobo').onclick=doPet;
-$('home-cat').onclick=function(){ const id=this.dataset.cat; if(!id) return;
+function petHomeCat(el){ const id=el.dataset.cat; if(!id) return;
   const r=E.petCat(s,id,'head',Math.random);
-  feedback(r.ok?'pet':'deny',this); if(r.ok){ catPop(this); sfx('purr'); fxHearts(this,4); }
-  if(r.ok){ this.src=catImg(id,'happy',0); say(r.msg||'貓瞇起眼睛'); }
+  feedback(r.ok?'pet':'deny',el); if(r.ok){ catPop(el); sfx('purr'); fxHearts(el,4); }
+  if(r.ok){ el.src=catImg(id,'happy',0); say(r.msg||'貓瞇起眼睛'); }
   else toast(r.reason);
-  render(); };
+  render(); }
+['home-cat','home-cat2','home-cat3'].forEach(elId=>{
+  $(elId).onclick=function(){ petHomeCat(this); }; });
 $('ex-walker').onclick=()=>{ feedback('pet'); narrate('少波回頭看你一眼：「跟緊，別走丟。」'); };
 $('subbar').onclick=()=>{ feedback('tap'); statusPanel(); };
 $('routebar').onclick=()=>{ feedback('tap'); mapPanel(); };
@@ -6019,26 +6988,35 @@ $('weather-pill').onclick=()=>{ feedback('tap'); weatherPanel(); };
 $('btn-feed').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny'); return; }
   feedback('tap'); feedPanel(); };
 $('btn-menu').onclick=()=>{ feedback('tap'); menuPanel(); };
-$('btn-dyn').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny'); return; }
-  const dyn=this.dataset.dyn, arg=+this.dataset.arg;
-  if(dyn==='heal'){ const r=E.useItem(s,arg); feedback(r.ok?'healchime':'deny');
-    if(r.ok){ fxParticles($('shaobo'),14,['#7dc46a','#c8f0a8','#fff'],{dist:70,rise:56,size:7});
-      fxGlyph($('shaobo'),'治療','#a8e063',20,1150,72); }
-    say(r.msg||r.reason,r.ok?'happy':null); render(); }
-  else if(dyn==='clean'){ const r=E.cleanHouse(s); feedback(r.ok?'sweep':'deny');
-    if(r.ok){ fxDust($('stage')); fxSparkle($('shaobo')); }
-    say(r.msg||r.reason,'happy'); render(); }
+function runDynAction(dyn,arg){
+  if(dyn==='feed'){ feedback('tap'); feedPanel(); return; }
+  if(dyn==='heal'){ const med=pickHealMed(); // 統一走優先序選藥；無藥明講不默默沒反應
+    if(!med){ feedback('deny'); toast('背包裡沒有藥，先去探索或市集弄藥');
+      say('……背包裡沒有藥。先弄到藥再處理傷口。'); render(); return; }
+    const r=E.useItem(s,med.id);
+    if(r.ok){ closePanel(); showView('home'); queueHomeAnim('heal',{msg:r.msg}); }
+    else { feedback('deny'); toast(r.reason); say(r.reason); }
+    render(); }
+  else if(dyn==='clean'){ const r=E.cleanHouse(s);
+    if(r.ok){ closePanel(); showView('home'); queueHomeAnim('clean',{msg:r.msg}); }
+    else { feedback('deny'); toast(r.reason); }
+    render(); }
   else if(dyn==='play'){ startCatchBall(); }
   else if(dyn==='rest'){ doRest(); }
   else if(dyn==='sleep'){ doSleep(); }
-  else { feedback('tap'); bagPanel(); } };
+  else { feedback('tap'); bagPanel(); } }
+$('btn-dyn').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny'); return; }
+  runDynAction(this.dataset.dyn,+this.dataset.arg); };
+$('bubble').onclick=()=>{ if(!bubbleAct) return;
+  const act=bubbleAct; say($('bubble').textContent); // 清掉可點狀態
+  const dyn=dynAction();
+  runDynAction(act,act==='heal'?dyn.arg:0); };
 function doRest(){ const r=E.rest(s,new Date());
-  feedback(r.ok?'rest':'deny');
-  if(r.ok&&!r.cancelled){ fxGlyph($('shaobo'),'Z z z','#b9c4d8',22,1900,92); }
-  say(r.ok?(r.cancelled?r.msg:'躺下休息一會（小睡 3 分鐘，睡滿才回復）'):(r.reason||''),
-    r.ok&&!r.cancelled?'sleepy':'idle');
-  if(!r.ok) toast(r.reason);
-  closePanel(); render(); }
+  if(r.ok&&!r.cancelled){ closePanel(); showView('home');
+    queueHomeAnim('rest',{msg:'躺下休息一會（小睡 3 分鐘，睡滿才回復）'}); }
+  else { feedback(r.ok?'tap':'deny');
+    say(r.ok?r.msg:(r.reason||''),'idle'); if(!r.ok) toast(r.reason); closePanel(); }
+  render(); }
 function doSleep(){ const r=E.sleep(s,new Date(),Math.random);
   feedback(r.ok?'sleep':'deny');
   if(!r.ok){ toast(r.reason); say(r.reason); render(); return; }
@@ -6096,13 +7074,14 @@ $('btn-peek').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.re
   narrate(r.msg||r.reason); renderExplore(); render(); };
 $('btn-ex-bag').onclick=()=>{ feedback('tap'); bagPanel(); };
 $('btn-ex-market').onclick=()=>{ feedback('tap'); marketPanel(); };
+$('btn-ex-quests').onclick=()=>{ feedback('tap'); questPanel(); };
 /* 戰鬥按鈕 */
-$('btn-atk').onclick=()=>{ const r=E.battleAttack(s,Math.random);
-  if(!r.ok){ toast(r.reason); feedback('deny'); return; } battleEnd(r); };
+$('btn-atk').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason);
+    feedback('deny'); battleLog=this.dataset.reason; renderBattle(); return; }
+  const r=E.battleAttack(s,Math.random); // =步數攻擊唯一路徑
+  if(!r.ok){ toast(r.reason); feedback('deny'); battleLog=r.reason; renderBattle(); return; }
+  battleEnd(r); };
 $('bt-enemy').onclick=()=>{ if(s.battle) $('btn-atk').click(); };
-$('btn-step-atk').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny'); battleLog=this.dataset.reason; renderBattle(); return; }
-  const r=E.battleStepAttack(s,Math.random);
-  if(!r.ok){ toast(r.reason); feedback('deny'); return; } battleEnd(r); };
 $('btn-ability').onclick=function(){ if(this.dataset.reason&&s.battle&&s.battle.abilityUsed){
     toast(this.dataset.reason); feedback('deny'); return; }
   const r=E.battleAbility(s,Math.random);
@@ -6132,6 +7111,12 @@ document.addEventListener('click',e=>{
     case 'card-ok-panel': feedback('tap',btn); closePanel(); break;
     case 'open-bag': feedback('tap',btn); bagPanel(); break;
     case 'open-feed': feedback('tap',btn); feedPanel(); break;
+    case 'open-cook': feedback('tap',btn); cookPanel(); break;
+    case 'open-equip': feedback('tap',btn); bagFilter='equipment'; bagPanel(); break;
+    case 'open-settings': feedback('tap',btn); settingsPanel(); break;
+    case 'menu-heal': { const med=E.bagList(s).find(i=>i.cat==='medical'&&i.usable);
+      if(med) runDynAction('heal',med.id); break; }
+    case 'menu-out': closePanel(); $('btn-out').click(); break;
     case 'open-cats': feedback('tap',btn); catPanel(); break;
     case 'open-market': feedback('tap',btn); stopGame(); marketPanel(); break;
     case 'open-quests': feedback('tap',btn); questPanel(); break;
@@ -6148,42 +7133,49 @@ document.addEventListener('click',e=>{
     case 'bag-filter': feedback('tap',btn); bagFilter=arg; bagPanel(); break;
     case 'codex-tab': feedback('tap',btn); codexTab=arg; codexPanel(); break;
     case 'feed-item': { const r=E.feed(s,+arg);
-      if(done(r,'eat')){ shaoboTransientUntil=Date.now()+1800;
-        flyToBag(itemImg(+arg),btn);
-        setTimeout(()=>{ fxParticles($('shaobo'),10,['#ffd9a0','#f0a832','#fff'],{dist:52,rise:20,size:6});
-          if(r.fav){ fxHearts($('shaobo'),5); fxGlyph($('shaobo'),'最愛！','#ffd24d',20,1150,80); } },420);
-        playFrames($('shaobo'),[1,2,3,4,5,6,7,8,9].map(i=>A('assets/shaobo/eat/f'+i+'.png')),
-          180,()=>setShaobo(shaoboStateImg()));
-        say(r.msg+(r.fav?'（最愛！）':'')); }
-      else say(r.reason);
-      refreshPanel(); render(); break; }
+      if(done(r,'eat')){ closePanel(); showView('home');
+        queueHomeAnim('eat',{img:itemImg(+arg),fav:!!r.fav,
+          floatText:'飽食 +'+(r.satietyGain!=null?r.satietyGain:''),
+          msg:r.msg+(r.fav?'（最愛！）':'')}); }
+      else { say(r.reason); refreshPanel(); }
+      render(); break; }
     case 'bag-use': { const r=E.useItem(s,+arg);
-      if(done(r,'eat')) say(r.msg); else say(r.reason);
-      refreshPanel(); render(); break; }
+      if(done(r,'eat')){ const d=E.ITEM_DEFS[+arg];
+        closePanel(); showView('home');
+        if(d&&d.cat==='kMedical') queueHomeAnim('heal',{msg:r.msg});
+        else queueHomeAnim('eat',{img:itemImg(+arg),msg:r.msg,
+          floatText:d?'飽食 +'+d.power:''}); }
+      else { say(r.reason); refreshPanel(); }
+      render(); break; }
     case 'cook': { const r=E.cookRecipe(s,+arg);
-      if(done(r,'eat')){ shaoboTransientUntil=Date.now()+1800;
-        flyToBag(dishImg(+arg),btn); sfx('fizz');
-        setTimeout(()=>fxStars($('shaobo'),12),450);
-        playFrames($('shaobo'),[1,2,3,4,5,6,7,8,9].map(i=>A('assets/shaobo/eat/f'+i+'.png')),
-          180,()=>setShaobo(shaoboStateImg()));
-        say(r.msg+'，'+(E.buffList(s).slice(-1)[0]||{}).name+'增益生效'); }
-      refreshPanel(); render(); break; }
+      if(done(r,'eat')){ sfx('fizz'); closePanel(); showView('home');
+        queueHomeAnim('eat',{img:dishImg(+arg),
+          floatText:'飽食 +'+r.satiety,
+          msg:r.msg+'，'+(E.buffList(s).slice(-1)[0]||{}).name+'增益生效'}); }
+      else refreshPanel();
+      render(); break; }
     case 'decor-place': { const r=E.placeDecor(s,+arg);
       if(done(r,'pickup')) say(r.msg,'happy'); refreshPanel(); render(); break; }
     case 'decor-remove': { const r=E.removeDecor(s,+arg);
       done(r,'tap'); refreshPanel(); render(); break; }
     case 'house-clean': { const r=E.cleanHouse(s);
-      if(done(r,'sweep')){ fxDust(document.querySelector('main.view.open')); say(r.msg,'happy'); }
-      refreshPanel(); render(); break; }
+      if(done(r,'sweep')){ closePanel(); showView('home');
+        queueHomeAnim('clean',{msg:r.msg}); }
+      else refreshPanel();
+      render(); break; }
     case 'house-upgrade': { const r=E.upgradeHouse(s);
-      if(done(r,'victory')){ say(r.msg,'happy'); celebrate(true); }
-      refreshPanel(); render(); break; }
+      if(done(r,'victory')){ closePanel(); showView('home');
+        queueHomeAnim('houseup',{msg:r.msg}); }
+      else refreshPanel();
+      render(); break; }
     case 'cat-feed-open': feedback('tap',btn); catFeedPanel(arg); break;
     case 'cat-feed': { const [cid,iid]=arg.split(':');
       const r=E.feedCat(s,cid,+iid);
-      if(done(r,'pet')){ sfx('purr'); fxHearts(btn,5);
-        say((r.shaoboLine?r.shaoboLine+' ':'')+r.msg); }
-      catPanel(); render(); break; }
+      if(done(r,'pet')){ closePanel(); showView('home');
+        queueHomeAnim('catfeed',{catId:cid,
+          line:(r.shaoboLine?r.shaoboLine+' ':'')+r.msg}); }
+      else catPanel();
+      render(); break; }
     case 'cat-pet': { const [cid,part]=arg.split(':');
       const r=E.petCat(s,cid,part,Math.random);
       if(done(r,'pet')){ say((r.shaoboLine?r.shaoboLine+' ':'')+(r.msg||''));
