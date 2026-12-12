@@ -673,7 +673,7 @@ function newState(now){
     affection:0, affectionToday:{care:0,together:0,event:0,bedtime:0}, affectionTotalToday:0,
     partnerConfirmed:false, blessCount:0, injured:false, exhausted:false, weakened:false,
     bag:{5:2,1:2,3:2,10:3,20:1}, carried:{}, cats:defaultCats(), // 開局種子照實機
-    exploring:false, depth:0, spots:[], noise:0, scouted:false, hordeMinDepth:0,
+    exploring:false, depth:0, spots:[], spotCells:{}, spotCellKey:-1, noise:0, scouted:false, hordeMinDepth:0,
     exploreRemainder:0, tiltPeekDepth:-1, bestDepth:0, walkingHome:null,
     hordeToday:false, homeEventToday:0, petCountToday:0, moodInteractToday:0, restUntil:0,
     searchDayKey:dateKey(now), searchByDepth:{}, searchDayNum:1, sleeping:false,
@@ -750,7 +750,7 @@ function migrate(raw, now){
     s[key] = (src[key] && typeof src[key] === 'object' && !Array.isArray(src[key]))
       ? src[key] : base[key];
   };
-  ['bag','carried','searchByDepth','stallFreeUsed'].forEach(dict);
+  ['bag','carried','searchByDepth','stallFreeUsed','spotCells'].forEach(dict);
   if (!Array.isArray(s.events.letterBits)) s.events.letterBits = [0,0,0];
   if (!Array.isArray(s.events.lettersRead)) s.events.lettersRead = [0,0,0];
   if (!s.events.flagDay || typeof s.events.flagDay !== 'object') s.events.flagDay = {};
@@ -774,6 +774,11 @@ function migrate(raw, now){
   if (!Array.isArray(s.recipesUnlocked)) s.recipesUnlocked = base.recipesUnlocked;
   if (!Array.isArray(s.quests)) s.quests = []; // questDay 缺時下方重新生成
   if (!Array.isArray(s.spots)) s.spots = [];
+  for (const k of Object.keys(s.spotCells))
+    if (!Array.isArray(s.spotCells[k])) delete s.spotCells[k];
+  // 格鍵搜查狀態繼承：spots 與 spotCells[spotCellKey] 同一組（searched 持久）
+  if (s.spotCellKey >= 0 && Array.isArray(s.spotCells[s.spotCellKey]))
+    s.spots = s.spotCells[s.spotCellKey];
   if (!Array.isArray(s.log)) s.log = [];
   // 頂層數值欄位壞掉退回預設（步數/雙帳/四狀態等不可變 NaN）
   for (const k of Object.keys(base))
@@ -1195,7 +1200,7 @@ function noteDate(s, now){ // 真實日期向前跳才歸零，倒退不歸零�
   s.today = { steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 };
   resetDailyCapsOnce(s, true, prev);
   s.quests.forEach(q => { if (!q.completed) q.progress = 0; });
-  s.searchDayKey = k; s.searchByDepth = {};
+  s.searchDayKey = k; s.searchByDepth = {}; s.spotCells = {}; s.spotCellKey = -1;
   if (s.exploring || s.battle){ // 探索深度每日歸零，mode/待決保留
     s.depth = 0; s.noise = 0; s.scouted = false; s.hordeMinDepth = 0;
     s.exploreRemainder = 0; s.tiltPeekDepth = -1;
@@ -1513,9 +1518,9 @@ function cookRecipe(s, recipeId){
   return { ok:true, msg:'煮了'+r.name+'，飽食 +'+satiety, satiety, buff:r.buff,
     magnitude:r.magnitude, minutes:r.minutes };
 }
-function discoverRecipeRoll(s, rng){ // DiscoverRecipeRoll：探索中、每日上限8、40%
+function discoverRecipeRoll(s, rng, opts){ // DiscoverRecipeRoll：探索中、每日上限8、40%
   if (!s.exploring) return { ok:false, reason:'不在探索中' };
-  const block = pendingBlockReason(s);
+  const block = opts && opts.allowPending ? null : pendingBlockReason(s);
   if (block) return { ok:false, reason:BLOCK_REASON_TEXT[block] };
   if (s.recipeRollDay !== s.day){ s.recipeRollDay = s.day; s.recipeRollCount = 0; }
   if (s.recipeRollCount >= 8) return { ok:false, reason:'今天找食譜找夠了' };
@@ -2153,6 +2158,19 @@ function grantBiased(s, bias, rng, opts){ const got = rollBiasedLoot(s, bias, rn
 function makeSpots(rng){ rng = rng || Math.random;
   return SPOT_DEFS.slice().sort(()=>rng()-0.5).slice(0,4)
     .map(d => ({ id:d.id, name:d.name, pool:d.pool, searched:false })); }
+// 格鍵制（實機 B-05a SpotDayGate）：key=日*100000+深度*100+節點。
+// 同格 4 點以格鍵存 state（進存檔/雲端），searched 持久；回家再出門
+// 同格不重抽、全搜完當日耗盡；換深度/日/節點才生成新格。
+function spotCellKeyOf(s){ return s.day * 100000 + s.depth * 100 + cityIndex(s); }
+function ensureSpots(s, rng){
+  if (!s.spotCells || typeof s.spotCells !== 'object') s.spotCells = {};
+  for (const k of Object.keys(s.spotCells))           // 只留今日格，舊日清掉
+    if (Math.floor(Number(k) / 100000) !== s.day) delete s.spotCells[k];
+  const key = spotCellKeyOf(s);
+  if (!Array.isArray(s.spotCells[key])) s.spotCells[key] = makeSpots(rng);
+  s.spotCellKey = key; s.spots = s.spotCells[key];
+  return s.spots;
+}
 function goOut(s, rng){
   if (s.sleeping) return { ok:false, reason:'睡著了，先叫醒他' };
   if (s.restUntil) return { ok:false, reason:'正在休息（再按一次取消）' };
@@ -2165,7 +2183,7 @@ function goOut(s, rng){
   if (block) return { ok:false, reason:BLOCK_REASON_TEXT[block] };
   s.exploring = true; s.depth = 0; s.noise = 0; s.scouted = false;
   s.hordeMinDepth = 0; s.exploreRemainder = 0; s.tiltPeekDepth = -1;
-  s.carried = {}; s.spots = makeSpots(rng);
+  s.carried = {}; ensureSpots(s, rng);
   return { ok:true, msg:'出門探索' };
 }
 function goHome(s, rng){
@@ -2177,7 +2195,6 @@ function goHome(s, rng){
   const out = { ok:true, msg:'回到安全屋', event:null, homeEvent:null };
   if (s.depth >= 2 || carriedTotal(s) > 0) addAffection(s,'together',1);
   s.house.cleanliness = clamp(s.house.cleanliness - 5, 0, 100);
-  if (s.spots.length && s.spots.every(sp => sp.searched)) s.spots = [];
   s.exploring = false; s.depth = 0; s.noise = 0; s.scouted = false;
   s.hordeMinDepth = 0; s.carried = {};
   // 回家事件：貓入隊優先，否則35%上限2/日（TryHomeEvent）
@@ -2243,7 +2260,7 @@ function advance(s, rng){ // AdvanceExploreOneCell：前進鈕只補差額、恰
   return advanceCell(s, rng, cost);
 }
 function advanceCell(s, rng, cost){ // 已付清一格成本後推進（深度+1 再擲格）
-  s.depth++; s.bestDepth = Math.max(s.bestDepth, s.depth);
+  s.depth++; ensureSpots(s, rng); // 換格生成新搜查點（格鍵制） s.bestDepth = Math.max(s.bestDepth, s.depth);
   const cell = rollCell(s, rng);
   // 貓連鎖/探索事件吃掉格子內容（MaybeExploreEvent 順序照正本）
   const catEvent = tryCatChainEncounter(s, rng);
@@ -2346,11 +2363,9 @@ function searchSpot(s, i, rng){
     grantLoot(s, id, 1);
     out.drops.push({ id, name:itemName(id), count:1 });
   }
-  const recipeId = DATA.routeNodes[node].recipe_id;
-  if (recipeId > 0 && !recipeUnlocked(s, recipeId) && chance(rng, 0.30)){
-    s.recipesUnlocked.push(recipeId); s.lastRecipeUnlocked = recipeId;
-    out.recipeUnlocked = recipeId;
-  }
+  // 食譜發現照橋接 DiscoverRecipeRoll：40%、每日上限8、待決/戰鬥不擲
+  const recipeRoll = discoverRecipeRoll(s, rng, { allowPending:true }); // 事件不擋食譜（C-D9）
+  if (recipeRoll.ok) out.recipeUnlocked = recipeRoll.recipeId;
   if (out.drops.length || out.recipeUnlocked){
     if (!out.event) out.outcome = 'found';
     out.msg = (out.event ? '翻找時有動靜…' : '') +
@@ -2854,6 +2869,8 @@ function tavernIntel(s, rng){ // 酒館情報：在地權重5、通用1
 }
 function settleTavernPour(s, success){ // 酒館是探索搜查點：探索中才結算、成功日限一次
   if (!s.exploring) return { ok:false, success:false, reason:'酒館在探索路上，出門探索時再進' };
+  if (success && s.tavernWinDay === s.day)
+    return { ok:false, success:false, reason:'今天已經喝過了，明天再來' };
   if (!success) return { ok:true, success:false, msg:'酒灑了，老闆笑笑沒說話' };
   s.tavernWinDay = s.day;
   s.satiety = 100; s.mood = 100; s.stamina = maxStamina(s); s.hp = maxHp(s);
@@ -2957,7 +2974,7 @@ function nightSettlement(s, now, rng){
   if (s.weather.type === 4) s.weather.typhoonSeen = true;
   s.todaySteps = 0; s.exploreSpent = 0; s.battleSpent = 0;
   s.today = { steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 };
-  s.searchDayNum = s.day; s.searchByDepth = {};
+  s.searchDayNum = s.day; s.searchByDepth = {}; s.spotCells = {}; s.spotCellKey = -1; s.spots = [];
   generateQuestsForDay(s, s.day);
   // 早晨禮物（5%稀有；數量 1+等級/4）
   const rare = chance(rng, 0.05);
@@ -3327,6 +3344,10 @@ function startShooting(s, kind, rng){
 }
 function settleShooting(s, game, rng){ // SettleShoot：所有出口扣備用彈+噪音+3
   rng = rng || Math.random;
+  if (game.settled) return { victory:game.victory, kills:game.kills, xp:0,
+    bonusAmmoUsed:0, levels:0, drop:null, battle:null, afterBattle:null,
+    noise:s.noise, alreadySettled:true }; // 冪等：連點/重入不重發獎勵
+  game.settled = true;
   const used = game.bonusUsed();
   if (used > 0) bagRemove(s, 30, used);
   s.noise += 3;
@@ -3496,7 +3517,7 @@ const PetEngine = {
   startPendingEventBattle, notifyShaken, fireNodeArrivalEvent,
   fireAffectionStageEvent, lettersView, markLetterRead, eventEligible,
   pendingHumanView, resolveHuman,
-  goOut, goHome, advance, feedExploreSteps, searchSpot, spotLoot, tiltPeek,
+  goOut, goHome, advance, feedExploreSteps, searchSpot, spotLoot, tiltPeek, ensureSpots, spotCellKeyOf,
   feedSteps, chargeHordeSteps, exploreNextCellSteps, loot, rollLoot, rollBiasedLoot,
   discoverCodex, codexList, codexEnemies,
   startBattle, battleStepAttack, battleAttack, battleAbility, battleUseItem,
@@ -5881,7 +5902,7 @@ function renderExplore(){
   $('ex-cat').style.display=hc?'block':'none';
   if(hc) $('ex-cat').src=catImg(hc,'walk',catFrame%8);
   const chipsHtml=s.spots.map((sp,i)=>{
-    const why=sp.searched?'這裡已經搜過了':s.stamina<=2?'體力見底了，翻不動東西':s.satiety<=0?'餓得眼前發黑，得先吃點東西':'';
+    const why=sp.searched?'這裡已經搜過了':((s.searchByDepth&&s.searchByDepth[Math.min(s.depth,64)])||0)>=8?'這一帶今天翻夠了':s.stamina<=2?'體力見底了，翻不動東西':s.satiety<=0?'餓得眼前發黑，得先吃點東西':'';
     return '<button class="chip'+(sp.searched?' searched':'')+'" data-act="spot-open" data-arg="'+i+'"'
       +(why?' data-reason="'+esc(why)+'"':'')+'>'
       +'<img src="'+A('assets/spots/'+sp.id+'.png')+'" alt="">'
