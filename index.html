@@ -176,6 +176,108 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
 #shoot-ammo.low{color:#ff7a5c;animation:ammoBlink .5s steps(2) infinite}
 @keyframes ammoBlink{50%{opacity:.35}}
 #shoot-canvas{cursor:crosshair}
+/* ===== FX2 全系統互動反饋（屍潮/探索/事件/角色/戰鬥/倒酒/通用） ===== */
+#fx-flash,#fx-vignette{position:fixed;inset:0;max-width:480px;margin:0 auto;pointer-events:none;z-index:54;opacity:0}
+#fx-flash{background:#fff}
+#fx-vignette{background:radial-gradient(ellipse at center,transparent 42%,rgba(160,20,10,.85) 100%)}
+#fx-vignette.dark{background:radial-gradient(ellipse at center,transparent 38%,rgba(10,6,4,.9) 100%)}
+#fx-vignette.warm{background:radial-gradient(ellipse at center,transparent 45%,rgba(255,170,60,.55) 100%)}
+.fx-particle{position:absolute;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%)}
+.fx-glyph{position:absolute;pointer-events:none;transform:translate(-50%,-50%);font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.5);white-space:nowrap}
+.fx-ring{position:absolute;border:3px solid #ffd24d;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);animation:fxRing .55s ease-out forwards}
+@keyframes fxRing{from{width:14px;height:14px;opacity:.95}to{width:150px;height:150px;opacity:0}}
+.fx-slash{position:absolute;width:170px;height:7px;border-radius:4px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#fff 30%,#ffd24d 55%,transparent);
+  transform:translate(-50%,-50%) rotate(-32deg) scaleX(.2);opacity:0;animation:fxSlash .34s ease-out forwards}
+@keyframes fxSlash{0%{opacity:0;transform:translate(-70%,-90%) rotate(-32deg) scaleX(.2)}
+  35%{opacity:1}100%{opacity:0;transform:translate(-30%,-10%) rotate(-32deg) scaleX(1.15)}}
+.fx-blush{position:absolute;width:34%;height:15%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse,rgba(255,120,140,.75),transparent 70%);transform:translate(-50%,-50%)}
+#fx-city{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.9);z-index:56;pointer-events:none;
+  text-align:center;color:#fff6e3;opacity:0;text-shadow:0 3px 14px rgba(0,0,0,.8)}
+#fx-city .nm{font-size:52px;font-weight:900;letter-spacing:.18em}
+#fx-city .sub{font-size:16px;letter-spacing:.4em;margin-top:4px}
+#fx-city.show{animation:fxCity 2.4s ease forwards}
+@keyframes fxCity{0%{opacity:0;transform:translate(-50%,-50%) scale(.88)}
+  16%{opacity:1;transform:translate(-50%,-50%) scale(1)}78%{opacity:1}
+  100%{opacity:0;transform:translate(-50%,-58%) scale(1.02)}}
+#fx-weather{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+#fx-weather .rain{position:absolute;top:-12%;width:2px;height:44px;border-radius:2px;
+  background:linear-gradient(rgba(190,215,255,0),rgba(190,215,255,.75));animation:fxRain .55s linear infinite}
+@keyframes fxRain{to{transform:translateY(560px) translateX(-38px)}}
+#fx-weather .fog{position:absolute;left:-30%;width:160%;height:90px;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(235,238,240,.5),transparent 70%);animation:fxFog 9s ease-in-out infinite alternate}
+@keyframes fxFog{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
+#fx-weather .sun{position:absolute;top:-70px;right:-50px;width:230px;height:230px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,214,110,.75),rgba(255,190,80,.18) 55%,transparent 72%);
+  animation:fxSun 3.2s ease-in-out infinite alternate}
+@keyframes fxSun{from{opacity:.65;transform:scale(1)}to{opacity:1;transform:scale(1.09)}}
+/* 面板/卡片滑入、選項逐個浮現 */
+.sheet.open{animation:fxSheetIn .3s cubic-bezier(.2,.9,.3,1)}
+@keyframes fxSheetIn{from{transform:translateY(46px);opacity:.4}to{transform:none;opacity:1}}
+.overlay.open .card{animation:fxCardIn .34s cubic-bezier(.2,.9,.3,1)}
+@keyframes fxCardIn{from{transform:translateY(34px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+.overlay.open .card h3{animation:fxTitleIn .5s ease}
+@keyframes fxTitleIn{from{opacity:0;letter-spacing:.3em}to{opacity:1}}
+#card-actions .choice-btn,#card-actions .main-btn{animation:fxChoiceIn .38s ease both}
+#card-actions>*:nth-child(1){animation-delay:.05s}#card-actions>*:nth-child(2){animation-delay:.16s}
+#card-actions>*:nth-child(3){animation-delay:.27s}#card-actions>*:nth-child(4){animation-delay:.38s}
+@keyframes fxChoiceIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.choice-picked{background:#ffd24d!important;box-shadow:0 0 0 3px #b97a1a,0 0 26px rgba(255,190,60,.9);transform:scale(1.02)}
+/* 屍潮 */
+#view-horde{position:relative}
+#view-horde.alarm::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;
+  background:radial-gradient(ellipse at center,transparent 40%,rgba(190,25,10,.8) 100%);
+  animation:fxAlarm .8s ease-in-out infinite}
+@keyframes fxAlarm{0%,100%{opacity:.25}50%{opacity:1}}
+#view-horde .bar.amber{position:relative}
+#horde-fill{background:linear-gradient(90deg,#e8a33d,#ffd24d,#e8a33d);background-size:200% 100%;
+  animation:fxFlow .7s linear infinite;transition:width .18s}
+@keyframes fxFlow{to{background-position-x:-200%}}
+@keyframes fxHordeShake{0%,100%{transform:translate(0,0)}25%{transform:translate(calc(var(--amp,2px)*-1),1px)}
+  50%{transform:translate(var(--amp,2px),-1px)}75%{transform:translate(calc(var(--amp,2px)*-.6),0)}}
+#ex-scene-horde.shaking-horde{animation:fxHordeShake .3s linear infinite}
+#horde-text{font-weight:800}
+/* 探索 */
+.chip{transition:transform .1s ease}.chip:active{transform:scale(.9)}
+#ex-scene.walking #ex-band{transition:transform .68s cubic-bezier(.3,.7,.4,1);transform:translateX(-9%) scale(1.06)}
+#ex-scene.walking #ex-walker{animation:fxBob .34s ease-in-out infinite alternate}
+@keyframes fxBob{from{transform:translateX(-50%) translateY(0)}to{transform:translateX(-50%) translateY(-7px)}}
+#ex-scene{position:relative}
+/* 角色 */
+@keyframes fxBreath{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.025,1.04)}}
+#shaobo.breathing{animation:fxBreath 2.6s ease-in-out infinite}
+@keyframes fxShy{0%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.07) rotate(-1.5deg)}100%{transform:translateX(-50%) scale(1)}}
+#shaobo.shy-pop{animation:fxShy .55s ease}
+@keyframes fxPlayBounce{0%,100%{transform:translateX(-50%) translateY(0)}35%{transform:translateX(-50%) translateY(-26px) rotate(2deg)}70%{transform:translateX(-50%) translateY(-6px)}}
+#shaobo.play-bounce{animation:fxPlayBounce .6s ease}
+.fx-zzz{position:absolute;pointer-events:none;font-weight:900;color:#b9c4d8;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+/* 戰鬥 */
+#bt-enemy{transition:transform .12s ease,filter .12s ease}
+#bt-enemy.recoil{transform:translateX(-42%) rotate(4deg) scale(.96);filter:brightness(2.6) saturate(.2)}
+#bt-enemy.crit-recoil{transform:translateX(-36%) rotate(7deg) scale(.92);filter:brightness(3.2) sepia(.6)}
+#bt-card.heal-glow{box-shadow:0 0 0 3px #7dc46a,0 0 30px rgba(125,196,106,.95)}
+#view-home.grey-out #home-scene,#view-home.grey-out #shaobo{filter:grayscale(.9) brightness(.75)}
+.fx-xpbar{position:absolute;left:8%;right:8%;bottom:110px;height:16px;border:2px solid #2b2118;border-radius:9px;
+  background:rgba(20,14,8,.75);overflow:hidden;pointer-events:none;z-index:6}
+.fx-xpbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7dc46a,#ffd24d);transition:width .9s cubic-bezier(.2,.8,.3,1)}
+.fx-xpbar span{position:absolute;inset:0;text-align:center;font-size:11px;font-weight:800;color:#fff6e3;line-height:14px;text-shadow:0 1px 2px #000}
+/* 倒酒 */
+.beer-stage{transition:transform .18s ease}
+.beer-glass{position:relative;width:118px;height:168px;margin:6px auto;border:4px solid #8a7a63;border-top:none;
+  border-radius:6px 6px 22px 22px;overflow:hidden;background:rgba(255,255,255,.35)}
+.beer-liquid{position:absolute;left:0;right:0;bottom:0;height:0;
+  background:linear-gradient(180deg,#ffd968,#e8a33d 45%,#c97a1a);transition:height .22s ease}
+.beer-foam{position:absolute;left:0;right:0;height:20px;top:-4px;border-radius:50%;
+  background:radial-gradient(ellipse at 30% 40%,#fffdf4,#f7ecd2 70%);transition:transform .3s ease}
+.beer-liquid.perfect{box-shadow:0 0 34px rgba(255,200,60,.95) inset,0 0 26px rgba(255,200,60,.8)}
+.beer-stream{position:absolute;top:-6px;left:50%;width:9px;height:0;transform:translateX(-50%) rotate(7deg);
+  transform-origin:top;background:linear-gradient(180deg,rgba(255,220,130,.95),rgba(232,163,61,.85));
+  border-radius:5px;transition:height .15s ease}
+.beer-glass.spill-warn{animation:shakeX .3s ease infinite}
+.meter.perfect-glow{box-shadow:0 0 0 3px #ffd24d,0 0 22px rgba(255,200,60,.9)}
+@media (prefers-reduced-motion:reduce){.sheet.open,.overlay.open .card,#card-actions .choice-btn{animation:none}
+  #fx-weather .rain,#fx-weather .fog{animation:none}#view-horde.alarm::after{animation:none}}
 @media (prefers-reduced-motion:reduce){#ex-scene.walking #ex-band{transition:none}#drive-bg,#drive-car{animation:none}.confetti,.float-txt{animation-duration:.01s}}
 </style></head><body>
 
@@ -316,6 +418,7 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
   <div id="panel-body"></div>
 </section>
 
+<div id="fx-flash"></div><div id="fx-vignette"></div><div id="fx-city"></div>
 <div id="fx-layer"></div>
 <div id="toast" role="status"></div>
 <input type="file" id="save-file" accept=".json,.txt,application/json,text/plain" style="display:none">
@@ -4018,6 +4121,32 @@ const SFX={
   killfall(){ tone(75,0.3,{delay:0.1,vol:0.6,slide:38}); noiseSfx(0.28,{delay:0.1,freq:240,vol:0.4}); },
   lowclick(){ tone(2400,0.035,{type:'square',vol:0.14}); tone(1800,0.04,{delay:0.05,type:'square',vol:0.12}); },
   bite(){ tone(130,0.24,{type:'sawtooth',vol:0.4,slide:60}); noiseSfx(0.2,{freq:650,vol:0.45}); },
+  alarm(){ [0,0.28,0.56].forEach(d=>{ tone(740,0.22,{type:'square',vol:0.13,delay:d,slide:520});
+    tone(520,0.22,{type:'square',vol:0.1,delay:d+0.14,slide:740}); }); },
+  rumble(){ tone(55,0.9,{type:'sawtooth',vol:0.3,slide:42}); noiseSfx(0.9,{freq:150,vol:0.4}); },
+  runstep(){ noiseSfx(0.07,{freq:520,vol:0.55}); tone(105,0.07,{vol:0.3,slide:70}); },
+  heartbeat(fast){ const g=fast?0.16:0.26; tone(62,0.11,{vol:0.65,slide:45});
+    tone(58,0.1,{delay:g,vol:0.5,slide:42}); },
+  breath(){ noiseSfx(0.32,{filter:'bandpass',freq:900,slide:500,vol:0.22}); },
+  slash(){ noiseSfx(0.16,{filter:'bandpass',freq:3200,slide:500,vol:0.55}); },
+  crit(){ tone(1568,0.16,{type:'triangle',vol:0.4}); tone(2093,0.24,{delay:0.07,type:'triangle',vol:0.38});
+    noiseSfx(0.2,{freq:900,vol:0.4}); },
+  healchime(){ [784,988,1175,1568].forEach((f,i)=>tone(f,0.3,{delay:i*0.09,type:'triangle',vol:0.3})); },
+  smokepoof(){ noiseSfx(0.45,{freq:700,slide:240,vol:0.4}); },
+  pour(rate){ const r=Math.min(1,Math.max(0.15,rate||0.5));
+    noiseSfx(0.24,{filter:'bandpass',freq:700+r*900,slide:500+r*500,vol:0.16+r*0.3});
+    tone(180+r*240,0.18,{vol:0.1+r*0.14,slide:140+r*160}); },
+  fizz(){ noiseSfx(0.5,{filter:'highpass',freq:2600,vol:0.2}); },
+  ding(){ tone(1976,0.34,{type:'triangle',vol:0.4}); tone(2637,0.3,{delay:0.06,type:'triangle',vol:0.26}); },
+  spill(){ noiseSfx(0.4,{freq:1100,slide:300,vol:0.5}); tone(300,0.3,{vol:0.3,slide:120}); },
+  purr(){ [0,0.12,0.24,0.36].forEach(d=>tone(72,0.1,{type:'sawtooth',vol:0.14,delay:d,slide:60})); },
+  meow(){ tone(740,0.28,{vol:0.3,slide:980}); tone(980,0.2,{delay:0.2,vol:0.24,slide:640}); },
+  sweep(){ noiseSfx(0.3,{filter:'bandpass',freq:1600,slide:600,vol:0.35});
+    noiseSfx(0.3,{delay:0.24,filter:'bandpass',freq:600,slide:1600,vol:0.3}); },
+  city(){ [392,523,659].forEach((f,i)=>tone(f,0.55,{delay:i*0.17,type:'triangle',vol:0.36}));
+    tone(784,0.8,{delay:0.52,type:'triangle',vol:0.34}); },
+  whoosh(){ noiseSfx(0.4,{filter:'bandpass',freq:400,slide:2000,vol:0.32}); },
+  zzz(){ tone(330,0.4,{vol:0.18,slide:262}); },
   comboup(n){ const base=660+Math.min(10,n||2)*55; tone(base,0.1,{type:'triangle',vol:0.34});
     tone(base*1.335,0.14,{delay:0.06,type:'triangle',vol:0.3}); }
 };
@@ -4029,7 +4158,7 @@ const VIBE={tap:12,deny:[30,40,30],eat:[18,30,18],pet:[14,26,14],play:[16,30,16,
   hurt:[60,40,60],victory:[30,50,30,50,70],lose:[80,60,120],flee:30,home:[24,40,24],
   sleep:20,wake:[20,40,20],scare:[50,40,50],search:18,step:14,rest:16,coin:[16,30,16],
   gunshot:22,hitthud:34,headshot:[26,30,44],killfall:[30,40,60],lowclick:10,
-  bite:[80,40,80],comboup:[18,26,18]};
+  bite:[80,40,80],comboup:[18,26,18],alarm:[90,50,90,50,90],rumble:120,runstep:16,heartbeat:[40,60,40],breath:12,slash:30,crit:[30,30,60],healchime:[18,30,18],smokepoof:24,pour:8,fizz:10,ding:26,spill:[50,40,50],purr:[14,20,14,20,14],meow:20,sweep:[16,30,16],city:[24,40,24],whoosh:18,zzz:10};
 function feedback(kind,el,arg){
   sfx(kind,arg);
   if(prefs.vibrate&&navigator.vibrate){ try{ navigator.vibrate(VIBE[kind]||14); }catch(e){} }
@@ -4087,6 +4216,102 @@ function catPop(el){ if(!el) return;
   el.classList.remove('cat-popping'); void el.offsetWidth; el.classList.add('cat-popping');
   floatText(el,'呼嚕呼嚕','#ffd9a0',16);
   setTimeout(()=>el.classList.remove('cat-popping'),540); }
+
+/* ===== FX2 全系統反饋工具（粒子有上限、動畫不擋點擊、可打斷） ===== */
+const FX_MAX=90; let fxCount=0;
+function fxLayerEl(){ return $('fx-layer'); }
+function fxAnimate(el,frames,opt){ try{ if(el.animate) el.animate(frames,opt); }catch(e){} }
+function fxAdd(node,ms){ if(fxCount>=FX_MAX){ const old=fxLayerEl().querySelector('.fx-particle,.fx-glyph,.confetti');
+    if(old){ old.remove(); fxCount--; } else return null; }
+  fxCount++; fxLayerEl().appendChild(node);
+  setTimeout(()=>{ if(node.parentNode) node.remove(); fxCount=Math.max(0,fxCount-1); },ms||1100);
+  return node; }
+function fxFlash(color,peak,ms){ const f=$('fx-flash'); if(!f) return;
+  f.style.background=color||'#fff'; f.style.transition='none'; f.style.opacity=peak||0.55;
+  requestAnimationFrame(()=>{ f.style.transition='opacity '+(ms||420)+'ms ease'; f.style.opacity=0; }); }
+function fxVignette(kind,peak,ms){ const v=$('fx-vignette'); if(!v) return;
+  v.className=kind||''; v.style.transition='none'; v.style.opacity=peak||0.9;
+  requestAnimationFrame(()=>{ v.style.transition='opacity '+(ms||650)+'ms ease'; v.style.opacity=0; }); }
+function fxParticles(el,n,colors,opt){ opt=opt||{}; const p=fxPos(el);
+  for(let i=0;i<(n||14);i++){ const d=document.createElement('div'); d.className='fx-particle';
+    const sz=(opt.size||7)*(0.6+Math.random()*0.9);
+    d.style.width=d.style.height=sz+'px';
+    d.style.background=colors[i%colors.length];
+    d.style.left=p.x+'px'; d.style.top=p.y+'px';
+    if(!fxAdd(d,opt.ms||900)) break;
+    const ang=Math.random()*Math.PI*2, dist=(opt.dist||86)*(0.4+Math.random()*0.9);
+    const dx=Math.cos(ang)*dist, dy=Math.sin(ang)*dist-(opt.rise||26);
+    fxAnimate(d,[{transform:'translate(-50%,-50%)',opacity:1},
+      {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.35)',opacity:0}],
+      {duration:opt.ms||900,easing:'cubic-bezier(.2,.8,.3,1)'}); } }
+function fxGlyph(el,text,color,size,ms,dy){ const p=fxPos(el);
+  const d=document.createElement('div'); d.className='fx-glyph'; d.textContent=text;
+  d.style.left=p.x+'px'; d.style.top=p.y+'px'; d.style.color=color||'#fff6e3';
+  d.style.fontSize=(size||20)+'px';
+  if(!fxAdd(d,ms||1150)) return;
+  fxAnimate(d,[{transform:'translate(-50%,-50%) scale(.7)',opacity:0},
+    {transform:'translate(-50%,-62%) scale(1.12)',opacity:1,offset:.25},
+    {transform:'translate(-50%,calc(-50% - '+(dy||58)+'px)) scale(1)',opacity:0}],
+    {duration:ms||1150,easing:'ease-out'}); }
+function fxRing(el,color){ const p=fxPos(el); const d=document.createElement('div');
+  d.className='fx-ring'; if(color) d.style.borderColor=color;
+  d.style.left=p.x+'px'; d.style.top=p.y+'px'; fxAdd(d,580); }
+function fxHearts(el,n,broken){ for(let i=0;i<(n||5);i++)
+  setTimeout(()=>fxGlyph(el,broken?'💔':'♥',broken?'#9a958c':'#ff7d9c',18+Math.random()*12,1250,86),i*110); }
+function fxStars(el,n){ fxParticles(el,n||12,['#ffd24d','#fff3b0','#f0a832'],{dist:96,rise:44,size:8});
+  fxGlyph(el,'✦','#ffd24d',26,900,70); }
+function fxDust(el){ fxParticles(el,18,['#cbbfa5','#a89a7d','#e6dcc4'],{dist:110,rise:-6,size:10,ms:1000}); }
+function fxSmoke(el){ fxParticles(el,16,['rgba(200,200,200,.85)','rgba(150,150,150,.8)','rgba(230,230,230,.85)'],
+  {dist:70,rise:60,size:18,ms:1050}); }
+function fxSparkle(el){ fxParticles(el,12,['#ffd24d','#fff','#ffe9a8'],{dist:64,rise:30,size:6,ms:750}); }
+function fxSlash(el,crit){ const p=fxPos(el); const d=document.createElement('div');
+  d.className='fx-slash'; if(crit){ d.style.height='11px'; }
+  d.style.left=p.x+'px'; d.style.top=p.y+'px'; fxAdd(d,380);
+  fxParticles(el,crit?22:12,crit?['#ffd24d','#fff','#ff9a3d']:['#e8dcc0','#c94f42','#fff'],
+    {dist:crit?120:84,size:7,ms:650}); }
+function fxBlush(el){ const p=fxPos(el);
+  [-0.16,0.16].forEach(off=>{ const d=document.createElement('div'); d.className='fx-blush';
+    d.style.left=(p.x+off*(el?el.getBoundingClientRect().width:200))+'px';
+    d.style.top=(p.y-6)+'px'; d.style.width='64px'; d.style.height='30px';
+    if(fxAdd(d,1400)) fxAnimate(d,[{opacity:0},{opacity:1,offset:.25},{opacity:0}],{duration:1400}); }); }
+function fxCityBanner(name,sub){ const c=$('fx-city'); if(!c) return;
+  c.innerHTML='<div class="nm">'+esc(name)+'</div><div class="sub">'+esc(sub||'抵達新縣市')+'</div>';
+  c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
+  sfx('city'); setTimeout(()=>c.classList.remove('show'),2450); }
+function fxRewardCascade(grants,fromEl){ if(!grants) return;
+  grants.filter(g=>g.actual>0||g.count>0).slice(0,6).forEach((g,i)=>{
+    setTimeout(()=>{ flyToBag(itemImg(g.id),fromEl||document.querySelector('main.view.open'));
+      fxGlyph(fromEl||document.querySelector('main.view.open'),
+        g.name+' x'+(g.actual||g.count),'#ffe9a8',16,1050,66);
+      sfx('pickup'); },i*230); }); }
+function fxWeather(kind){ /* kind: rain|fog|sun|none，掛在探索場景（在家用 stage） */
+  const host=curView==='explore'?$('ex-scene'):$('stage'); if(!host) return;
+  let w=$('fx-weather');
+  if(!w||w.parentNode!==host){ if(w) w.remove();
+    w=document.createElement('div'); w.id='fx-weather'; host.appendChild(w); }
+  if(w.dataset.kind===kind) return; w.dataset.kind=kind; w.innerHTML='';
+  if(kind==='rain'){ for(let i=0;i<34;i++){ const r=document.createElement('span'); r.className='rain';
+    r.style.left=(Math.random()*104-2)+'%'; r.style.animationDelay=(Math.random()*0.55)+'s';
+    r.style.opacity=0.45+Math.random()*0.55; w.appendChild(r); } }
+  else if(kind==='fog'){ for(let i=0;i<3;i++){ const f=document.createElement('span'); f.className='fog';
+    f.style.top=(18+i*30)+'%'; f.style.animationDelay=(i*1.7)+'s'; w.appendChild(f); } }
+  else if(kind==='sun'){ const sn=document.createElement('span'); sn.className='sun'; w.appendChild(sn); } }
+function fxXpBar(xp,level){ const host=document.querySelector('main.view.open'); if(!host) return;
+  const old=host.querySelector('.fx-xpbar'); if(old) old.remove();
+  const bar=document.createElement('div'); bar.className='fx-xpbar';
+  bar.innerHTML='<i></i><span>經驗 +'+xp+(level?'・Lv'+level:'')+'</span>';
+  host.appendChild(bar);
+  requestAnimationFrame(()=>{ bar.querySelector('i').style.width='100%'; });
+  setTimeout(()=>bar.remove(),2100); }
+let fxChoiceTimer=null;
+function fxPickChoice(btn,cb){ /* 高亮閃爍再結算；再點一次立刻結算（可打斷） */
+  if(btn.dataset.picked){ clearTimeout(fxChoiceTimer); btn.dataset.picked=''; cb(); return; }
+  btn.dataset.picked='1'; btn.classList.add('choice-picked'); feedback('tap',btn);
+  fxRing(btn,'#ffd24d');
+  fxChoiceTimer=setTimeout(()=>{ btn.dataset.picked=''; cb(); },300); }
+function fxGoodBad(good){ if(good){ fxVignette('warm',0.85,800); }
+  else { fxVignette('dark',0.95,850); } }
+
 let prevStats=null;
 function statFloaters(){
   const cur=[['飽食',s.satiety],['心情',s.mood],['體力',s.stamina],['血量',s.hp]];
@@ -4187,6 +4412,12 @@ function render(){
     +'・探索可用 '+E.exploreAvail(s)+'・戰鬥可用 '+E.battleAvail(s)
     +(src?'・'+src+'計步':'・計步未開啟');
   if(Date.now()>shaoboTransientUntil&&!shaoboAnim) setShaobo(shaoboStateImg());
+  const resting=!!(s.restUntil&&Date.now()<s.restUntil);
+  $('shaobo').classList.toggle('breathing',resting);
+  if(resting&&started&&curView==='home'&&(!window.__zzzAt||Date.now()-window.__zzzAt>1600)){
+    window.__zzzAt=Date.now(); fxGlyph($('shaobo'),'Z z z','#b9c4d8',20,1900,92); sfx('zzz'); }
+  if(started&&(curView==='home'||curView==='explore'))
+    fxWeather(w.isRain?'rain':w.type===5?'fog':w.type===0?'sun':'none');
   const hc=prefs.companionCat?homeCatId():null;
   const catEl=$('home-cat');
   if(hc&&!s.sleeping){ catEl.style.display='block'; catEl.src=catImg(hc,'idle',catFrame%8); catEl.dataset.cat=hc; }
@@ -4217,16 +4448,18 @@ function render(){
   renderMotion();
   if(s.restJustDone){ s.restJustDone=false; feedback('wake'); say('睡滿了，體力回復。','happy'); toast('小睡 3 分鐘睡滿，體力回復'); }
   if(s.levelUpPending>0){ const n=s.levelUpPending; s.levelUpPending=0;
-    feedback('victory'); celebrate(true); floatText($('shaobo'),'Lv'+s.level+'！','#ffd24d',26);
+    feedback('victory'); celebrate(true); fxStars($('shaobo'),20); fxRing($('shaobo'));
+    floatText($('shaobo'),'Lv'+s.level+'！','#ffd24d',26);
     toast('升級了！現在 Lv'+s.level); say('變強了一點。Lv'+s.level+'。','happy'); }
   if(s.catJoinedPending>=0){ const c=E.catList(s)[s.catJoinedPending]; s.catJoinedPending=-1;
-    if(c){ feedback('victory'); celebrate(true);
+    if(c){ feedback('victory'); celebrate(true); sfx('meow'); fxHearts($('shaobo'),7);
       toast(c.name+' 入隊了！在選單「貓夥伴」派遣、餵貓'); } }
   statFloaters();
   if(started&&s.dispatchReport&&!$('overlay-card').classList.contains('open')){
     const r=E.collectDispatch(s,new Date(),Math.random);
     if(r.ok&&r.report){ const rep=r.report; const c=E.catList(s).find(x=>x.id===rep.catId);
-      feedback('pickup');
+      feedback('pickup'); sfx('meow'); fxSparkle($('shaobo'));
+      fxRewardCascade(rep.items.map(i=>({id:i.id,name:i.name,actual:i.count})),$('shaobo'));
       openCard({title:(c?c.name:rep.catId)+' 派遣回來了',img:catImg(rep.catId,'happy',0),
         body:(rep.story||'')+'\n帶回：'+(rep.items.map(i=>i.name+' x'+i.count).join('、')||'沒有東西')
           +(rep.startled?'\n牠看起來受了點驚嚇。':'')}); } }
@@ -4746,6 +4979,7 @@ function renderExplore(){
   $('ex-sub').textContent='深度 '+s.depth+'・'+band[1]+'・探索可用 '+E.exploreAvail(s)
     +' 步・'+w.name+(s.walkingHome?'・走回家中，還剩 '+s.walkingHome.cellsLeft+' 格':'');
   $('ex-band').src=A(w.isRain?'assets/scenes/rain_band.png':'assets/scenes/band'+band[0]+'.png');
+  fxWeather(w.isRain?'rain':w.type===5?'fog':w.type===0?'sun':'none');
   $('ex-caption').textContent=band[1]+'・'+band[2];
   const hc=homeCatId();
   $('ex-cat').style.display=hc?'block':'none';
@@ -4769,21 +5003,26 @@ function renderExplore(){
 function dropsText(drops){ return drops&&drops.length?drops.map(d=>d.name+(d.count>1?' x'+d.count:'')).join('、'):''; }
 function handleAdvanceResult(r){
   if(!r) return;
-  if(r.kind==='home'){ feedback('home'); showView('home'); say('走回安全屋了。','idle'); render(); return; }
+  if(r.kind==='home'){ feedback('home'); fxVignette('warm',0.8,800); celebrate(false); showView('home'); say('走回安全屋了。','idle'); render(); return; }
   if(r.event){ showEventResult(r.event); renderExplore(); render(); return; }
   if(r.kind==='battle'&&r.battle){ startBattleView(r.battle,r.msg); return; }
   if(r.kind==='human'){ feedback('event'); narrate(r.msg); showHuman(); renderExplore(); render(); return; }
   if(r.kind==='elite'){ feedback('encounter'); narrate(r.msg); showElite(r); renderExplore(); render(); return; }
   if(r.kind==='horde'||r.kind==='hordeOffer'){ feedback('horde'); narrate(r.msg); showHordeChoice(r.kind); renderExplore(); render(); return; }
-  if(r.kind==='loot'){ feedback('pickup');
-    if(r.drops&&r.drops[0]) flyToBag(itemImg(r.drops[0].id),$('ex-scene'));
+  if(r.kind==='loot'){ feedback('pickup'); fxSparkle($('ex-scene'));
+    fxRewardCascade(r.drops,$('ex-scene'));
     narrate(r.msg+'。收進背包。'); }
   else narrate(r.msg||'平安前進一格');
   renderExplore(); render();
 }
 function showEventResult(ev){
   if(!ev||!ev.fired) return;
-  feedback('event');
+  feedback('event'); fxRing(document.querySelector('main.view.open'),'#f0a832');
+  if(ev.effect){ const good=(ev.effect.grants||[]).some(g=>g.actual>0)||(ev.effect.hpDelta||0)>0;
+    const bad=(ev.effect.hpDelta||0)<0;
+    if(good||bad) setTimeout(()=>fxGoodBad(good&&!bad),200);
+    if(ev.effect.grants) setTimeout(()=>fxRewardCascade(ev.effect.grants,
+      document.querySelector('main.view.open')),420); }
   if(ev.pending){ showPendingEvent(); return; }
   let body=ev.line||'';
   if(ev.effect&&ev.effect.grants&&ev.effect.grants.length)
@@ -4819,6 +5058,14 @@ function afterEventResolved(out){
   if(out.cat&&out.cat.joined) body+='\n貓入隊了！到選單「貓夥伴」看牠。';
   if(out.sneak===false) body+='\n偷溜失敗，被發現了。';
   feedback(out.cat&&out.cat.joined?'victory':'event');
+  { const good=(out.grants||[]).some(g=>g.actual>0)||out.letter||(out.cat&&out.cat.joined)
+      ||(out.affectionAdded||0)>0;
+    const bad=out.sneak===false||!!out.battle;
+    fxGoodBad(good&&!bad);
+    if(out.affectionAdded>0) fxHearts(document.querySelector('main.view.open'),6);
+    if(out.grants) setTimeout(()=>fxRewardCascade(out.grants,
+      document.querySelector('main.view.open')),380);
+    if(out.cat&&out.cat.joined){ sfx('meow'); celebrate(true); } }
   const stallId=out.stallId, battle=out.battle;
   openCard({title:'結果',body:body||'……',
     actionsHtml:stallId!=null
@@ -4889,25 +5136,47 @@ function battleEnd(r){
       +(st.levels?'\n升級了！Lv'+s.level:'')
       +(st.fledText?'\n'+st.fledText:'');
     showView(s.exploring?'explore':'home');
+    celebrate(!!st.levels); fxVignette('warm',0.85,850); fxXpBar(st.xp,s.level);
+    const drops=[]; if(st.drop) drops.push({id:st.drop.id,name:st.drop.name,actual:st.drop.count});
+    if(st.special) drops.push({id:st.special.id,name:st.special.name,actual:st.special.count});
+    if(drops.length) setTimeout(()=>fxRewardCascade(drops,
+      document.querySelector('main.view.open')),450);
     if(s.exploring){ narrate(body); renderExplore(); } else say(body.split('\n')[0],'happy');
     render();
     if(st.afterBattle) setTimeout(()=>showEventResult(st.afterBattle),350);
     return;
   }
   if(r.lose){
-    feedback('lose'); showView('home');
+    feedback('lose'); fxVignette('dark',1,1200); fxFlash('#5a0f06',0.45,700);
+    showView('home'); $('view-home').classList.add('grey-out');
+    setTimeout(()=>$('view-home').classList.remove('grey-out'),3200);
     say('撐不住了，拖著傷回安全屋。先治療。','scared');
     toast('被打倒了，受傷狀態——用藥治療後才能再出門');
     render(); return;
   }
-  if(r.fled){ feedback('flee'); showView(s.exploring?'explore':'home');
+  if(r.fled){ feedback('flee'); sfx('smokepoof'); fxSmoke($('bt-enemy'));
+    setTimeout(()=>{ showView(s.exploring?'explore':'home');
     if(s.exploring){ narrate(r.msg+'。活著比較重要。'); renderExplore(); }
     else say(r.msg,'idle');
-    render(); return; }
+    render(); },330); return; }
   // 一般回合
-  if(r.dmg!=null) feedback('attack',$('bt-enemy'));
-  if(r.heal) feedback('pickup');
-  setTimeout(()=>{ if(r.taken>0) feedback('hurt',$('bt-card')); },220);
+  if(r.dmg!=null){ sfx('slash');
+    if(r.crit){ sfx('crit'); fxFlash('#ffd24d',0.32,300); }
+    fxSlash($('bt-enemy'),!!r.crit);
+    const en=$('bt-enemy'); en.classList.remove('recoil','crit-recoil'); void en.offsetWidth;
+    en.classList.add(r.crit?'crit-recoil':'recoil');
+    setTimeout(()=>en.classList.remove('recoil','crit-recoil'),r.crit?420:260);
+    fxGlyph(en,(r.crit?'爆擊 ':'')+'-'+r.dmg,r.crit?'#ffd24d':'#ffb59a',r.crit?34:24,1150,72);
+    feedback('attack',en); }
+  if(r.heal){ feedback('healchime');
+    $('bt-card').classList.add('heal-glow');
+    setTimeout(()=>$('bt-card').classList.remove('heal-glow'),900);
+    fxGlyph($('bt-card'),'HP +'+r.heal,'#a8e063',24,1200,66);
+    fxParticles($('bt-card'),14,['#7dc46a','#c8f0a8','#fff'],{dist:70,rise:56,size:7}); }
+  setTimeout(()=>{ if(r.taken>0){ feedback('hurt',$('bt-card'));
+    fxFlash('#c0392b',Math.min(0.55,0.2+r.taken/60),460);
+    fxVignette('',Math.min(1,0.45+r.taken/40),700);
+    fxGlyph($('bt-card'),'HP -'+r.taken,'#ff8a70',r.taken>=20?28:22,1150,66); } },240);
   battleLog=(r.dmg!=null?'打中了，造成 '+r.dmg+' 傷害'+(r.crit?'（爆擊！）':'')+'。':'')
     +(r.heal?'潛變體質回復 '+r.heal+' HP。':'')
     +(r.msg?r.msg+'。':'')
@@ -5145,18 +5414,40 @@ function startHordeEscape(escObj){
   hordeEscape=escObj; hordeCounter.count=0;
   $('overlay-card').classList.remove('open'); closePanel();
   $('horde-band').src=A('assets/scenes/band'+bandInfo()[0]+'.png');
-  feedback('horde'); renderHorde(); showView('horde'); render();
+  showView('horde');
+  $('view-horde').classList.add('alarm');
+  $('ex-scene-horde').classList.add('shaking-horde');
+  feedback('alarm'); sfx('rumble'); fxFlash('#c0392b',0.4,520); fxVignette('',1,900);
+  if(navigator.vibrate&&prefs.vibrate) try{ navigator.vibrate([120,60,120,60,200]); }catch(e){}
+  renderHorde(); render();
 }
+function stopHordeFx(){ $('view-horde').classList.remove('alarm');
+  $('ex-scene-horde').classList.remove('shaking-horde'); }
 function renderHorde(){ if(!hordeEscape) return;
-  $('horde-fill').style.width=Math.min(100,hordeEscape.progress/hordeEscape.required*100)+'%';
+  const pct=Math.min(100,hordeEscape.progress/hordeEscape.required*100);
+  $('horde-fill').style.width=pct+'%';
+  $('ex-scene-horde').style.setProperty('--amp',(1.5+pct/100*5.5)+'px');
   $('horde-text').textContent='逃跑進度 '+hordeEscape.progress+' / '+hordeEscape.required
-    +'（階段 '+hordeEscape.stage+'/4）'; }
+    +'（階段 '+hordeEscape.stage+'/4）'+(pct>=80?'・快甩掉了！':pct>=50?'・牠們還在追！':''); }
+let hordeBeatAt=0;
 function hordeProgress(n,fromSteps){
   if(!hordeEscape) return;
   const r=fromSteps?hordeEscape.feedSteps(n):hordeEscape.feedShake(n);
-  feedback('step',$('btn-horde-tap')); renderHorde();
-  if(r.escaped){ hordeEscape=null; feedback('victory');
+  renderHorde();
+  const pct=hordeEscape?hordeEscape.progress/hordeEscape.required:1;
+  sfx('runstep');
+  if(prefs.vibrate&&navigator.vibrate) try{ navigator.vibrate(14+pct*26); }catch(e){}
+  fxRing($('btn-horde-tap'),pct>=0.8?'#ffd24d':'#ff8a70');
+  fxGlyph($('btn-horde-tap'),'+'+n,pct>=0.8?'#ffd24d':'#ffb59a',20,720,54);
+  const now=Date.now(), beatGap=950-pct*520;
+  if(now-hordeBeatAt>beatGap){ hordeBeatAt=now; sfx('heartbeat',pct>=0.65);
+    if(pct>=0.5) sfx('breath'); }
+  if(r.escaped){ hordeEscape=null; stopHordeFx(); feedback('victory');
+    celebrate(true); fxVignette('warm',0.9,900); sfx('breath');
     showView('explore'); narrate('甩掉屍潮了！喘口氣，繼續走。'); renderExplore(); render(); }
+  else if(r.failed||r.caught){ hordeEscape=null; stopHordeFx(); feedback('lose');
+    fxVignette('',1,1200); fxFlash('#7a1408',0.5,700);
+    showView('explore'); narrate('被屍潮追上了……拖著傷逃出來。'); renderExplore(); render(); }
 }
 $('btn-horde-tap').onclick=()=>hordeProgress(1,false);
 /* ===== 開車 ===== */
@@ -5302,21 +5593,41 @@ function startStallGame(stallId){
   } else if(g==='kTiltPour'||g==='kPickupPour'){
     const game=new E.PourGame(); let flowing=false,last=performance.now();
     gamePanel(st.name+'・倒到剛好',head
-      +'<div class="game-stage"><div class="big" id="g-val">0%</div>'
-      +'<div class="meter"><span class="band" style="left:72%;width:16%"></span><i id="g-fill" style="width:0%"></i></div>'
-      +'<p class="note">按住下方按鈕倒（或傾斜手機），倒到 72–88% 之間放開。倒滿溢出就失敗。</p>'
+      +'<div class="game-stage beer-stage" id="g-stage"><div class="big" id="g-val">0%</div>'
+      +'<div class="beer-glass" id="g-glass"><div class="beer-stream" id="g-stream"></div>'
+      +'<div class="beer-liquid" id="g-liquid"><div class="beer-foam"></div></div></div>'
+      +'<div class="meter" id="g-meter"><span class="band" style="left:72%;width:16%"></span><i id="g-fill" style="width:0%"></i></div>'
+      +'<p class="note" id="g-msg">按住下方按鈕倒（或傾斜手機），倒到 72–88% 之間放開。倒滿溢出就失敗。</p>'
       +'<button class="main-btn" id="g-pour">按住倒</button></div>');
     const btn=$('g-pour');
     btn.addEventListener('pointerdown',e=>{ e.preventDefault(); flowing=true; });
     ['pointerup','pointerleave','pointercancel'].forEach(ev=>
       btn.addEventListener(ev,()=>{ if(flowing){ flowing=false; game.settle();
         finishStall(stallId,game.success); } }));
+    let wasPerfect=false, pourSfxAt=0;
     const iv=setInterval(()=>{ const now=performance.now(),dt=now-last; last=now;
       const tiltFlow=orient.seen&&Math.abs(orient.beta)>35;
-      game.feed(flowing||tiltFlow,dt);
-      $('g-val').textContent=Math.floor(game.fillPct)+'%';
-      $('g-fill').style.width=game.fillPct+'%';
-      if(game.done){ clearInterval(iv); finishStall(stallId,game.success); } },50);
+      const active=flowing||tiltFlow;
+      game.feed(active,dt);
+      const pct=game.fillPct, perfect=pct>=72&&pct<=88, over=pct>88;
+      $('g-val').textContent=Math.floor(pct)+'%';
+      $('g-fill').style.width=pct+'%';
+      $('g-liquid').style.height=pct+'%';
+      $('g-liquid').style.transform='skewX('+(active?-4:0)+'deg)';
+      $('g-stream').style.height=active?'120px':'0';
+      $('g-liquid').classList.toggle('perfect',perfect);
+      $('g-meter').classList.toggle('perfect-glow',perfect);
+      $('g-glass').classList.toggle('spill-warn',over);
+      $('g-msg').textContent=over?'快溢出來了！放開！':perfect?'完美區間，現在放開！'
+        :'按住下方按鈕倒（或傾斜手機），倒到 72–88% 之間放開。';
+      if(active&&now-pourSfxAt>240){ pourSfxAt=now; sfx('pour',0.45+pct/160); }
+      if(perfect&&!wasPerfect){ sfx('ding'); fxSparkle($('g-glass')); }
+      wasPerfect=perfect;
+      if(game.done){ clearInterval(iv);
+        if(game.success){ sfx('fizz'); celebrate(false); }
+        else { sfx('spill'); fxParticles($('g-glass'),22,
+          ['#ffd968','#e8a33d','#fff'],{dist:110,rise:40,size:8}); }
+        setTimeout(()=>finishStall(stallId,game.success),game.success?450:650); } },50);
     gameCleanup=()=>clearInterval(iv);
   }
 }
@@ -5324,24 +5635,57 @@ function startTavern(){
   const game=new E.TavernPour(); let angle=0;
   gamePanel('酒館・倒酒挑戰',
     '<p class="note">傾斜手機或拖曳滑桿倒酒：超過 17° 開始流，倒到 70–82% 之間扶正（10° 以下）結算。歪超過 35° 會灑，灑太多失敗。成功四項狀態全滿。</p>'
-   +'<div class="game-stage"><div class="big" id="g-val">0%</div>'
-   +'<div class="meter"><span class="band" style="left:70%;width:12%"></span><i id="g-fill" style="width:0%"></i></div>'
+   +'<div class="game-stage beer-stage" id="g-stage"><div class="big" id="g-val">0%</div>'
+   +'<div class="beer-glass" id="g-glass"><div class="beer-stream" id="g-stream"></div>'
+   +'<div class="beer-liquid" id="g-liquid"><div class="beer-foam" id="g-foam"></div></div></div>'
+   +'<div class="meter" id="g-meter"><span class="band" style="left:70%;width:12%"></span><i id="g-fill" style="width:0%"></i></div>'
    +'<p class="note" id="g-msg">角度 0°・灑出 0</p>'
+   +'<p class="note" id="g-customer">客人盯著杯子看……</p>'
    +'<input type="range" id="g-slider" min="0" max="50" value="0"></div>'
    +'<button class="plain-wide" data-act="tavern-intel">聽老闆情報</button>');
   const slider=$('g-slider');
   slider.addEventListener('input',()=>{ angle=+slider.value; });
+  let wasPerfect=false, pourSfxAt=0, lastSpill=0;
   const iv=setInterval(()=>{ const useAngle=orient.seen&&document.activeElement!==slider
       ?Math.min(50,Math.abs(orient.gamma)):angle;
     game.updateAngle(useAngle);
+    const pct=Math.min(100,game.fill), perfect=pct>=70&&pct<=82;
+    const rate=game.pouring?Math.min(1,Math.max(0,(Math.min(useAngle,35)-17)/18)):0;
     $('g-val').textContent=Math.floor(game.fill)+'%';
-    $('g-fill').style.width=game.fill+'%';
+    $('g-fill').style.width=pct+'%';
+    $('g-liquid').style.height=pct+'%';
+    $('g-liquid').style.transform='skewX('+(-useAngle*0.22)+'deg)';
+    $('g-foam').style.transform='translateY('+(-Math.min(14,pct/7))+'px) scaleY('+(1+pct/160)+')';
+    $('g-stream').style.height=game.pouring&&useAngle>=17?(70+rate*90)+'px':'0';
+    $('g-stream').style.width=(5+rate*9)+'px';
+    $('g-stage').style.transform='rotate('+(useAngle*0.16)+'deg)';
+    $('g-liquid').classList.toggle('perfect',perfect);
+    $('g-meter').classList.toggle('perfect-glow',perfect);
+    $('g-glass').classList.toggle('spill-warn',useAngle>35||pct>92);
     $('g-msg').textContent='角度 '+Math.round(useAngle)+'°・灑出 '+game.spill
-      +(game.pouring?'・倒酒中':'');
+      +(game.pouring?'・倒酒中（流速 '+(rate<0.35?'慢':rate<0.7?'中':'快')+'）':'・扶正結算中');
+    $('g-customer').textContent=useAngle>35?'客人：「喂喂喂，灑出來了！」'
+      :perfect?'客人眼睛亮了：「就是這個量！」'
+      :pct>82?'客人：「太多了太多了……」'
+      :game.pouring?'客人盯著酒柱看……':'客人等著你倒……';
+    const nowMs=Date.now();
+    if(game.pouring&&useAngle>=17&&nowMs-pourSfxAt>420){ pourSfxAt=nowMs; sfx('pour',rate); }
+    if(perfect&&!wasPerfect){ sfx('ding'); fxSparkle($('g-glass')); }
+    wasPerfect=perfect;
+    if(game.spill>lastSpill){ lastSpill=game.spill; sfx('spill');
+      fxParticles($('g-glass'),16,['#ffd968','#e8a33d','#fff'],{dist:100,rise:30,size:8});
+      if(prefs.vibrate&&navigator.vibrate) try{ navigator.vibrate([40,30,40]); }catch(e){} }
     if(game.done){ clearInterval(iv); stopGame();
       const r=E.settleTavernPour(s,game.success);
+      const grade=!game.success?'灑太多了'
+        :(game.fill>=73&&game.fill<=79&&game.spill===0)?'完美的一杯！'
+        :game.spill===0?'倒得漂亮':'勉強過關';
       feedback(game.success?'victory':'deny');
-      openPanel('market','酒館', '<p style="font-size:17px;line-height:1.7">'+esc(r.msg)+'</p>'
+      if(game.success){ sfx('fizz'); celebrate(grade.indexOf('完美')===0);
+        fxVignette('warm',0.9,900); }
+      else { sfx('spill'); fxVignette('dark',0.9,900); }
+      openPanel('market','酒館・'+grade, '<p style="font-size:17px;line-height:1.7">'+esc(r.msg)
+        +'<br>酒量 '+Math.floor(game.fill)+'%・灑出 '+game.spill+'</p>'
         +'<button class="main-btn" data-act="open-market">回市集</button>');
       render(); } },200);
   gameCleanup=()=>clearInterval(iv);
@@ -5376,6 +5720,10 @@ function startCatchBall(){
     const r=game.tap(performance.now());
     if(r==='throw'){ feedback('play',stage); msg.textContent='球來了…抓時機點！'; }
     else if(r==='perfect'||r==='good'){ feedback('pickup',stage);
+      if(r==='perfect'){ fxStars(stage,16); sfx('ding'); }
+      const im=stage.querySelector('img'); if(im){ im.classList.remove('play-bounce');
+        void im.offsetWidth; im.style.animation='fxPlayBounce .6s ease';
+        setTimeout(()=>im.style.animation='',650); }
       msg.textContent=(r==='perfect'?'完美接住！':'接住了！')+'（'+game.caught+'/'+game.thrown+'）'; }
     else if(r==='miss'){ feedback('deny',stage); msg.textContent='太晚了…'; }
     else if(r==='early'){ msg.textContent='還太早，等球靠近一點'; } });
@@ -5648,6 +5996,11 @@ function doPet(){
   const r=E.pet(s);
   if(!r.ok){ toast(r.reason); feedback('deny',$('shaobo')); say(r.reason,'sleepy'); return; }
   feedback('pet',$('shaobo'));
+  { const sh=$('shaobo'); sh.classList.remove('shy-pop'); void sh.offsetWidth;
+    sh.classList.add('shy-pop'); setTimeout(()=>sh.classList.remove('shy-pop'),580); }
+  if(r.pct===0){ fxGlyph($('shaobo'),'夠了啦…','#cbbfa5',19,1250,78); }
+  else { fxBlush($('shaobo')); fxHearts($('shaobo'),r.pct>=100?6:3);
+    sfx('heartbeat',false); if(r.pct<100) fxGlyph($('shaobo'),'遞減 '+r.pct+'%','#ffd9a0',15,1050,96); }
   shaoboTransientUntil=Date.now()+1500;
   playFrames($('shaobo'),[A('assets/shaobo/petted/f1.png'),A('assets/shaobo/petted/f2.png'),
     A('assets/shaobo/petted.png')],260,()=>setShaobo(shaoboStateImg()));
@@ -5658,7 +6011,7 @@ function doPet(){
 $('shaobo').onclick=doPet;
 $('home-cat').onclick=function(){ const id=this.dataset.cat; if(!id) return;
   const r=E.petCat(s,id,'head',Math.random);
-  feedback(r.ok?'pet':'deny',this); if(r.ok) catPop(this);
+  feedback(r.ok?'pet':'deny',this); if(r.ok){ catPop(this); sfx('purr'); fxHearts(this,4); }
   if(r.ok){ this.src=catImg(id,'happy',0); say(r.msg||'貓瞇起眼睛'); }
   else toast(r.reason);
   render(); };
@@ -5671,9 +6024,12 @@ $('btn-feed').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.re
 $('btn-menu').onclick=()=>{ feedback('tap'); menuPanel(); };
 $('btn-dyn').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny'); return; }
   const dyn=this.dataset.dyn, arg=+this.dataset.arg;
-  if(dyn==='heal'){ const r=E.useItem(s,arg); feedback(r.ok?'pickup':'deny');
+  if(dyn==='heal'){ const r=E.useItem(s,arg); feedback(r.ok?'healchime':'deny');
+    if(r.ok){ fxParticles($('shaobo'),14,['#7dc46a','#c8f0a8','#fff'],{dist:70,rise:56,size:7});
+      fxGlyph($('shaobo'),'治療','#a8e063',20,1150,72); }
     say(r.msg||r.reason,r.ok?'happy':null); render(); }
-  else if(dyn==='clean'){ const r=E.cleanHouse(s); feedback(r.ok?'search':'deny');
+  else if(dyn==='clean'){ const r=E.cleanHouse(s); feedback(r.ok?'sweep':'deny');
+    if(r.ok){ fxDust($('stage')); fxSparkle($('shaobo')); }
     say(r.msg||r.reason,'happy'); render(); }
   else if(dyn==='play'){ startCatchBall(); }
   else if(dyn==='rest'){ doRest(); }
@@ -5681,6 +6037,7 @@ $('btn-dyn').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.rea
   else { feedback('tap'); bagPanel(); } };
 function doRest(){ const r=E.rest(s,new Date());
   feedback(r.ok?'rest':'deny');
+  if(r.ok&&!r.cancelled){ fxGlyph($('shaobo'),'Z z z','#b9c4d8',22,1900,92); }
   say(r.ok?(r.cancelled?r.msg:'躺下休息一會（小睡 3 分鐘，睡滿才回復）'):(r.reason||''),
     r.ok&&!r.cancelled?'sleepy':'idle');
   if(!r.ok) toast(r.reason);
@@ -5725,11 +6082,16 @@ $('btn-advance').onclick=function(){
   if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny'); narrate(this.dataset.reason); return; }
   if(advancing) return;
   advancing=true; renderExplore(); feedback('step');
+  const cityBefore=E.cityIndex(s), depthBefore=s.depth;
+  [180,380].forEach(d=>setTimeout(()=>sfx('runstep'),d));
   const scene=$('ex-scene'); scene.classList.remove('walking'); void scene.offsetWidth;
   scene.classList.add('walking'); narrate('往前走……');
   setTimeout(()=>{ scene.classList.remove('walking'); advancing=false;
     const r=E.advance(s,Math.random);
     if(!r.ok){ feedback('deny'); narrate(r.reason); renderExplore(); render(); return; }
+    if(s.depth!==depthBefore) fxGlyph($('ex-scene'),'深度 '+s.depth,'#ffe9a8',22,1150,64);
+    const cityAfter=E.cityIndex(s);
+    if(cityAfter!==cityBefore) setTimeout(()=>fxCityBanner(E.ROUTE[cityAfter][0]),250);
     handleAdvanceResult(r);
   },680); };
 $('btn-peek').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny'); return; }
@@ -5755,7 +6117,9 @@ $('btn-flee').onclick=()=>{ const r=E.battleFlee(s,Math.random);
   if(!r.ok){ toast(r.reason); feedback('deny'); return; }
   if(r.lose){ battleEnd(r); return; }
   if(r.fled){ battleEnd(r); return; }
-  feedback('hurt'); battleLog=r.msg+'敵人追上來打了 '+r.taken+' 傷害。';
+  feedback('hurt'); fxSmoke($('bt-enemy')); fxFlash('#c0392b',0.4,460);
+  fxGlyph($('bt-card'),'HP -'+r.taken,'#ff8a70',24,1150,66);
+  battleLog=r.msg+'敵人追上來打了 '+r.taken+' 傷害。';
   renderBattle(); render(); };
 /* ===== 全域 data-act 委派（灰底點按講原因） ===== */
 document.addEventListener('click',e=>{
@@ -5788,6 +6152,9 @@ document.addEventListener('click',e=>{
     case 'codex-tab': feedback('tap',btn); codexTab=arg; codexPanel(); break;
     case 'feed-item': { const r=E.feed(s,+arg);
       if(done(r,'eat')){ shaoboTransientUntil=Date.now()+1800;
+        flyToBag(itemImg(+arg),btn);
+        setTimeout(()=>{ fxParticles($('shaobo'),10,['#ffd9a0','#f0a832','#fff'],{dist:52,rise:20,size:6});
+          if(r.fav){ fxHearts($('shaobo'),5); fxGlyph($('shaobo'),'最愛！','#ffd24d',20,1150,80); } },420);
         playFrames($('shaobo'),[1,2,3,4,5,6,7,8,9].map(i=>A('assets/shaobo/eat/f'+i+'.png')),
           180,()=>setShaobo(shaoboStateImg()));
         say(r.msg+(r.fav?'（最愛！）':'')); }
@@ -5798,6 +6165,8 @@ document.addEventListener('click',e=>{
       refreshPanel(); render(); break; }
     case 'cook': { const r=E.cookRecipe(s,+arg);
       if(done(r,'eat')){ shaoboTransientUntil=Date.now()+1800;
+        flyToBag(dishImg(+arg),btn); sfx('fizz');
+        setTimeout(()=>fxStars($('shaobo'),12),450);
         playFrames($('shaobo'),[1,2,3,4,5,6,7,8,9].map(i=>A('assets/shaobo/eat/f'+i+'.png')),
           180,()=>setShaobo(shaoboStateImg()));
         say(r.msg+'，'+(E.buffList(s).slice(-1)[0]||{}).name+'增益生效'); }
@@ -5807,24 +6176,32 @@ document.addEventListener('click',e=>{
     case 'decor-remove': { const r=E.removeDecor(s,+arg);
       done(r,'tap'); refreshPanel(); render(); break; }
     case 'house-clean': { const r=E.cleanHouse(s);
-      if(done(r,'search')) say(r.msg,'happy'); refreshPanel(); render(); break; }
+      if(done(r,'sweep')){ fxDust(document.querySelector('main.view.open')); say(r.msg,'happy'); }
+      refreshPanel(); render(); break; }
     case 'house-upgrade': { const r=E.upgradeHouse(s);
       if(done(r,'victory')){ say(r.msg,'happy'); celebrate(true); }
       refreshPanel(); render(); break; }
     case 'cat-feed-open': feedback('tap',btn); catFeedPanel(arg); break;
     case 'cat-feed': { const [cid,iid]=arg.split(':');
       const r=E.feedCat(s,cid,+iid);
-      if(done(r,'pet')) say((r.shaoboLine?r.shaoboLine+' ':'')+r.msg);
+      if(done(r,'pet')){ sfx('purr'); fxHearts(btn,5);
+        say((r.shaoboLine?r.shaoboLine+' ':'')+r.msg); }
       catPanel(); render(); break; }
     case 'cat-pet': { const [cid,part]=arg.split(':');
       const r=E.petCat(s,cid,part,Math.random);
       if(done(r,'pet')){ say((r.shaoboLine?r.shaoboLine+' ':'')+(r.msg||''));
-        catPop(btn.closest('.row')&&btn.closest('.row').querySelector('img.thumb')); }
+        sfx('purr'); const th=btn.closest('.row')&&btn.closest('.row').querySelector('img.thumb');
+        catPop(th); fxHearts(th||btn,4); }
       render(); break; }
     case 'cat-dispatch': { const r=E.dispatchCat(s,arg,new Date());
-      if(done(r,'step')) toast(r.msg); refreshPanel(); render(); break; }
+      if(done(r,'step')){ sfx('meow'); fxGlyph(btn,'出發！','#ffe9a8',18,1050,66);
+        const th=btn.closest('.row')&&btn.closest('.row').querySelector('img.thumb');
+        if(th){ fxAnimate(th,[{transform:'translateX(0)',opacity:1},
+          {transform:'translateX(120px)',opacity:0}],{duration:650,easing:'ease-in'}); }
+        toast(r.msg); } refreshPanel(); render(); break; }
     case 'dispatch-collect': { const r=E.collectDispatch(s,new Date(),Math.random);
-      if(r.ok&&r.report){ feedback('pickup',btn);
+      if(r.ok&&r.report){ feedback('pickup',btn); sfx('meow'); fxSparkle(btn);
+        fxRewardCascade(r.report.items.map(i=>({id:i.id,name:i.name,actual:i.count})),btn);
         openCard({title:'派遣報告',img:catImg(r.report.catId,'happy',0),
           body:(r.report.story||'')+'\n帶回：'
             +(r.report.items.map(i=>i.name+' x'+i.count).join('、')||'沒有東西')}); }
@@ -5853,8 +6230,8 @@ document.addEventListener('click',e=>{
           +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')
           +'>搜查・體力 −2'+(why?'<small>'+esc(why)+'</small>':'')+'</button>'}); break; }
     case 'spot-search': { const r=E.searchSpot(s,curSpot,Math.random);
-      if(r&&r.drops&&r.drops[0]) flyToBag(itemImg(r.drops[0].id),btn);
-      else if(r&&r.drop) flyToBag(itemImg(r.drop.id),btn);
+      if(r&&r.drops&&r.drops.length){ fxSparkle(btn); fxRewardCascade(r.drops,btn); }
+      else if(r&&r.drop){ fxSparkle(btn); flyToBag(itemImg(r.drop.id),btn); }
       if(!r.ok){ toast(r.reason); feedback('deny',btn); break; }
       feedback(r.outcome==='battle'?'encounter':r.outcome==='event'?'event':'search',btn);
       $('overlay-card').classList.remove('open'); cardOnClose=null;
@@ -5865,10 +6242,11 @@ document.addEventListener('click',e=>{
         img:A('assets/codex/codex_'+String(r.codex.index+1).padStart(2,'0')+'.png'),
         body:r.codex.name+'（'+r.codex.foundCount+'/24）\n'+r.codex.lore});
       renderExplore(); render(); break; }
-    case 'event-choice': { const r=E.resolveEventChoice(s,+arg,Math.random);
-      if(!r.ok){ toast(r.reason); feedback('deny',btn); break; }
-      $('overlay-card').classList.remove('open'); cardOnClose=null;
-      afterEventResolved(r); render(); break; }
+    case 'event-choice': { fxPickChoice(btn,()=>{
+        const r=E.resolveEventChoice(s,+arg,Math.random);
+        if(!r.ok){ toast(r.reason); feedback('deny',btn); return; }
+        $('overlay-card').classList.remove('open'); cardOnClose=null;
+        afterEventResolved(r); render(); }); break; }
     case 'event-dismiss': { const r=E.dismissPendingEvent(s);
       feedback(r.ok?'tap':'deny',btn);
       $('overlay-card').classList.remove('open'); cardOnClose=null;
