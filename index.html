@@ -104,6 +104,11 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 .row button{background:#f0a832;border:2px solid #2b2118;border-radius:12px;padding:9px 14px;font-size:15px;font-weight:700;flex:none;max-width:48%}
 .row button.plain{background:#fffaf0}
 .note{font-size:13.5px;opacity:.82;line-height:1.6}
+.diary-body{font-size:17px;line-height:1.9;min-height:220px;padding:6px 2px}
+.diary-body p{margin:0 0 14px}
+.diary-nav{display:flex;gap:9px;margin-top:10px}
+.diary-nav button{flex:1;background:#fffaf0;border:2px solid #2b2118;border-radius:14px;padding:12px 4px;font-size:15.5px;font-weight:700}
+.diary-nav button small{display:block;font-size:12px;font-weight:600}
 textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;background:#fff;color:#2b2118;padding:8px;font-size:13px}
 .menu-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:8px 0}
 .menu-grid button{background:#fff;border:2px solid #2b2118;border-radius:14px;padding:13px 3px;font-size:16px;font-weight:700}
@@ -548,6 +553,8 @@ window.__ASSETS__={"assets/scenes/home_taoyuan.png": "data:image/png;base64,iVBO
 //   openMeteoUrl(sOrNode), clearRealWeather(s), weatherFor(day,node),
 //   temperatureFor(day,weatherIdx), weatherFromWmo(code,gustMs), tempBandFromMeanTemp(c)
 // 睡眠：canSleep(now), sleep(s,now,rng), wake(s,now)
+// 日記：diaryCharacters(s), diaryList(s,characterId), diaryEntry(s,id),
+//   mergeDiaries(a,b), DIARY_LIMIT（少波自己寫的；書信是撿到的別人故事）
 // 結果物件慣例：{ok, reason(灰底/失敗原因), msg, ...}；事件/戰鬥/掉落另附結構化欄位。
 (function (global) {
 'use strict';
@@ -655,11 +662,445 @@ function bagRemove(s,id,n){ // 不足不扣（Inventory::Remove 語意）；同�
 function grantLoot(s,id,count){ // GrantLoot：入包+攜帶帳+任務收集
   if (!id || count <= 0) return 0;
   bagAdd(s,id,count); s.carried[id] = (s.carried[id]||0) + count;
-  s.today.lootItems += count;
+  s.today.lootItems += count; logLoot(s,id,count);
   questOnLoot(s,id,count); checkQuestClaims(s);
   return count;
 }
 function carriedTotal(s){ return Object.values(s.carried).reduce((a,b)=>a+b,0); }
+
+
+// ---------- 日記（少波自己寫的當天紀錄；與探索撿到的書信分開）----------
+// 書信＝別人留下的故事（lettersView）；日記＝睡眠結算時依當天實際發生
+// 的事生成、少波第一人稱。dayLog 累積當天實際（探索/物資/事件/餵食/
+// 互動/休息/戰鬥/小遊戲/貓/天氣/縣市），沒發生的不寫、平淡日就平淡。
+// 句式每類數種變體、開頭結尾多變體、段落順序不固定、長短不一；
+// 禁條列結算與系統腔（文案轉譯：故事性描述保留篇幅）。
+const DIARY_LIMIT = 60;
+const DIARY_CHARACTERS = [{ id:'shaobo', name:'少波' }]; // 預留 character id
+function defaultDayLog(day, dk){
+  return { day:day || 1, dateKey:dk || '', steps:0, wentOut:0, homeReturns:0,
+    cells:0, maxDepth:0, searches:0, emptySearches:0, spots:[],
+    loot:{}, lootCount:0, lootOrder:[], events:[], choices:[], letters:0,
+    fed:[], cooked:[], medicine:0, pets:0, plays:0, talks:0, rests:0,
+    cleans:0, battlesWon:0, battlesLost:0, fled:0, enemies:[],
+    humans:[], games:[], shooting:[], hordeDodged:0, hordeEscaped:0,
+    cats:[], codex:[], recipes:[], questsDone:0, levelUps:0,
+    arrivedCity:'', down:false, diaryWrittenFor:0 };
+}
+function ensureDayLog(s){
+  if (!s.dayLog || typeof s.dayLog !== 'object' || Array.isArray(s.dayLog))
+    s.dayLog = defaultDayLog(s.day, s.dateKey);
+  const base = defaultDayLog(s.day, s.dateKey);
+  for (const k of Object.keys(base))
+    if (s.dayLog[k] == null) s.dayLog[k] = base[k];
+  return s.dayLog;
+}
+function logPush(arr, v, cap){ arr.push(v); if (arr.length > (cap || 12)) arr.splice(0, arr.length - (cap || 12)); }
+function logLoot(s, id, count){
+  if (!id || count <= 0) return;
+  const L = ensureDayLog(s);
+  if (!L.loot[id] && Array.isArray(L.lootOrder) && !L.lootOrder.includes(id))
+    L.lootOrder.push(id);
+  L.loot[id] = (L.loot[id] || 0) + count; L.lootCount += count;
+}
+function sanitizeDiaries(raw){
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set(), out = [];
+  for (const e of raw){
+    if (!e || typeof e !== 'object') continue;
+    const body = typeof e.body === 'string' ? e.body : '';
+    if (!body) continue;
+    const entry = {
+      id: String(e.id || ('legacy-' + (e.day || 0) + '-' + (e.createdAt || 0) + '-' + out.length)),
+      characterId: String(e.characterId || 'shaobo'),
+      day: Math.max(1, Math.floor(Number(e.day) || 1)),
+      dateKey: typeof e.dateKey === 'string' ? e.dateKey : '',
+      title: typeof e.title === 'string' && e.title ? e.title : '那一天',
+      body, createdAt: Math.max(0, Number(e.createdAt) || 0) };
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id); out.push(entry);
+  }
+  out.sort((a,b) => (a.day - b.day) || (a.createdAt - b.createdAt));
+  return out.slice(-DIARY_LIMIT);
+}
+function sanitizeDayLog(raw, s){
+  const base = defaultDayLog(s.day, s.dateKey);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  const L = Object.assign({}, base, JSON.parse(JSON.stringify(raw)));
+  for (const k of Object.keys(base)){
+    if (typeof base[k] === 'number'){
+      const n = Number(L[k]); L[k] = isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    } else if (Array.isArray(base[k])){
+      if (!Array.isArray(L[k])) L[k] = [];
+      L[k] = L[k].slice(-16);
+    }
+  }
+  if (!L.loot || typeof L.loot !== 'object' || Array.isArray(L.loot)) L.loot = {};
+  for (const id of Object.keys(L.loot)){
+    const n = Math.floor(Number(L.loot[id]));
+    if (!isFinite(n) || n <= 0) delete L.loot[id]; else L.loot[id] = n;
+  }
+  L.down = !!L.down;
+  if (typeof L.arrivedCity !== 'string') L.arrivedCity = '';
+  if (typeof L.dateKey !== 'string') L.dateKey = s.dateKey || '';
+  return L;
+}
+function diaryCharacters(s){
+  const list = Array.isArray(s.diaries) ? s.diaries : [];
+  return DIARY_CHARACTERS.map(c => {
+    const count = list.filter(e => e.characterId === c.id).length;
+    return { id:c.id, name:c.name, count,
+      reason: count ? '' : '還沒寫下第一篇' };
+  });
+}
+function diaryList(s, characterId){
+  const list = Array.isArray(s.diaries) ? s.diaries : [];
+  return list.filter(e => !characterId || e.characterId === characterId)
+    .slice().sort((a,b) => (b.day - a.day) || (b.createdAt - a.createdAt));
+}
+function diaryEntry(s, id){
+  return (Array.isArray(s.diaries) ? s.diaries : []).find(e => e.id === id) || null;
+}
+// 雲端衝突選邊不遺失日記：兩邊聯集（同 id 留較新/較長），上限 60 篇。
+function mergeDiaries(a, b){
+  const byId = new Map();
+  for (const e of sanitizeDiaries([].concat(a || [], b || []))){
+    const prev = byId.get(e.id);
+    if (!prev || e.createdAt > prev.createdAt ||
+        (e.createdAt === prev.createdAt && e.body.length > prev.body.length))
+      byId.set(e.id, e);
+  }
+  return Array.from(byId.values())
+    .sort((x,y) => (x.day - y.day) || (x.createdAt - y.createdAt))
+    .slice(-DIARY_LIMIT);
+}
+
+// 句式池與組裝邏輯照實機正典 game-core/diary.cc（6.17.81）移植：
+// 開頭 34% 不提天氣、其餘依天氣；結尾依受傷/好感階段/心情分帶；
+// 段落權重取捨（專注日/簡短日/豐富度決定段數）後洗牌，順序不固定。
+// 網頁 dayLog 事實比正典多（書信/貓入隊/抵達新縣市/射擊/屍潮/人類/
+// 圖鑑/食譜/逃跑/打掃/升級），作為補充段落同權重制加入，見 PARITY 差異表。
+const DIARY_OPENING_GENERIC = [
+  '寫一下好了。反正睡不著。', '今天……嗯。從哪裡寫起。',
+  '手有點酸。字難看就難看吧，沒人看。', '本來不想寫的。算了，寫兩句。',
+  '燈還亮著。趁還記得，記一下。', '沒什麼大事。就是想寫。',
+  '窗外很安靜。安靜到有點不習慣。', '今天過得比想像中快。回過神就晚上了。'];
+const DIARY_OPENING_WEATHER = {
+  0: ['今天出太陽。好久不見的，曬得人有點懶。', '晴天。衣服終於能乾了，這件事值得寫。',
+      '太陽很大。影子縮得很短，像沒跟上我。', '天氣好得不像末日。……就今天而已吧。'],
+  1: ['陰天。天一直是灰的，心情也差不多。', '雲很厚。太陽大概請假了。',
+      '陰陰的。沒下雨，算客氣了。', '天灰灰的。適合放空，不適合想事情。'],
+  2: ['雨下整天。鞋子到現在還沒乾，放在門邊，滴了一小灘。',
+      '梅雨。屋裡有股潮味，聞久了也習慣了。', '雨沒停過。聽著聽著，人就睏了。',
+      '又下雨。牆角那塊濕痕好像又大了一點。'],
+  3: ['下午打雷。聲音大得像有人在天上搬家具。', '雷陣雨來得急，走得也急。地上全是水窪。',
+      '雷聲一下一下的。貓都躲起來了，我沒有。', '暴雨下過一陣。窗戶被打得劈啪響。'],
+  4: ['颱風。風大到門都在抖，今天哪裡都去不了。', '外面像有人在拆房子。我們在屋裡，算安全。',
+      '颱風天。把能收的都收進來了，剩下的聽天由命。', '風聲整天沒停。耳朵有點累。'],
+  5: ['起霧了。遠一點的東西全看不見，像世界被擦掉一半。',
+      '霧很濃。走路都要看著腳下，怕踩到什麼。', '白茫茫的。聲音倒是傳得遠，怪怪的。',
+      '霧天。燈光暈成一團，看著有點冷清。'],
+};
+const DIARY_CLOSING = {
+  injured: ['傷口還在。明天應該會好一點。大概。', '就這樣吧。帶著傷也要睡，睡了才會好。',
+            '你別擔心。我比看起來耐用。', '先睡。明天醒來再看看傷口。'],
+  warm: ['……有你在，日子好像沒那麼難熬。就這樣，睡了。',
+         '寫到這裡，突然想說謝謝。算了，當我沒寫。',
+         '你也早點睡。明天見——這句話以前很少說。', '今天這樣，夠了。有你陪著，夠了。'],
+  moodGood: ['心情還不錯。難得。睡了。', '今天這樣，夠了。睡了，你也早點睡。',
+             '還行的一天。明天再說。', '嘴角好像有點翹。被發現就不好了，睡覺。'],
+  moodLow: ['就這樣吧。明天會不會好一點，我也不知道。', '累了。什麼都不想想，睡。',
+            '今天先到這裡。再寫下去要變抱怨了。', '明天再說。真的，明天再說。'],
+  plain: ['明天再說。', '睡了。', '就記到這裡。手酸。',
+          '今天這樣。晚安——這句是寫給誰的，我也不知道。',
+          '剩下的明天想。想不起來就算了。', '燈關了。明天見。',
+          '寫完了。沒什麼結論，人生也沒有。', '先這樣。睡醒再說。'],
+};
+function diaryFill(tpl, ctx){
+  return tpl.replace(/\{(\w+)\}/g, (m,k) => ctx[k] != null ? ctx[k] : m);
+}
+// 依當天實際生成一篇（正典 RenderDiaryEntry 的網頁版；全文入存檔，
+// 不像實機只存事實種子——網頁儲存空間夠、雲端合併以 id 聯集）。
+function generateDiary(s, now, rng){
+  const L = ensureDayLog(s);
+  if (L.diaryWrittenFor === s.day) return null; // 同一天不重寫
+  const city = ROUTE[cityIndex(s)][0];
+  const wType = clamp(Math.floor(s.weather.type) || 0, 0, 5);
+  const rain = wType === 2 || wType === 3 || wType === 4;
+  const lootIds = (L.lootOrder && L.lootOrder.length ? L.lootOrder
+    : Object.keys(L.loot).map(Number)).filter(id => L.loot[id] > 0);
+  const catJoin = L.cats.find(c => c.kind === 'join');
+  const catReturn = L.cats.filter(c => c.kind === 'dispatchReturn').length;
+  const catDispatch = L.cats.filter(c => c.kind === 'dispatch').length;
+  const catFeed = L.cats.filter(c => c.kind === 'feed').length;
+  const catAny = L.cats.length ? L.cats[L.cats.length - 1] : null;
+  const catToday = catReturn + catDispatch + catFeed > 0 || !!catJoin;
+  const anyCatJoined = CAT_IDS.some(id => s.cats[id] && s.cats[id].joined);
+  // 種子照正典 WriteDiaryForToday：同日同事實同篇、不同天不同
+  const seed = ((s.baseSeed >>> 0) ^ Math.imul(s.day, 2654435761) ^
+    Math.imul(L.steps, 40503) ^ ((L.lootCount & 0xff) << 16) ^
+    ((L.battlesWon & 0xff) << 24)) >>> 0;
+  // 正典 diary.cc Rng：uint32 xorshift（seededRng 有符號溢位不適用）
+  const diaryRng = sd => { let x = (sd >>> 0) || 0x9E3779B9;
+    const next = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17;
+      x ^= x << 5; x >>>= 0; return x; };
+    return { range:n => n <= 1 ? 0 : next() % n,
+             chance:pct => (next() % 100) < pct }; };
+  const diaryPick = (r, pool) => pool[r.range(pool.length)];
+  const R = diaryRng(seed ^ Math.imul(s.day, 2654435761));
+  const sub = salt => diaryRng(seed ^ salt);
+  const ctx = { city, cat: catAny ? catAny.name : '貓',
+    item: lootIds.length ? itemName(lootIds[0]) : '一些東西',
+    item2: lootIds.length > 1 ? itemName(lootIds[1]) : '',
+    food: L.fed.length ? L.fed[L.fed.length - 1].name : '東西',
+    dish: L.cooked.length ? L.cooked[L.cooked.length - 1] : '那一鍋',
+    game: L.games.length ? L.games[L.games.length - 1].name : '' };
+  const paras = []; // {weight, text}
+  const add = (weight, pool, r, c) => paras.push({ weight,
+    text: diaryFill(diaryPick(r || R, pool), Object.assign({}, ctx, c || {})) });
+  const tail = (pool, r) => { paras[paras.length - 1].text += diaryPick(r, pool); };
+
+  // 出門與物資（正典三分支）
+  if (L.wentOut > 0 && L.lootCount > 0){
+    const r = sub(0xE101);
+    add(5, ['出門前本來想說算了。後來還是去了——櫃子裡剩的東西，我自己看了都心虛。翻到{item}，帶回來了。',
+            '去廢墟那邊繞了一圈。找到{item}。運氣不算差。',
+            '出門找東西。{item}，藏得還挺深，差點錯過。',
+            '今天有出去。帶回{item}。包包有點重，心裡比較踏實。',
+            '翻東西翻到手髒。{item}到手，這樣就夠了，不貪心。'], r);
+    if (lootIds.length > 1 && r.chance(65))
+      paras[paras.length - 1].text += '還有' + ctx.item2 + '。先收好，之後用得上。';
+    else if (r.chance(40))
+      tail(['回來的路上一直看後面。習慣了。', '沒走太遠。夠了就回來，這是規矩。',
+            '路上很安靜。安靜有時候比吵更讓人緊張。'], r);
+  } else if (L.wentOut > 0){
+    add(4, ['出門繞了一圈，沒什麼收穫。空手回來，鞋底倒是帶了不少泥。',
+            '出去找東西。被翻過的地方就是被翻過，什麼都不剩。',
+            '走了一趟，兩手空空。……也不是全無，至少確認那邊不用再去了。',
+            '出門了。回來時包包跟出門時一樣輕。這種日子也有。'], sub(0xE102));
+  } else if (!rain){
+    add(2, ['沒出門。在家待著，也沒什麼不好。', '今天沒出去。門口站了一下，又回來了。',
+            '整天在家。外面那個世界，先放它一天假。', '沒出門。理由……不想。理由夠了。'],
+      sub(0xE103));
+  }
+  // 戰鬥（正典）
+  if (L.battlesLost > 0 || L.down){
+    add(9, ['碰上了，沒打贏。怎麼回來的有點記不清，醒來已經在家了。這種事不要再來一次。',
+            '今天輸了。輸得很難看。……活著回來就好，這句話我說給自己聽的。',
+            '打不過。跑也跑不掉的那種。現在還能寫字，算命大。'], sub(0xB201));
+  } else if (L.battlesWon > 0){
+    const r = sub(0xB202);
+    add(9, ['回程在巷口碰上。躲不掉的那種。打完手有點抖，不是怕，是累的。……大概。',
+            '今天動了手。贏了。贏了也不覺得高興，就是累。',
+            '有一場。對方先靠過來的，我沒得選。結束之後站了很久才走。',
+            '打贏了。衣服又破一個洞。這件還能穿多久，我也不知道。',
+            '碰上喪屍。處理掉了。寫下來是提醒自己：下次繞路。'], r);
+    if (r.chance(45))
+      tail(['你別那個表情，我有處理。', '這種事，習慣了也不代表喜歡。',
+            '手洗了三遍。味道還在。'], r);
+  }
+  if (s.injured && L.battlesWon === 0 && L.battlesLost === 0 && !L.down)
+    add(5, ['身上還帶著傷。不嚴重，就是提醒我走路看路。',
+            '傷口還沒好。動作慢一點就是了。'], sub(0xB203));
+  if (L.medicine > 0)
+    add(4, ['用了藥。你遞過來的時候，我沒說謝。……謝了。',
+            '包紮好了。手法比以前熟練，這算好事嗎。',
+            '吃了藥，有點睏。藥效吧，應該是。'], sub(0xB204));
+  // 吃食（正典：料理優先於餵食）
+  if (L.cooked.length){
+    const r = sub(0xC301);
+    add(5, ['煮了{dish}。熱的東西吃下去，人會比較像人。',
+            '今天下廚，{dish}。味道普通，但我吃完了。',
+            '{dish}煮好了。香氣飄出去的時候，我有點緊張，又有點得意。',
+            '煮{dish}。火候差一點，還是吃光了。浪費不好。'], r);
+    if (r.chance(40))
+      tail(['你說好吃。我就當真了。', '下次鹽少放一點。記下來，免得又忘。',
+            '鍋子洗了。廚房小，洗起來也快。'], r);
+  } else if (L.fed.length){
+    add(3, ['{food}吃了一半，剩下的封好放回去。味道就那樣。以前會嫌，現在不會了。',
+            '吃了{food}。不餓了，就這樣。',
+            '你給的{food}，我吃完了。沒說什麼，心裡有數。',
+            '{food}。邊吃邊想以前的事，想一半就停了。吃飯專心點。'], sub(0xC302));
+  }
+  // 貓（正典：回來＞派遣＞餵食，取一；入隊為網頁補充段落）
+  if (catJoin)
+    add(10, ['{cat}跟我回家了。……家裡多了一隻貓。寫下來還是覺得不真實。',
+             '今天{cat}決定留下來。牠睡在角落，呼吸很輕。我看了很久。',
+             '多了一個同伴。{cat}。以後出門前，要記得留門縫了。'],
+      sub(0xCA04), { cat: catJoin.name });
+  else if (catReturn > 0)
+    add(7, ['{cat}回來了。帶了東西回來，神氣得像打贏了一樣。摸了摸她的頭，她沒躲。',
+            '{cat}從外面回來，毛有點亂。先給她水，再看她帶了什麼。',
+            '等了一陣，{cat}回來了。門一開她就鑽進來，好像外面沒什麼大不了。'], sub(0xCA01));
+  else if (catDispatch > 0)
+    add(6, ['派{cat}出去了。她走的時候頭也不回。……早點回來。',
+            '{cat}出門找東西了。屋裡少了一隻貓，安靜得有點過頭。',
+            '讓{cat}出去繞繞。她比我靈活，這點我認了。'], sub(0xCA02));
+  else if (catFeed > 0)
+    add(6, ['{cat}今天很黏。吃東西的時候就蹲在旁邊看，好像那份是她的一樣。分了她一點，吃完就跑，一點義氣都沒有。算了，貓嘛。',
+            '餵了{cat}，她吃得很認真，尾巴一直晃。看著看著，心情好了一點。',
+            '{cat}吃飽就睡，睡在我腳邊。腳麻了也不敢動。……我到底在幹嘛。',
+            '給{cat}吃的。她先聞了聞才吃，挑剔。跟誰學的。'], sub(0xCA03));
+  // 互動（正典：玩耍/摸摸/陪伴取最突出的一件）
+  if (L.plays > 0 && L.plays >= L.pets)
+    add(5, ['你陪我玩了一會兒。我漏接的次數，我們就不要算了。笑那麼大聲，隔壁喪屍都聽見了。',
+            '玩耍的時候時間過得快。快到我有點捨不得。……沒說出口。',
+            '今天有玩。二十八歲的人了，還玩得這麼認真。算了，沒人看見。',
+            '你笑起來的樣子，我記住了。寫下來怕忘。'], sub(0xD401));
+  else if (L.pets > 0)
+    add(5, ['你摸我頭的時候，我本來想躲的。沒躲。……就這樣吧，沒什麼好寫的。',
+            '被摸了摸。傭兵的尊嚴呢。算了，舒服比較重要。',
+            '你的手很暖。這句話我不會當面說。',
+            '摸摸這種事，以前覺得小孩子氣。現在……嗯。'], sub(0xD402));
+  else if (L.talks > 0)
+    add(4, ['今天跟你說了不少話。我話不多，你知道的。能說這麼多，算例外。',
+            '聊了一陣。聊什麼忘了，記得感覺不錯。這樣就夠了。',
+            '你說話的時候我有在聽。沒回應不代表沒聽。'], sub(0xD403));
+  // 小遊戲（正典）
+  if (L.games.length){
+    const won = L.games.some(g => g.success);
+    add(4, won ? ['攤位那個小遊戲，我贏了。手氣不錯，老闆臉有點僵。',
+                  '玩小遊戲贏了東西。靠手藝吃飯的感覺，還不賴。',
+                  '今天手很穩。贏回來的東西，先收好。']
+               : ['小遊戲輸了。差一點點。差一點點最氣人。',
+                  '攤位玩了一下，沒贏。老闆笑得很客氣，我更氣了。',
+                  '手氣不好。算了，就當散步。'], sub(0xE501));
+  }
+  // 事件（含蓄提，不寫標題；正典）
+  if (L.events.length)
+    add(6, ['路上那件事，我還在想。就不寫了，寫了也想不通。',
+            '今天遇到一件怪事。……算了，過去了。',
+            '有件事卡在心裡。明天再想，今晚先放著。',
+            '遇到的人和事，越來越難用好壞分了。末日教的。'], sub(0xF601));
+  // 休息（正典；貓句只在有貓互動的日子）
+  if (L.rests > 0){
+    const r = sub(0xA701);
+    const pool = ['下午睡了一小下，醒來天還亮著，有點不習慣。',
+      '小睡了一下。夢到以前的事，醒來忘了大半。忘了也好。',
+      '休息的時候什麼都不想。腦子放空，原來這麼舒服。',
+      '睡了個午覺。貓在旁邊，呼吸聲很規律，催眠。'];
+    let idx = r.range(4);
+    if (idx === 3 && !catToday) idx = 0;
+    paras.push({ weight:2, text:pool[idx] });
+  }
+  // 步數帶（正典 8000 / <1500 且沒出門）
+  if (L.steps >= 8000)
+    add(1, ['今天走了很多路。腳底板在抗議，我假裝沒聽見。',
+            '腿有點軟。走太多路的一天，睡得應該很好。'], sub(0x5701));
+  else if (L.steps > 0 && L.steps < 1500 && L.wentOut === 0)
+    add(1, ['今天沒走多少路。身體想偷懶，就讓它偷一天。',
+            '幾乎沒動。身體沉沉的，像沒睡飽。'], sub(0x5702));
+  // 縣市（正典 38%）
+  if (R.chance(38))
+    add(1, ['還在{city}一帶。往南的路還長，慢慢走。',
+            '{city}這邊，待久了有點熟。熟到知道哪條巷子風大。',
+            '離台南還遠。先把今天過完。'], sub(0x5703));
+  // ---- 網頁補充事實（正典 day log 未含，同權重制）----
+  if (L.letters > 0)
+    add(7, ['今天撿到一封信。別人的字，別人的日子。看完之後安靜了很久。',
+            '又找到一封以前的信。寫信的人大概沒想到，會被我讀到。',
+            '信收好了。有些話，隔了這麼久還是很重。'], sub(0xF602));
+  if (L.arrivedCity)
+    add(9, ['走到{city}了。路牌出現的時候，站著看了很久。',
+            '抵達{city}。離出發的地方，又遠了一點。',
+            '{city}。新的地方，新的街道。心裡有點空，也有一點期待。'],
+      sub(0x5704), { city:L.arrivedCity });
+  if (L.shooting.length)
+    add(8, ['今天開了槍。耳朵到現在還有點嗡嗡的。',
+            '射擊的時候手很穩。結束之後，才發現肩膀全是汗。',
+            '子彈一顆一顆數著用。還好，夠了。'], sub(0xB205));
+  if (L.hordeDodged > 0 || L.hordeEscaped > 0)
+    add(8, ['屍潮的動靜很嚇人。今天能全身而退，運氣占了一半。',
+            '聽到那種聲音，腳自己就跑起來了。',
+            '今天差點被圍住。現在寫字，手還是有點不穩。'], sub(0xB206));
+  if (L.humans.length)
+    add(7, ['今天遇到了人。活生生的人。說了幾句話，現在還在想對方的表情。',
+            '路上碰到人，交換了點東西。這種時候，世界好像還沒完全停下來。',
+            '遇到人總是讓我緊張。比遇到喪屍還緊張。'], sub(0xF603));
+  if (L.fled > 0 && L.battlesWon === 0 && L.battlesLost === 0)
+    add(6, ['今天跑了。跑得很快，頭也沒回。活著比面子重要。',
+            '遇到狀況，先撤了。不丟臉。'], sub(0xB207));
+  if (L.codex.length)
+    add(4, ['今天撿到一個小東西，{item}。沒什麼用，可是捨不得丟。',
+            '發現了{item}。以前的人留下的痕跡，握在手裡有點涼。'],
+      sub(0xF604), { item:L.codex[L.codex.length - 1] });
+  if (L.recipes.length)
+    add(4, ['學會了一道新的料理。改天煮來試試，失敗了也沒人笑。',
+            '找到食譜了。字跡有點糊，慢慢看還是看得懂。'], sub(0xC303));
+  if (L.cleans > 0)
+    add(2, ['把屋子整理了一下。灰塵很多，心情倒是亮了一點。',
+            '打掃完，地板看起來順眼多了。'], sub(0xA702));
+  if (L.levelUps > 0)
+    add(5, ['感覺自己比以前能撐了。不是錯覺，身體知道。',
+            '今天好像又往前了一步。慢慢來，不急。'], sub(0x5705));
+
+  // 取捨與順序（正典：豐富度/專注日/簡短日 + 權重抖動挑段 + 洗牌）
+  let richness = 0;
+  paras.forEach(p => { richness += p.weight >= 5 ? 2 : p.weight >= 3 ? 1 : 0; });
+  const modeRoll = R.range(100);
+  let want;
+  if (modeRoll < 16 && paras.length >= 3) want = 2;
+  else if (modeRoll < 30) want = 2;
+  else if (richness >= 10) want = 5;
+  else if (richness >= 7) want = 4;
+  else if (richness >= 4) want = 3;
+  else want = 2;
+  want = Math.min(want, paras.length);
+  const order = paras.map((p,i) => i);
+  for (let i = 0; i < order.length; i++)
+    for (let j = i + 1; j < order.length; j++){
+      const si = paras[order[i]].weight * 10 + R.range(28);
+      const sj = paras[order[j]].weight * 10 + R.range(28);
+      if (sj > si) [order[i], order[j]] = [order[j], order[i]];
+    }
+  const chosen = order.slice(0, want);
+  for (let i = chosen.length - 1; i > 0; i--){
+    const j = R.range(i + 1);
+    [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
+  }
+  // 開頭（正典 34% 通用、其餘天氣；雷陣雨貓句只在有貓時）
+  let opening;
+  if (R.chance(34)) opening = diaryPick(R, DIARY_OPENING_GENERIC);
+  else {
+    let pool = DIARY_OPENING_WEATHER[wType];
+    if (wType === 3 && !anyCatJoined) pool = pool.filter(t => !t.includes('貓'));
+    opening = diaryPick(R, pool);
+  }
+  // 結尾（正典閘門：受傷 60% / 好感階段>=2 45% / 心情帶 50%）
+  let closing;
+  if (s.injured && R.chance(60)) closing = diaryPick(R, DIARY_CLOSING.injured);
+  else if (affectionStage(s) >= 2 && R.chance(45)) closing = diaryPick(R, DIARY_CLOSING.warm);
+  else if (s.mood >= 70 && R.chance(50)) closing = diaryPick(R, DIARY_CLOSING.moodGood);
+  else if (s.mood < 35 && R.chance(50)) closing = diaryPick(R, DIARY_CLOSING.moodLow);
+  else closing = diaryPick(R, DIARY_CLOSING.plain);
+  const body = [opening].concat(chosen.map(i => paras[i].text), [closing])
+    .join('\n\n');
+  // 標題小標（正典 DiaryEntryTitle 優先序；列表顯示「第 N 天・小標」）
+  const tr = diaryRng(seed ^ 0x71A6);
+  let title;
+  if (L.battlesLost > 0 || L.down) title = diaryPick(tr, ['不太順的一天','挨了打','難看的一天']);
+  else if (L.battlesWon > 0) title = diaryPick(tr, ['動了手','巷口那場','手還在抖']);
+  else if (wType === 4) title = '颱風天';
+  else if (wType === 2 || wType === 3) title = diaryPick(tr, ['下雨天','鞋子沒乾','聽雨']);
+  else if (catFeed > 0 || catReturn > 0 || catJoin)
+    title = diaryPick(tr, ['貓的事','被貓黏著','貓先吃']);
+  else if (L.cooked.length) title = diaryPick(tr, ['煮了東西','鍋子熱的','好好吃飯']);
+  else if (L.wentOut > 0 && L.lootCount > 0)
+    title = diaryPick(tr, ['出門一趟','有收穫','翻廢墟']);
+  else if (L.wentOut === 0) title = diaryPick(tr, ['沒出門','在家','安靜的一天']);
+  else if (L.games.length) title = '玩了一下';
+  else title = '平平的一天';
+  const entry = {
+    id: 'shaobo-' + s.day + '-' + (s.dateKey || dateKey(now)) + '-' +
+      now.getTime().toString(36) + '-' +
+      Math.floor((rng || Math.random)() * 1679616).toString(36),
+    characterId: 'shaobo', day: s.day, dateKey: s.dateKey || dateKey(now),
+    title, body, createdAt: now.getTime() };
+  if (!Array.isArray(s.diaries)) s.diaries = [];
+  s.diaries = mergeDiaries(s.diaries, [entry]);
+  L.diaryWrittenFor = s.day;
+  return entry;
+}
 
 // ---------- 狀態 ----------
 function defaultCats(){ const o = {}; CAT_IDS.forEach(id => {
@@ -707,6 +1148,7 @@ function newState(now){
     // 計步對帳基準（健康匯入高水位；雲端 sanitize 會剝掉、pull 時本機補回）
     healthImport:{ dateKey:'', steps:0, pending:false },
     shooting:null, restJustDone:false,
+    diaries:[], dayLog:defaultDayLog(1, dateKey(now)), // 日記（上限60）＋當天實際累積
     baseSeed:(Math.floor(Math.random()*4294967296)>>>0)||1, // 每存檔隨機種子（實機 rng_seed）
   };
   s.weather.type = weatherFor(s.day, 0);
@@ -780,6 +1222,8 @@ function migrate(raw, now){
   if (s.spotCellKey >= 0 && Array.isArray(s.spotCells[s.spotCellKey]))
     s.spots = s.spotCells[s.spotCellKey];
   if (!Array.isArray(s.log)) s.log = [];
+  s.diaries = sanitizeDiaries(src.diaries); // 舊檔無日記欄位補空、不丟既有篇
+  s.dayLog = sanitizeDayLog(src.dayLog, s);
   // 頂層數值欄位壞掉退回預設（步數/雙帳/四狀態等不可變 NaN）
   for (const k of Object.keys(base))
     if (typeof base[k] === 'number'){
@@ -965,7 +1409,7 @@ function noteConversation(s, now){ // NoteConversation：睡覺時段算睡前�
   if (s.sleeping) return { ok:false, reason:'睡著了', added:0 };
   now = now || new Date();
   const added = addAffection(s, canSleep(now) ? 'bedtime' : 'together', 1);
-  companionBuff(s);
+  ensureDayLog(s).talks++; companionBuff(s);
   return { ok:true, added };
 }
 
@@ -1022,7 +1466,7 @@ function questOnCareTick(s, seconds, ok){ if (!ok) return;
 function checkQuestClaims(s){ const claimed = [];
   s.quests.forEach(q=>{ if (q.completed && !q.claimed){ q.claimed = true;
     if (q.rewardItem && q.rewardCount > 0) bagAdd(s,q.rewardItem,q.rewardCount);
-    s.today.questsCompleted++; claimed.push(q); } });
+    s.today.questsCompleted++; ensureDayLog(s).questsDone++; claimed.push(q); } });
   return claimed;
 }
 function describeQuest(q){
@@ -1240,7 +1684,7 @@ function tick(s, now){
       s.satiety = clamp(s.satiety - 4, 0, 100);
       s.mood = clamp(s.mood + 2, 0, 100);
       if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + (SHAOBO.regen_per_hour > 0 ? 12 : 8));
-      s.restJustDone = true; updateZeroStates(s);
+      s.restJustDone = true; ensureDayLog(s).rests++; updateZeroStates(s);
     }
   }
   const seconds = Math.max(0, (now.getTime() - s.lastTickAt) / 1000);
@@ -1292,12 +1736,14 @@ function tickMinutes(s, minutes, now){
 function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程、節點抵達、走路消耗
   if (n <= 0) return 0;
   s.todaySteps += n; s.totalSteps += n; s.today.steps += n;
+  ensureDayLog(s).steps += n;
   questOnSteps(s, n); checkQuestClaims(s);
   const before = cityIndex(s);
   const total = s.routeRemainder + n * 7;
   s.mileageM += Math.floor(total / 10); s.routeRemainder = total % 10;
   const after = cityIndex(s);
   if (after > before){ s.nodeArrivalPending = after;
+    ensureDayLog(s).arrivedCity = ROUTE[after][0];
     for (let node = before + 1; node <= after; node++){
       if (node === 2) unlockCarDeco(s,0);
       if (node === 3) unlockCarDeco(s,2);
@@ -1330,6 +1776,7 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
     if (d.aux > 0) s.stamina = clamp(s.stamina + d.aux, 0, maxStamina(s));
     if (d.power >= 30 && s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 5);
     addAffection(s,'care', fav ? 2 : 1);
+    logPush(ensureDayLog(s).fed, { id:itemId, name:d.name, fav });
     updateZeroStates(s);
     return { ok:true, msg:'吃了'+d.name+'，飽食 +'+d.power, satietyGain:d.power, fav };
   }
@@ -1338,7 +1785,7 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
     bagRemove(s,itemId,1);
     s.hp = Math.min(maxHp(s), s.hp + d.power);
     if (d.aux === 1) s.injured = false;
-    addAffection(s,'care',1);
+    addAffection(s,'care',1); ensureDayLog(s).medicine++;
     return { ok:true, msg:'用了'+d.name+'，HP +'+d.power };
   }
   return { ok:false, reason:'這個不能直接用' };
@@ -1350,7 +1797,7 @@ function pet(s){
   s.petCountToday = s.moodInteractToday;
   s.mood = clamp(s.mood + gain, 0, 100);
   s.stamina = clamp(s.stamina - 2, 0, maxStamina(s));
-  companionBuff(s);
+  ensureDayLog(s).pets++; companionBuff(s);
   return { ok:true, gain, pct,
     msg: pct === 0 ? '摸摸。少波蹭了蹭你的手。' : '少波瞇起眼睛' };
 }
@@ -1364,7 +1811,7 @@ function play(s){ // 陪玩結算（丟接球一輪打滿後 UI 呼叫本函式�
   s.stamina = clamp(s.stamina - 12, 0, maxStamina(s));
   s.satiety = clamp(s.satiety - 6, 0, 100);
   addAffection(s,'together',1);
-  companionBuff(s);
+  ensureDayLog(s).plays++; companionBuff(s);
   updateZeroStates(s);
   return { ok:true, gain, pct,
     msg: '陪他玩了一會兒' };
@@ -1390,7 +1837,7 @@ function petted100(s){ // pet_.Petted() 預設100%：心情+12/體力-2，不計
   s.stamina = clamp(s.stamina - 2, 0, maxStamina(s));
   return 12; }
 function cleanHouse(s){ if (s.exploring) return { ok:false, reason:'回家才能打掃' };
-  s.house.cleanliness = 100;
+  s.house.cleanliness = 100; ensureDayLog(s).cleans++;
   const gain = petted100(s); // CleanHouse 照實機 Petted()，不走 pet() 遞減
   return { ok:true, msg:'打掃乾淨了', gain }; }
 function placeDecor(s, itemId){ const d = ITEM_DEFS[itemId];
@@ -1513,7 +1960,7 @@ function cookRecipe(s, recipeId){
   if (satiety > 0){ s.satiety = clamp(s.satiety + satiety, 0, 100);
     s.mood = clamp(s.mood + 5, 0, 100); }
   addBuff(s, r.buff, r.magnitude, r.minutes, r.id);
-  addAffection(s,'care',1);
+  addAffection(s,'care',1); logPush(ensureDayLog(s).cooked, r.name);
   updateZeroStates(s);
   return { ok:true, msg:'煮了'+r.name+'，飽食 +'+satiety, satiety, buff:r.buff,
     magnitude:r.magnitude, minutes:r.minutes };
@@ -1529,6 +1976,7 @@ function discoverRecipeRoll(s, rng, opts){ // DiscoverRecipeRoll：探索中、�
   if (recipeId <= 0 || recipeUnlocked(s, recipeId)) return { ok:false, reason:'這裡的食譜已經會了' };
   if (!chance(rng, 0.40)) return { ok:false, reason:'沒找到食譜' };
   s.recipesUnlocked.push(recipeId); s.lastRecipeUnlocked = recipeId;
+  logPush(ensureDayLog(s).recipes, RECIPES[recipeId].name);
   return { ok:true, recipeId, msg:'學會新食譜：'+RECIPES[recipeId].name };
 }
 
@@ -1572,6 +2020,7 @@ function feedCat(s, catId, itemId){ // FeedCat 兩層 buff（最愛30分/一般6
       emotion: full ? full.emotion : 'kNone' }; }
   bagRemove(s,itemId,1);
   c.hasteTier = liked ? 2 : 1;
+  logPush(ensureDayLog(s).cats, { name:def.charDef.name, kind:'feed', liked });
   const reaction = def.reactions.find(r => r.kind === (liked ? 'kFeedLiked' : 'kFeedNormal'));
   return { ok:true, result: liked ? 'kLiked' : 'kNormal', liked,
     msg: reaction ? reaction.reaction : '吃完了',
@@ -1593,6 +2042,7 @@ function petCat(s, catId, part, rng){ // 摸貓反應（批八文案；part=head
   const kindMap = { head:'kPetHead', back:'kPetBack', chin:'kPetChin', belly:'kPetBelly' };
   const def = DATA.cats[catIndex(catId)];
   const reaction = def.reactions.find(r => r.kind === (kindMap[part] || 'kPetHead'));
+  logPush(ensureDayLog(s).cats, { name:def.charDef.name, kind:'pet' });
   return { ok:true, msg: reaction ? reaction.reaction : '',
     shaoboLine: reaction ? reaction.shaobo_line : null,
     emotion: reaction ? reaction.emotion : 'kNone' };
@@ -1620,6 +2070,7 @@ function dispatchCat(s, catId, now){ // DispatchCompanion（貓序3..5；體力-
   if (c.hasteTier > 0){ minutes = c.hasteTier >= 2 ? 30 : 60; c.hasteTier = 0; }
   s.dispatch = { catId, minutesLeft:minutes, totalMinutes:minutes,
     until: now.getTime() + minutes * 60000 };
+  logPush(ensureDayLog(s).cats, { name:info.name, kind:'dispatch' });
   return { ok:true, msg:info.name+' 出發探索了。', minutes };
 }
 function dispatchStatus(s, now){ now = now || new Date();
@@ -1642,6 +2093,8 @@ function finishDispatch(s, rng){ // FinishDispatch：貓帶回2-4件（中層掉
   const startled = chance(rng, 0.3);
   const def = DATA.cats[catIndex(catId)];
   const story = def && def.dispatchStories.length ? pick(rng, def.dispatchStories) : null;
+  logPush(ensureDayLog(s).cats, { name:def ? def.charDef.name : catId,
+    kind:'dispatchReturn', startled });
   s.dispatchReport = { catId, items:Object.keys(items).map(id=>({ id:+id,
       name:itemName(+id), count:items[id] })), startled, hurt:false, story };
   return s.dispatchReport;
@@ -1834,7 +2287,15 @@ function fireEvent(s, def, scene, rng, directed){
   let letter = null;
   if (def.cond.letter_set >= 0){
     const idx = grantNextLetter(s, def.cond.letter_set);
-    if (idx >= 0) letter = { set:def.cond.letter_set, index:idx };
+    if (idx >= 0){ letter = { set:def.cond.letter_set, index:idx };
+      ensureDayLog(s).letters++; }
+  }
+  { // 日記記當天事件；貓連鎖未入隊只泛稱，不揭示具名貓
+    const catChain = DATA.cats.some(c => c.chainEvents.some(e => e.id === def.id));
+    const joined = DATA.cats.some(c => s.cats[c.id].joined &&
+      c.chainEvents.some(e => e.id === def.id));
+    logPush(ensureDayLog(s).events,
+      { name: catChain && !joined ? '遇到一隻貓' : def.name, scene });
   }
   const hasChoices = def.kind === 'kChoice' || (def.choices && def.choices.length > 0);
   if (hasChoices){
@@ -1969,8 +2430,10 @@ function resolveEventChoice(s, idx, rng){
   if (choice.relation_set !== 99) s.events.relation = choice.relation_set;
   if (choice.letter_set >= 0){
     const li = grantNextLetter(s, choice.letter_set);
-    if (li >= 0) out.letter = { set:choice.letter_set, index:li };
+    if (li >= 0){ out.letter = { set:choice.letter_set, index:li };
+      ensureDayLog(s).letters++; }
   }
+  logPush(ensureDayLog(s).choices, { name:def.name, label:choice.label });
   const deco = { '62:car_decor':1, '217:0':3, '63:car_decor':5 };
   const decoKey = def.id + ':' + (((choice.set_flags >>> 0) === 2147483648) ? 'car_decor' : idx);
   if (deco[decoKey] != null) unlockCarDeco(s, deco[decoKey]);
@@ -2075,6 +2538,8 @@ function tryCatJoinAtHome(s, rng, now){
   return null;
 }
 function joinCat(s, catId){ const st = s.cats[catId];
+  const cdef = DATA.cats[catIndex(catId)];
+  logPush(ensureDayLog(s).cats, { name:cdef ? cdef.charDef.name : catId, kind:'join' });
   st.joined = true; st.stage = 3; st.energy = 100;
   st.hp = DATA.companions.find(x=>x.id===catId).max_hp;
   s.catJoinedPending = catIndex(catId);
@@ -2150,7 +2615,8 @@ function rollBiasedLoot(s, bias, rng){ // 回 {id,count}（未入包）
 }
 function grantBiased(s, bias, rng, opts){ const got = rollBiasedLoot(s, bias, rng);
   if (got.id && opts && opts.human){ // 人類交換/特殊：直入背包+今日掉落，不入攜帶/任務
-    bagAdd(s, got.id, got.count); s.today.lootItems += got.count; }
+    bagAdd(s, got.id, got.count); s.today.lootItems += got.count;
+    logLoot(s, got.id, got.count); }
   else if (got.id) grantLoot(s, got.id, got.count);
   return got.id ? { id:got.id, name:itemName(got.id), count:got.count } : null; }
 
@@ -2182,6 +2648,7 @@ function goOut(s, rng){
   const block = pendingBlockReason(s);
   if (block) return { ok:false, reason:BLOCK_REASON_TEXT[block] };
   s.exploring = true; s.depth = 0; s.noise = 0; s.scouted = false;
+  ensureDayLog(s).wentOut++;
   s.hordeMinDepth = 0; s.exploreRemainder = 0; s.tiltPeekDepth = -1;
   s.carried = {}; ensureSpots(s, rng);
   return { ok:true, msg:'出門探索' };
@@ -2193,6 +2660,7 @@ function goHome(s, rng){
   const block = pendingBlockReason(s);
   if (block) return { ok:false, reason:BLOCK_REASON_TEXT[block] };
   const out = { ok:true, msg:'回到安全屋', event:null, homeEvent:null };
+  ensureDayLog(s).homeReturns++;
   if (s.depth >= 2 || carriedTotal(s) > 0) addAffection(s,'together',1);
   s.house.cleanliness = clamp(s.house.cleanliness - 5, 0, 100);
   s.exploring = false; s.depth = 0; s.noise = 0; s.scouted = false;
@@ -2260,7 +2728,8 @@ function advance(s, rng){ // AdvanceExploreOneCell：前進鈕只補差額、恰
   return advanceCell(s, rng, cost);
 }
 function advanceCell(s, rng, cost){ // 已付清一格成本後推進（深度+1 再擲格）
-  s.depth++; ensureSpots(s, rng); // 換格生成新搜查點（格鍵制） s.bestDepth = Math.max(s.bestDepth, s.depth);
+  s.depth++; { const L = ensureDayLog(s); L.cells++;
+    L.maxDepth = Math.max(L.maxDepth, s.depth); } ensureSpots(s, rng); // 換格生成新搜查點（格鍵制） s.bestDepth = Math.max(s.bestDepth, s.depth);
   const cell = rollCell(s, rng);
   // 貓連鎖/探索事件吃掉格子內容（MaybeExploreEvent 順序照正本）
   const catEvent = tryCatChainEncounter(s, rng);
@@ -2350,6 +2819,8 @@ function searchSpot(s, i, rng){
   if (s.stamina <= 2) return { ok:false, reason:'體力見底了，翻不動東西' };
   if (s.satiety <= 0) return { ok:false, reason:'餓得眼前發黑，得先吃點東西' };
   s.searchByDepth[bucket] = (s.searchByDepth[bucket] || 0) + 1;
+  { const L = ensureDayLog(s); L.searches++;
+    if (!L.spots.includes(spot.name)) logPush(L.spots, spot.name, 8); }
   s.stamina = clamp(s.stamina - 2, 0, maxStamina(s));
   s.noise++; spot.searched = true;
   const out = { ok:true, spot:spot.name, drops:[], outcome:'empty', msg:'翻找了一番' };
@@ -2376,6 +2847,7 @@ function searchSpot(s, i, rng){
   if (out.event) return out; // 有事件即 found，不再走 SpotLoot  fallback
   // SpotLoot 分支（橋接 52/10/28/10：池物品/圖鑑/空/搜查戰鬥）
   const lootOut = spotLoot(s, rng, spot.id, spot.pool);
+  if (lootOut.outcome === 'empty') ensureDayLog(s).emptySearches++;
   out.outcome = lootOut.outcome; out.drops = lootOut.drops || [];
   out.codex = lootOut.codex || null; out.battle = lootOut.battle || null;
   out.elite = lootOut.outcome === 'elite';
@@ -2419,6 +2891,7 @@ function discoverCodex(s, rng, spotId){ // DiscoverRandomIdx：75%優先未發�
   const newFind = !(s.foundMask & (1 << idx));
   s.foundMask = (s.foundMask | (1 << idx)) >>> 0;
   const def = CODEX[idx] || { name:'收藏'+(idx+1), lore:'' };
+  if (newFind) logPush(ensureDayLog(s).codex, def.name);
   return { index:idx, name:def.name, lore:def.lore, newFind,
     foundCount:codexFoundCount(s) };
 }
@@ -2508,6 +2981,8 @@ function resolveHuman(s, action, rng){
   rng = rng || Math.random;
   if (!s.pendingHuman) return { ok:false, reason:'沒有人類遭遇' };
   const p = s.pendingHuman, enemy = DATA.enemies[p.enemyIndex];
+  if (['exchange','detour','special','fight'].includes(action))
+    logPush(ensureDayLog(s).humans, { name:p.name, action });
   if (action === 'exchange'){
     const cost = humanExchangeCost(s, p);
     if (!cost) return { ok:false, reason: p.needsFood ? '沒有即食食物可以交換' : '沒有材料可以交換' };
@@ -2662,8 +3137,11 @@ function battleUseItem(s, itemId, rng){
     return { ok:false, reason:'戰鬥中只能吃即食或用藥' };
   bagRemove(s,itemId,1);
   if (d.cat === 'kMedical'){ s.hp = Math.min(maxHp(s), s.hp + d.power);
-    if (d.aux === 1) s.injured = false; addAffection(s,'care',1); }
-  else { s.satiety = clamp(s.satiety + d.power, 0, 100);
+    if (d.aux === 1) s.injured = false; addAffection(s,'care',1);
+    ensureDayLog(s).medicine++; }
+  else { logPush(ensureDayLog(s).fed,
+      { id:itemId, name:d.name, fav:SHAOBO.fav_foods.includes(itemId) });
+    s.satiety = clamp(s.satiety + d.power, 0, 100);
     const fav = SHAOBO.fav_foods.includes(itemId);
     s.mood = clamp(s.mood + 5 + (fav ? 5 : 0), 0, 100);
     if (d.aux > 0) s.stamina = clamp(s.stamina + d.aux, 0, maxStamina(s));
@@ -2683,6 +3161,7 @@ function battleFlee(s, rng, legacyEnemy){
   }
   if (!s.battle) return { ok:false, reason:'不在戰鬥中' };
   if (chance(rng, 0.5)){ const name = s.battle.name; s.battle = null;
+    { const L = ensureDayLog(s); L.fled++; logPush(L.enemies, name); }
     s.exploring = s.battleReturnExploring;
     return { ok:true, fled:true, msg:'逃離了 '+name }; }
   const counter = enemyStrike(s, rng);
@@ -2695,12 +3174,13 @@ function addExp(s, xp){
   s.exp += xp; let levels = 0;
   while (s.exp >= s.level * 100){ s.exp -= s.level * 100; s.level++; levels++;
     s.hp = Math.min(maxHp(s), s.hp + 20); }
-  if (levels) s.levelUpPending += levels;
+  if (levels){ s.levelUpPending += levels; ensureDayLog(s).levelUps += levels; }
   return levels;
 }
 function resolveBattleWin(s, rng){
   const b = s.battle; s.battle = null;
   s.today.kills++; s.today.battlesWon++;
+  { const L = ensureDayLog(s); L.battlesWon++; logPush(L.enemies, b.name); }
   unlockCarDeco(s, 4);
   addAffection(s,'together', b.type === 3 ? 2 : 1);
   const levels = addExp(s, b.xp);
@@ -2758,7 +3238,7 @@ function applyDamage(s, n){ // ApplyDamage：倒下受傷/HP=1/掉半攜帶物/�
   if (n <= 0 || s.battle) return { down:false, hp:s.hp, lost:[] };
   s.hp -= n;
   if (s.hp > 0) return { down:false, hp:s.hp, lost:[] };
-  s.injured = true; s.hp = 1;
+  s.injured = true; s.hp = 1; ensureDayLog(s).down = true;
   const lost = loseCarriedHalf(s);
   s.exploring = false; s.depth = 0; s.walkingHome = null;
   return { down:true, hp:s.hp, lost };
@@ -2766,6 +3246,8 @@ function applyDamage(s, n){ // ApplyDamage：倒下受傷/HP=1/掉半攜帶物/�
 function resolveBattleLose(s){
   const b = s.battle; s.battle = null;
   s.today.battlesLost++; s.injured = true; s.hp = 0;
+  { const L = ensureDayLog(s); L.battlesLost++;
+    if (b) logPush(L.enemies, b.name); }
   const lost = [];
   for (const id in s.carried){
     const lose = Math.ceil(s.carried[id] / 2);
@@ -2802,7 +3284,7 @@ function resolveHordeOffer(s, choice, rng){ // choice: shooting|escape|dodge
   }
   if (choice === 'dodge'){
     if (!s.pendingHordeOffer) return { ok:false, reason:'屍潮已經逼近，躲不開了' };
-    s.pendingHordeOffer = false;
+    s.pendingHordeOffer = false; ensureDayLog(s).hordeDodged++;
     return { ok:true, msg:'繞開屍潮，平安無事' };
   }
   return { ok:false, reason:'沒有這個選項' };
@@ -2853,6 +3335,7 @@ function transactStall(s, stallId, gameSuccess, rng){
     if (s.exploring) grantLoot(s, 16, granted); else bagAdd(s, 16, granted);
   }
   if (free) s.stallFreeUsed[stallId] = true;
+  logPush(ensureDayLog(s).games, { name:st.name, success:!!gameSuccess });
   if (s.pendingStall === stallId) s.pendingStall = -1;
   return { ok:true, stallId, granted,
     item: st.get_item || 16, itemName:itemName(st.get_item || 16),
@@ -2871,6 +3354,7 @@ function settleTavernPour(s, success){ // 酒館是探索搜查點：探索中�
   if (!s.exploring) return { ok:false, success:false, reason:'酒館在探索路上，出門探索時再進' };
   if (success && s.tavernWinDay === s.day)
     return { ok:false, success:false, reason:'今天已經喝過了，明天再來' };
+  logPush(ensureDayLog(s).games, { name:'酒館倒酒', success:!!success });
   if (!success) return { ok:true, success:false, msg:'酒灑了，老闆笑笑沒說話' };
   s.tavernWinDay = s.day;
   s.satiety = 100; s.mood = 100; s.stamina = maxStamina(s); s.hp = maxHp(s);
@@ -2916,6 +3400,7 @@ function setCarColor(s, idx){
 }
 function startDrive(s, destNode, arrival){
   if (s.sleeping) return { ok:false, reason:'睡著了' };
+  ensureDayLog(s).wentOut++;
   s.drive = { destNode: destNode != null ? destNode : cityIndex(s),
     arrival: !!arrival, durationMs:9000, startedAt:Date.now() };
   return { ok:true, drive:s.drive };
@@ -2964,6 +3449,10 @@ function nightSettlement(s, now, rng){
   const bed = rollSceneEvent(s,'bedtime',rng,now);
   if (bed.fired){ summary.bedtimeEventId = bed.id; s.bedtimeEventId = bed.id;
     summary.bedtimeLine = bed.line; }
+  // 日記：在天氣重擲/換日/今日計數重置前，依當天實際生成（睡前事件已入 log）
+  const diary = generateDiary(s, now, rng);
+  if (diary) summary.diary = { id:diary.id, title:diary.title, day:diary.day };
+  s.dayLog = defaultDayLog(s.day + 1, s.dateKey);
   s.buffs = []; s.companionBuffCdMin = 0;
   resetDailyCapsOnce(s, false);
   s.house.cleanliness = clamp(s.house.cleanliness - 10, 0, 100);
@@ -3348,6 +3837,8 @@ function settleShooting(s, game, rng){ // SettleShoot：所有出口扣備用彈
     bonusAmmoUsed:0, levels:0, drop:null, battle:null, afterBattle:null,
     noise:s.noise, alreadySettled:true }; // 冪等：連點/重入不重發獎勵
   game.settled = true;
+  logPush(ensureDayLog(s).shooting,
+    { kind:game.kind, victory:!!game.victory, kills:game.kills || 0 });
   const used = game.bonusUsed();
   if (used > 0) bagRemove(s, 30, used);
   s.noise += 3;
@@ -3407,7 +3898,7 @@ class HordeEscape{
       return out;
     }
     if (this.escaped){
-      this.settled = true;
+      this.settled = true; ensureDayLog(s).hordeEscaped++;
       s.hordeMinDepth = this.startDepth + 3; // NotifyHordeEscaped 安全深度
       const d = dropCarriedItems(s, 2);
       this.dropped = d.dropped; this.lost = d.lost;
@@ -3528,6 +4019,8 @@ const PetEngine = {
   weatherFor, temperatureFor, weatherFromWmo, tempBandFromMeanTemp,
   pickEnvLine, envLineForDepart, envLineForReturn, envLineForHome,
   questList, tomorrowQuests, canSleep, canWake, nextWakeAt, sleep, wake,
+  DIARY_LIMIT, DIARY_CHARACTERS, diaryCharacters, diaryList, diaryEntry,
+  mergeDiaries, generateDiary,
   BalanceGame, TimingTapGame, MeasureGame, LotGame, RingTossGame, PourGame,
   TavernPour, CatchBallGame, ShootingGame, startShooting, settleShooting,
   applyShootingBite, fleeShooting, applyDamage, dropCarriedItems,
@@ -4060,6 +4553,31 @@ function preserveLocalBaselines(localState, pulledState){
   }
   return pulledState;
 }
+// 日記衝突不遺失：選任一邊都把兩邊日記聯集（同 id 留較新/較長，上限60）。
+// 日記是 append-only 紀錄，合併不影響其他進度欄位的選邊結果。
+const DIARY_LIMIT = 60;
+function mergeDiaryLists(a, b){
+  const byId = new Map();
+  for (const e of [].concat(a || [], b || [])){
+    if (!e || typeof e !== 'object' || typeof e.body !== 'string' || !e.body) continue;
+    const id = String(e.id || ('legacy-' + (e.day || 0) + '-' + (e.createdAt || 0)));
+    const entry = Object.assign({}, e, { id });
+    const prev = byId.get(id);
+    if (!prev || (entry.createdAt || 0) > (prev.createdAt || 0) ||
+        ((entry.createdAt || 0) === (prev.createdAt || 0) &&
+         entry.body.length > prev.body.length))
+      byId.set(id, entry);
+  }
+  return Array.from(byId.values())
+    .sort((x,y) => ((x.day || 0) - (y.day || 0)) ||
+      ((x.createdAt || 0) - (y.createdAt || 0)))
+    .slice(-DIARY_LIMIT);
+}
+function mergeDiariesInto(target, other){
+  if (!target || !other) return target;
+  target.diaries = mergeDiaryLists(target.diaries, other.diaries);
+  return target;
+}
 function hashString(str){ // FNV-1a（同步雜湊比對用，非資安）
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
@@ -4334,7 +4852,10 @@ function createCloudSync(opts){
     if (remoteChanged && !localDirty && remote){
       const state = opts.migrate ? opts.migrate(JSON.parse(JSON.stringify(remote.state))) : remote.state;
       preserveLocalBaselines(localState, state);
-      setBase(slot, remoteRev, stateHash(state), uid);
+      const remoteHash = stateHash(state);
+      mergeDiariesInto(state, localState); // 本機獨有日記不因 pull 遺失
+      // 基準留雲端原雜湊：合併出的本機日記下次同步會 push 回雲端傳播
+      setBase(slot, remoteRev, remoteHash, uid);
       return { ok:true, action:'pull', state, msg:'已從雲端拿回最新紀錄。' };
     }
     if (!remote && base.revision > 0 && !localDirty){
@@ -4368,18 +4889,24 @@ function createCloudSync(opts){
     if (choice === 'remote'){
       const state = opts.migrate ? opts.migrate(JSON.parse(JSON.stringify(remote.state))) : remote.state;
       preserveLocalBaselines(localState, state);
-      setBase(slot, remote.revision || 0, stateHash(state), conflictUid);
+      const remoteHash = stateHash(state);
+      mergeDiariesInto(state, localState); // 選雲端：本機日記併入，不遺失
+      setBase(slot, remote.revision || 0, remoteHash, conflictUid);
       pendingConflict = null;
       return { ok:true, action:'pull', state, msg:'保留雲端那份，這台已換成雲端進度。' };
     }
     if (!user()) return { ok:false, msg:'雲端已登出，無法把這台的紀錄上傳。請重新登入後再選一次。' };
-    // 保留這台：以雲端目前 revision 為準強制上傳（玩家已明確選擇）
-    const doc = { updatedAt:Date.now(), summary:summarize(localState),
-      state:sanitizeForCloud(localState), reason:'conflict-keep-local' };
+    // 保留這台：以雲端目前 revision 為準強制上傳（玩家已明確選擇）；
+    // 雲端獨有日記先併入本機再上傳，選邊不遺失日記，合併後 state 回給 UI 採用
+    const merged = mergeDiariesInto(
+      JSON.parse(JSON.stringify(localState)), remote.state);
+    const doc = { updatedAt:Date.now(), summary:summarize(merged),
+      state:sanitizeForCloud(merged), reason:'conflict-keep-local' };
     const saved = await adapter.putDoc(user().uid, slot, doc, remote.revision || 0);
-    setBase(slot, saved.revision, stateHash(localState), user().uid);
+    setBase(slot, saved.revision, stateHash(merged), user().uid);
     pendingConflict = null;
-    return { ok:true, action:'push', revision:saved.revision, msg:'保留這台那份，已覆蓋雲端。' };
+    return { ok:true, action:'push', revision:saved.revision, state:merged,
+      msg:'保留這台那份，已覆蓋雲端（兩邊的日記都留下來了）。' };
   }
   function getConflict(){ return pendingConflict; }
   async function deleteCloud(){
@@ -4412,6 +4939,7 @@ function createCloudSync(opts){
 }
 
 const api = { FIRESTORE_RULES, sanitizeForCloud, preserveLocalBaselines,
+  mergeDiaryLists, mergeDiariesInto, DIARY_LIMIT,
   canonical, VOLATILE_KEYS, stateHash, summarize,
   generateRescueCode, normalizeRescueCode, hashRescueCode,
   createMockAdapter, createFirebaseAdapter, createCloudSync };
@@ -5069,7 +5597,7 @@ $('panel-close').onclick=()=>{ feedback('tap'); closePanel(); };
 function refreshPanel(){ const k=panelKind; if(!k) return;
   const builders={feed:feedPanel,bag:bagPanel,cook:cookPanel,cats:catPanel,market:marketPanel,
     quests:questPanel,codex:codexPanel,map:mapPanel,car:carPanel,house:housePanel,
-    letters:lettersPanel,status:statusPanel,menu:menuPanel,weather:weatherPanel,health:healthPanel,saves:savesPanel,settings:settingsPanel};
+    letters:lettersPanel,diary:diaryPanel,status:statusPanel,menu:menuPanel,weather:weatherPanel,health:healthPanel,saves:savesPanel,settings:settingsPanel};
   if(builders[k]) builders[k](); }
 let cardOnClose=null;
 function openCard(o){ $('card-title').textContent=o.title||'';
@@ -5370,6 +5898,7 @@ function menuPanel(){ // 實機四分類全展開：照顧／出門／物品／�
   const cleanWhy=s.sleeping?'睡著了':s.exploring?'回家才能打掃':'';
   const outWhy=s.sleeping?'睡著了':s.exploring?'已經在探索中':'';
   const unread=E.lettersView(s).filter(l=>l.unread).length;
+  const diaryCount=E.diaryList(s).length;
   const joined=joinedCats();
   const metCat=E.catList(s).some(c=>c.stage>0&&!c.joined);
   const cell=(act,label,sub,why,ready)=>'<button data-act="'+act+'"'+(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':ready?' class="ready"':'')
@@ -5398,7 +5927,9 @@ function menuPanel(){ // 實機四分類全展開：照顧／出門／物品／�
       cell('open-house','安全屋',E.houseUpgradeReady(s)?'Lv'+s.house.level+'・可升級！':'Lv'+s.house.level,'',E.houseUpgradeReady(s))
      +cell('house-clean','打掃','',cleanWhy,
         !cleanWhy&&s.house.cleanliness<=50)
-     +cell('open-letters','書信',unread?unread+' 封未讀':'')
+     +cell('open-letters','書信',unread?unread+' 封未讀・撿到的':'撿到的信')
+     +cell('open-diary','日記',diaryCount?diaryCount+' 篇・少波寫的':'',
+        diaryCount?'':'還沒寫下第一篇')
      +cell('open-settings','設定','')
      +cell('open-saves','存檔',saveMenuSub())
      +cell('rest',left>0?'取消休息':'休息',
@@ -5476,7 +6007,8 @@ function cloudHtml(){
   if(conf){
     html+='<p class="note"><b>兩邊都有新進度，請選保留哪一份：</b><br>'
       +'這台手機：'+esc(SM.summaryText(SM.summarize(conf.localState)))+'<br>'
-      +'雲端：'+esc(SM.summaryText(SM.summarize(conf.remote.state)))+'</p>'
+      +'雲端：'+esc(SM.summaryText(SM.summarize(conf.remote.state)))
+      +'<br>日記兩邊都會留下來，不會不見。</p>'
       +'<div class="row"><button data-act="conflict-local">保留這台</button>'
       +'<button class="plain" data-act="conflict-remote">保留雲端</button></div>';
   }
@@ -5832,10 +6364,10 @@ function housePanel(){
       +decors.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,act:'decor-place',
         arg:i.id,label:'放上去',reason:s.exploring?'回家才能放裝飾':''})).join(''):''));
 }
-function lettersPanel(){
-  const sets=['日記','情書','郵差的信'];
+function lettersPanel(){ // 書信＝探索撿到的別人故事，與少波自己的日記分開
+  const sets=['撿到的日記','情書','郵差的信'];
   const list=E.lettersView(s);
-  openPanel('letters','書信',
+  openPanel('letters','書信','<p class="note">探索時撿到的信，是別人留下的故事。</p>' +
     sets.map((name,set)=>{
       const anyGot=list.some(l=>l.set===set&&l.got); // 爆雷：整組未拿到不揭示主題
       return '<h3 style="margin:14px 0 4px">'+(anyGot?name:'？？？')+'</h3>'
@@ -5844,6 +6376,68 @@ function lettersPanel(){
         sub:l.got?(l.read?'已讀':'點開閱讀'):'',
         act:'letter-open',arg:set+':'+l.index,label:l.got?'閱讀':'未拿到',
         reason:l.got?'':'這封信還沒拿到'})).join(''); }).join(''));
+}
+
+/* ===== 日記：少波自己寫的當天紀錄（與書信分開）===== */
+let diaryChar='shaobo', diaryListPage=0, diaryOpenId=null, diaryReadPage=0;
+function diaryPages(entry){ // 段落分頁，約 170 字一頁
+  const paras=String(entry.body||'').split('\n').filter(x=>x.trim());
+  const pages=[]; let cur=[], len=0;
+  paras.forEach(t=>{ if(cur.length&&len+t.length>170){ pages.push(cur); cur=[]; len=0; }
+    cur.push(t); len+=t.length; });
+  if(cur.length) pages.push(cur);
+  return pages.length?pages:[[]];
+}
+function diaryPanel(){
+  const chars=E.diaryCharacters(s);
+  if(diaryOpenId){
+    const entry=E.diaryEntry(s,diaryOpenId);
+    if(entry){
+      const pages=diaryPages(entry);
+      diaryReadPage=Math.max(0,Math.min(diaryReadPage,pages.length-1));
+      const nav=(act,label,why)=>'<button data-act="'+act+'"'
+        +(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':'')
+        +'>'+label+(why?'<small>'+esc(why)+'</small>':'')+'</button>';
+      openPanel('diary','少波的日記',
+        '<p class="note">Day '+entry.day+(entry.dateKey?'・'+esc(entry.dateKey):'')+'</p>'
+        +'<h3 style="margin:4px 0 8px">第 '+entry.day+' 天・'+esc(entry.title)+'</h3>'
+        +'<div class="diary-body">'+pages[diaryReadPage].map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'
+        +'<p class="note" style="text-align:center">'+(diaryReadPage+1)+' / '+pages.length+' 頁</p>'
+        +'<div class="diary-nav">'
+        +nav('diary-prev','上一頁',diaryReadPage<=0?'已經是第一頁':'')
+        +nav('diary-back','回列表','')
+        +nav('diary-next','下一頁',diaryReadPage>=pages.length-1?'已經是最後一頁':'')
+        +'</div>');
+      return;
+    }
+    diaryOpenId=null;
+  }
+  const list=E.diaryList(s,diaryChar); // 新到舊
+  const perPage=8, pageCount=Math.max(1,Math.ceil(list.length/perPage));
+  diaryListPage=Math.max(0,Math.min(diaryListPage,pageCount-1));
+  const pageItems=list.slice(diaryListPage*perPage,(diaryListPage+1)*perPage);
+  const nav=(act,label,why)=>'<button data-act="'+act+'"'
+    +(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':'')
+    +'>'+label+(why?'<small>'+esc(why)+'</small>':'')+'</button>';
+  openPanel('diary','日記',
+    '<p class="note">少波自己寫的當天紀錄，睡一覺就多一篇。</p>'
+    +'<h3 style="margin:12px 0 4px">誰的日記</h3>'
+    +chars.map(c=>rowBtn({title:c.name,
+        sub:c.count?c.count+' 篇':'',
+        act:'diary-char',arg:c.id,
+        label:c.id===diaryChar&&c.count?'正在看':(c.count?'看他的':'還沒寫'),
+        reason:c.count?'':c.reason})).join('')
+    +'<h3 style="margin:16px 0 4px">篇目</h3>'
+    +(pageItems.length?pageItems.map(e=>rowBtn({
+        title:'第 '+e.day+' 天・'+e.title,
+        sub:e.dateKey||'',act:'diary-open',arg:e.id,label:'閱讀'})).join('')
+      :'<p class="note">還沒寫下第一篇。睡一覺，明天就有了。</p>')
+    +(pageCount>1?'<p class="note" style="text-align:center">'
+        +(diaryListPage+1)+' / '+pageCount+' 頁</p>'
+        +'<div class="diary-nav">'
+        +nav('diary-list-prev','上一頁',diaryListPage<=0?'已經是第一頁':'')
+        +nav('diary-list-next','下一頁',diaryListPage>=pageCount-1?'已經是最後一頁':'')
+        +'</div>':''));
 }
 function weatherPanel(){
   const w=E.weatherInfo(s);
@@ -7145,6 +7739,14 @@ document.addEventListener('click',e=>{
     case 'open-car': feedback('tap',btn); carPanel(); break;
     case 'open-house': feedback('tap',btn); housePanel(); break;
     case 'open-letters': feedback('tap',btn); lettersPanel(); break;
+    case 'open-diary': feedback('tap',btn); diaryOpenId=null; diaryListPage=0; diaryPanel(); break;
+    case 'diary-char': feedback('tap',btn); diaryChar=arg; diaryListPage=0; diaryOpenId=null; diaryPanel(); break;
+    case 'diary-open': feedback('event',btn); diaryOpenId=arg; diaryReadPage=0; diaryPanel(); break;
+    case 'diary-back': feedback('tap',btn); diaryOpenId=null; diaryPanel(); break;
+    case 'diary-prev': feedback('tap',btn); diaryReadPage--; diaryPanel(); break;
+    case 'diary-next': feedback('tap',btn); diaryReadPage++; diaryPanel(); break;
+    case 'diary-list-prev': feedback('tap',btn); diaryListPage--; diaryPanel(); break;
+    case 'diary-list-next': feedback('tap',btn); diaryListPage++; diaryPanel(); break;
     case 'open-status': feedback('tap',btn); statusPanel(); break;
     case 'open-weather': feedback('tap',btn); weatherPanel(); break;
     case 'open-health': feedback('tap',btn); healthPanel(); break;
@@ -7412,7 +8014,8 @@ document.addEventListener('click',e=>{
       cloud.redeemRescue(ta?ta.value:'').then(r=>{ cloudMsg=r.msg; savesPanel();
         if(r.ok) doCloudSync('rescue',true); }); break; }
     case 'conflict-local': cloud.resolveConflict('local').then(r=>{
-        cloudMsg=r.msg; if(r.ok) store.markBackup(new Date()); savesPanel(); }); break;
+        cloudMsg=r.msg; if(r.ok&&r.state) applyState(r.state,r.msg);
+        if(r.ok) store.markBackup(new Date()); savesPanel(); }); break;
     case 'conflict-remote': cloud.resolveConflict('remote').then(r=>{
         cloudMsg=r.msg; if(r.ok&&r.state) applyState(r.state,r.msg); savesPanel(); }); break;
   }
