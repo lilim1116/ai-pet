@@ -5887,7 +5887,7 @@ setInterval(()=>{ catFrame++;
 },420);
 
 /* ===== 面板：選單/狀態/餵食/背包/料理 ===== */
-function menuPanel(){ // 實機四分類全展開；6.17.83 打掃/休息入照顧（治療＞打掃＞玩耍＞休息），睡覺仍全選單最後
+function menuPanel(){ // 實機正典四分類：照顧/出門/背包/日常，睡覺全選單最後（判定見 PARITY 選單分類全盤對照）
   const can=E.canSleep(new Date()), left=E.restLeftMin(s);
   const sleepWhy=s.sleeping?'已經睡著了':s.exploring?'回家才能睡覺':can?'':'還沒到睡覺時間';
   const playWhy=s.sleeping?'睡著了':s.exploring?'回家才能陪玩':'';
@@ -5906,32 +5906,30 @@ function menuPanel(){ // 實機四分類全展開；6.17.83 打掃/休息入照�
   const group=(name,cells)=>'<h3 class="menu-group">'+name+'</h3><div class="menu-grid">'+cells+'</div>';
   openPanel('menu','選單',
     group('照顧',
-      cell('open-feed','餵食','')
-     +cell('open-cook','料理',E.cookReady(s)?'有料理可煮！':'','',E.cookReady(s))
+      cell('open-cook','料理',E.cookReady(s)?'有料理可煮！':'','',E.cookReady(s))
      +cell('menu-heal','治療','',healWhy,
         !healWhy&&(s.injured||s.hp<E.maxHp(s)*0.6))
      +cell('house-clean','打掃','',cleanWhy,
         !cleanWhy&&s.house.cleanliness<=50)
      +cell('play-open','玩耍','丟接球',playWhy)
      +cell('rest',left>0?'取消休息':'休息',
-        left>0?'小睡中，還剩 '+left+' 分鐘':'小睡一會',restWhy)
-     +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、')
-        :metCat?'遇見過貓了':'還沒遇見貓'))
+        left>0?'小睡中，還剩 '+left+' 分鐘':'小睡一會',restWhy))
    +group('出門',
       cell('menu-out','探索',s.exploring?'探索中':E.routeInfo(s).county,outWhy)
-     +cell('open-quests','任務','')
+     +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、')
+        :metCat?'遇見過貓了':'還沒遇見貓')
      +cell('open-market','市集','')
      +cell('open-car','車庫／開車',E.carColorReady(s)?'車色可兌換！':E.carInfo(s).colorName,'',E.carColorReady(s)))
-   +group('物品',
+   +group('背包',
       cell('open-bag','背包','')
-     +cell('open-cook','料理',E.cookReady(s)?'有料理可煮！':'','',E.cookReady(s))
      +cell('open-equip','裝備','')
-     +cell('open-codex','圖鑑',''))
+     +cell('open-house','安全屋',E.houseUpgradeReady(s)?'Lv'+s.house.level+'・可升級！':'Lv'+s.house.level,'',E.houseUpgradeReady(s)))
    +group('日常',
-      cell('open-house','安全屋',E.houseUpgradeReady(s)?'Lv'+s.house.level+'・可升級！':'Lv'+s.house.level,'',E.houseUpgradeReady(s))
-     +cell('open-letters','書信',unread?unread+' 封未讀・撿到的':'撿到的信')
+      cell('open-letters','書信',unread?unread+' 封未讀・撿到的':'撿到的信')
      +cell('open-diary','日記',diaryCount?diaryCount+' 篇・少波寫的':'',
         diaryCount?'':'還沒寫下第一篇')
+     +cell('open-quests','任務','')
+     +cell('open-codex','圖鑑','')
      +cell('open-settings','設定','')
      +cell('open-saves','存檔',saveMenuSub())
      +cell('sleep','睡覺','',sleepWhy))
