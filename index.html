@@ -104,6 +104,10 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;background:#fff;color:#2b2118;padding:8px;font-size:13px}
 .menu-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:8px 0}
 .menu-grid button{background:#fff;border:2px solid #2b2118;border-radius:14px;padding:13px 3px;font-size:16px;font-weight:700}
+.menu-grid button.ready{background:#ffe1a8;border-color:#d98a1f;box-shadow:0 0 0 2px #ffb84d inset}
+.menu-grid button.ready small{color:#a85d00;font-weight:800}
+#btn-menu.ready{position:relative}
+#btn-menu.ready::after{content:'!';position:absolute;top:-7px;right:-4px;background:#e0532f;color:#fff;border:2px solid #2b2118;border-radius:50%;width:20px;height:20px;line-height:17px;font-size:14px;font-weight:900}
 .tabs{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
 .tabs button{background:#fff;border:2px solid #2b2118;border-radius:999px;padding:6px 13px;font-size:14px;font-weight:600}
 .tabs button.on{background:#f0a832}
@@ -1033,6 +1037,31 @@ function upgradeHouse(s){ const info = houseInfo(s);
   s.house.level++;
   s.stamina = clamp(s.stamina, 0, maxStamina(s));
   return { ok:true, msg:'安全屋升到 Lv'+s.house.level, level:s.house.level }; }
+
+// 物品用途提示（可發現性）：材料/食材/貓食標明去哪用，UI 點了直跳對應面板
+function itemUseHint(s, itemId){
+  const d = ITEM_DEFS[itemId]; if (!d) return null;
+  const houseCost = DATA.safehouse.upgradeCosts.some(c => c.entries.some(x => x.item === itemId));
+  if (houseCost) return { hint:'安全屋升級材料（選單→安全屋）'+((itemId===11||itemId===12)?'・也可換車色（選單→車庫）':''), panel:'house', label:'去安全屋' };
+  if (itemId === 11 || itemId === 12) return { hint:'車色兌換材料（選單→車庫）', panel:'car', label:'去車庫' };
+  if (d.cat === 'kCatFood'){
+    const fav = catList(s).filter(c => c.favFood === itemId);
+    const unjoined = fav.find(c => !c.joined), joined = fav.find(c => c.joined);
+    if (unjoined) return { hint:unjoined.name+' 最愛，探索遇見牠餵了入隊（選單→貓夥伴）', panel:'cats', label:'去貓夥伴' };
+    if (joined) return { hint:joined.name+' 最愛，餵貓加速派遣（選單→貓夥伴）', panel:'cats', label:'去餵貓' };
+    return { hint:'貓食，餵貓加速派遣（選單→貓夥伴）', panel:'cats', label:'去餵貓' };
+  }
+  if (d.cat === 'kFood' && !d.ready_food)
+    return { hint:'料理食材（選單→餵食／料理）', panel:'feed', label:'去料理' };
+  if (d.cat === 'kDecor') return { hint:'裝飾品，放安全屋（選單→安全屋）', panel:'house', label:'去安全屋' };
+  if (d.cat === 'kAmmo') return { hint:'射擊子彈，戰鬥迎擊用', panel:null, label:null };
+  if (d.cat === 'kMaterial') return { hint:'材料，市集攤位或事件交換用', panel:'market', label:'去市集' };
+  return null;
+}
+function houseUpgradeReady(s){ return houseInfo(s).upgrade.can; }
+function carColorReady(s){ return carInfo(s).colors.some(c => !c.owned && bagCount(s,11) >= 2 && bagCount(s,12) >= 1); }
+function cookReady(s){ return recipeList(s).some(r => r.canCook); }
+
 function bagList(s){
   return Object.keys(s.bag).map(id => { const d = ITEM_DEFS[id];
     let usable = true, reason = '';
@@ -1046,7 +1075,7 @@ function bagList(s){
     else if (d.cat === 'kMaterial' || d.cat === 'kAmmo'){ usable = false; reason = '材料/彈藥，不能直接用'; }
     return { id:+id, name:d ? d.name : '物品'+id, cat:d ? CAT_NAME[d.cat] : '?',
       count:s.bag[id], power:d ? d.power : 0, aux:d ? d.aux : 0,
-      readyFood:!!(d && d.ready_food), usable, reason }; })
+      readyFood:!!(d && d.ready_food), usable, reason, useHint:itemUseHint(s,+id) }; })
     .sort((a,b)=>a.id-b.id);
 }
 function weaponAtk(s){ let best = 0; [40,41].forEach(id=>{
@@ -2882,7 +2911,7 @@ const PetEngine = {
   foodProductionFactor, lootBonus, pendingBlockReason, BLOCK_REASON_TEXT,
   addAffection, affectionStage, moodGainPct, noteConversation,
   feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES,
-  cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, bagList,
+  cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
   discoverRecipeRoll, buffList, buffSum,
   catList, feedCat, petCat, catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
@@ -3925,6 +3954,13 @@ function render(){
   else if(s.stamina<=10) outWhy='體力太低，不能出門';
   else if(E.pendingBlockReason(s)) outWhy=E.BLOCK_REASON_TEXT[E.pendingBlockReason(s)];
   setGrey($('btn-out'),'出門',outWhy);
+  const readyNow={house:E.houseUpgradeReady(s),car:E.carColorReady(s)};
+  $('btn-menu').classList.toggle('ready',readyNow.house||readyNow.car);
+  if(started&&prevReady){
+    if(readyNow.house&&!prevReady.house){ feedback('pickup'); toast('材料齊了！安全屋可以升級（選單→安全屋）'); }
+    else if(readyNow.car&&!prevReady.car){ feedback('pickup'); toast('材料齊了！車色可以兌換（選單→車庫）'); }
+  }
+  prevReady=readyNow;
   $('sleep-overlay').classList.toggle('open',!!s.sleeping&&started);
   if(walkMode) $('walk-steps').textContent='今日 '+s.todaySteps+' 步';
   renderMotion();
@@ -3953,7 +3989,7 @@ function showView(name){ curView=name;
   if(name==='explore') startWalkAnim(); else stopWalkAnim();
 }
 function bandInfo(){ const i=Math.min(3,Math.floor(s.depth/6)); return [i,BANDS[i][0],BANDS[i][1]]; }
-let walkFrame=1, walkTimer=null, catFrame=0;
+let walkFrame=1, walkTimer=null, catFrame=0, prevReady=null;
 function startWalkAnim(){ if(walkTimer) return;
   walkTimer=setInterval(()=>{ walkFrame=walkFrame%8+1; catFrame++;
     $('ex-walker').src=A('assets/walk/f'+walkFrame+'.png');
@@ -3973,19 +4009,19 @@ function menuPanel(){
   const playWhy=s.sleeping?'睡著了':s.exploring?'回家才能陪玩':'';
   const restWhy=s.sleeping?'睡著了':s.exploring?'回家才能休息':'';
   const unread=E.lettersView(s).filter(l=>l.unread).length;
-  const cell=(act,label,sub,why)=>'<button data-act="'+act+'"'+(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':'')
+  const cell=(act,label,sub,why,ready)=>'<button data-act="'+act+'"'+(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':ready?' class="ready"':'')
     +'>'+label+'<small>'+esc(why||sub||'')+'</small></button>';
   openPanel('menu','選單',
    '<div class="menu-grid">'
    +cell('open-bag','背包','分類整理')
-   +cell('open-feed','餵食／料理','現煮現餵')
+   +cell('open-feed','餵食／料理',E.cookReady(s)?'有料理可煮！':'現煮現餵','',E.cookReady(s))
    +cell('open-cats','貓夥伴',joinedCats().length?joinedCats().map(c=>c.name).join('、'):'還沒遇見貓')
    +cell('open-market','市集','8 攤＋酒館')
    +cell('open-quests','任務','每日任務')
    +cell('open-codex','圖鑑','收藏與敵人')
    +cell('open-map','地圖',E.routeInfo(s).county)
-   +cell('open-car','車庫／開車',E.carInfo(s).colorName)
-   +cell('open-house','安全屋','Lv'+s.house.level)
+   +cell('open-car','車庫／開車',E.carColorReady(s)?'車色可兌換！':E.carInfo(s).colorName,'',E.carColorReady(s))
+   +cell('open-house','安全屋',E.houseUpgradeReady(s)?'Lv'+s.house.level+'・可升級！':'Lv'+s.house.level,'',E.houseUpgradeReady(s))
    +cell('open-letters','書信',unread?unread+' 封未讀':'')
    +cell('open-status','詳細狀態','四狀態／增益')
    +cell('open-weather','天氣',E.weatherInfo(s).name+'・'+weatherSource)
@@ -4254,12 +4290,13 @@ function bagPanel(){
       +(bagFilter===c[0]?' class="on"':'')+'>'+c[1]+'</button>').join('')+'</div>'
    +(items.length?items.map(i=>{
       const isDecor=i.cat==='decor';
+      const uh=i.useHint;
       return rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
         sub:CAT_LABEL[i.cat]+(i.cat==='food'&&i.readyFood?'・飽食 +'+i.power:'')
-          +(i.cat==='medical'?'・HP +'+i.power:''),
-        act:isDecor?'decor-place':'bag-use',arg:i.id,
-        label:isDecor?'放安全屋':(i.cat==='food'?'餵食':i.cat==='medical'?'使用':'使用'),
-        reason:isDecor?(s.exploring?'回家才能放裝飾':''):(i.usable?'':i.reason)});}).join('')
+          +(i.cat==='medical'?'・HP +'+i.power:'')+(uh?'・'+uh.hint:''),
+        act:isDecor?'decor-place':(!i.usable&&uh&&uh.panel?'open-'+uh.panel:'bag-use'),arg:i.id,
+        label:isDecor?'放安全屋':(!i.usable&&uh&&uh.label?uh.label:(i.cat==='food'?'餵食':'使用')),
+        reason:isDecor?(s.exploring?'回家才能放裝飾':''):(i.usable||(uh&&uh.panel)?'':i.reason)});}).join('')
      :'<p class="note">這一類是空的。</p>'));
 }
 
