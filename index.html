@@ -13,7 +13,7 @@
      XSS 本體靠 esc()+migrate 白名單+匯入清理三層。frame-ancestors 在
      meta 無效故不寫（擋 iframe 嵌入要自有網域+標頭）。WebAudio 合成
      不受 media-src 影響；blob: 給備份檔下載與圖片預覽。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://api.github.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://api.github.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2e2118">
 <meta name="description" content="你的步數，就是他的活路。帶著手機走路，少波就跟著你往南走。">
@@ -5054,8 +5054,13 @@ global.AI_PET_FIREBASE_CONFIG = {
 
 </script>
 <script>
-// analytics.js — AI 寵物網頁版 GA4 / Firebase Analytics 事件追蹤
+// analytics.js — AI 寵物網頁版 GA4 事件追蹤（gtag.js 直連）
 // 作者：非公司小幫手。對應事件字典 v1（31 事件）。
+// 不走 Firebase Analytics：專案 apiKey 已收緊只准 Identity Toolkit／
+// Firestore／Token Service，Firebase Analytics 需要的 installations 等
+// API 不在名單內，logEvent 會被擋、DebugView 全空。gtag.js 直連
+// measurementId 不經 apiKey，只需 googletagmanager＋google-analytics
+// collect（CSP 已放行），事件字典與參數白名單不變。
 // 載入順序：index.html 中 firebase-config.js 之後、cloud-sync.js 之前；
 // pack_single.py 打包時同序內嵌。UI 段只在結果處理處呼叫 track，引擎不碰追蹤。
 // 使用方式：PetAnalytics.track('pet_feed', { food_id: 'xxx' });
@@ -5063,7 +5068,8 @@ global.AI_PET_FIREBASE_CONFIG = {
 // 不 setUserId、不綁個資；參數白名單過濾，避免誤傳個資/GPS/健康原始資料。
 (function () {
   'use strict';
-  var SDK = 'https://www.gstatic.com/firebasejs/11.6.0/';
+  var GTAG_SRC = 'https://www.googletagmanager.com/gtag/js?id=';
+  var MEASUREMENT_ID = 'G-P4VEH7E6MJ'; // firebase-config 有值時以該值為準
   // 參數白名單：只允許字典內的參數名，其餘一律丟棄
   var ALLOWED = {};
   ('day level app_version platform logged_in steps_bucket is_new_player depth ' +
@@ -5083,7 +5089,7 @@ global.AI_PET_FIREBASE_CONFIG = {
   ).split(' ').forEach(function (k) { ALLOWED_EVENTS[k] = 1; });
 
   var queue = [];        // 初始化完成前的事件先排隊（上限 100）
-  var logEventFn = null; // 就緒後指向 firebase logEvent
+  var logEventFn = null; // 就緒後指向 gtag('event', ...)
   var failed = false;
   var context = { day: 0, level: 0, app_version: '', logged_in: 0 };
   var debug = /[?&]debug_analytics=1/.test(location.search);
@@ -5141,32 +5147,31 @@ global.AI_PET_FIREBASE_CONFIG = {
   }
 
   function init() {
-    var cfg = window.AI_PET_FIREBASE_CONFIG;
-    if (!cfg || !cfg.measurementId) { failed = true; queue = []; return; }
-    Promise.all([
-      import(SDK + 'firebase-app.js'),
-      import(SDK + 'firebase-analytics.js')
-    ]).then(function (mods) {
-      var appMod = mods[0], anMod = mods[1];
-      // 用具名 app 'analytics'，避免與 cloud-sync adapter 的
-      // initializeApp(config)（預設 app）撞名，兩個初始化順序都安全
-      var app;
-      try { app = appMod.getApp('analytics'); }
-      catch (e) { app = appMod.initializeApp(cfg, 'analytics'); }
-      if (anMod.isSupported) {
-        return anMod.isSupported().then(function (ok) {
-          if (!ok) throw new Error('analytics unsupported');
-          return { anMod: anMod, app: app };
-        });
-      }
-      return { anMod: anMod, app: app };
-    }).then(function (r) {
-      var analytics = r.anMod.getAnalytics(r.app);
-      logEventFn = function (name, params) { r.anMod.logEvent(analytics, name, params); };
+    try {
+      var cfg = window.AI_PET_FIREBASE_CONFIG;
+      var mid = (cfg && cfg.measurementId) || MEASUREMENT_ID;
+      // dataLayer 佇列：gtag.js 載入前推的指令會依序被消化，
+      // 所以先接上 logEventFn 沖掉排隊事件，不必等 script onload。
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { window.dataLayer.push(arguments); }
+      window.gtag = window.gtag || gtag;
+      gtag('js', new Date());
+      var config = { send_page_view: true };
+      if (debug) config.debug_mode = true; // ?debug_analytics=1 -> DebugView
+      gtag('config', mid, config);
+      logEventFn = function (name, params) { gtag('event', name, params); };
       queue.splice(0).forEach(function (ev) { send(ev[0], ev[1]); });
-    }).catch(function () {
-      failed = true; queue = []; // 離線/被擋：靜默 no-op
-    });
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = GTAG_SRC + encodeURIComponent(mid);
+      s.onerror = function () {
+        // 被擋/離線：之後的事件直接丟棄，不在 dataLayer 無限累積
+        failed = true; logEventFn = null; queue = [];
+      };
+      (document.head || document.documentElement).appendChild(s);
+    } catch (e) {
+      failed = true; logEventFn = null; queue = []; // 靜默 no-op
+    }
   }
 
   // 全域錯誤只記自訂代碼，不送 message 原文
