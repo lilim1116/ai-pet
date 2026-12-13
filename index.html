@@ -5291,6 +5291,16 @@ global.AI_PET_FIREBASE_CONFIG = {
       window.dataLayer = window.dataLayer || [];
       function gtag() { window.dataLayer.push(arguments); }
       window.gtag = window.gtag || gtag;
+      // 同意模式：collect 回 204 但後台即時/DebugView 全空，嫌疑是
+      // analytics_storage 預設 denied 時事件只送 cookieless ping、
+      // 不進報表。本站只做匿名遊戲統計、不投廣告：analytics 明確
+      // granted，ad_* 全部 denied。必須在 config 之前推。
+      gtag('consent', 'default', {
+        analytics_storage: 'granted',
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied'
+      });
       gtag('js', new Date());
       if (debug) gtag('set', { debug_mode: true });
       var config = { send_page_view: true };
