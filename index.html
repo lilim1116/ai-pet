@@ -4,7 +4,8 @@
      盤點現況：主程式是 inline script＋inline style（53 處 style 屬性）＋
      rowBtn 的 onerror inline handler，單檔版圖片是 data: base64；外部只有
      Firebase（gstatic SDK、*.googleapis.com Firestore/Auth、firebaseapp
-     auth iframe、cloudfunctions 救援碼）、Open-Meteo 天氣、Android 版
+     auth iframe、cloudfunctions 救援碼）、GA4 匿名統計（googletagmanager
+     gtag、google-analytics collect）、Open-Meteo 天氣、Android 版
      GitHub API 查更新。取捨：script/style 必須留 'unsafe-inline'（拿掉
      遊戲直接壞掉；要收緊得先把 inline script/style 拆檔或上 hash 建置），
      所以 CSP 擋不住「已注入的 inline handler」，它擋的是外部 script 載入、
@@ -12,7 +13,7 @@
      XSS 本體靠 esc()+migrate 白名單+匯入清理三層。frame-ancestors 在
      meta 無效故不寫（擋 iframe 嵌入要自有網域+標頭）。WebAudio 合成
      不受 media-src 影響；blob: 給備份檔下載與圖片預覽。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://www.gstatic.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://api.github.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://api.github.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2e2118">
 <meta name="description" content="你的步數，就是他的活路。帶著手機走路，少波就跟著你往南走。">
@@ -4804,6 +4805,136 @@ global.AI_PET_FIREBASE_CONFIG = {
 
 </script>
 <script>
+// analytics.js — AI 寵物網頁版 GA4 / Firebase Analytics 事件追蹤
+// 作者：非公司小幫手。對應事件字典 v1（31 事件）。
+// 載入順序：index.html 中 firebase-config.js 之後、cloud-sync.js 之前；
+// pack_single.py 打包時同序內嵌。UI 段只在結果處理處呼叫 track，引擎不碰追蹤。
+// 使用方式：PetAnalytics.track('pet_feed', { food_id: 'xxx' });
+// 設計：離線/被擋/初始化失敗一律 no-op，絕不影響遊戲；未登入可追蹤匿名事件，
+// 不 setUserId、不綁個資；參數白名單過濾，避免誤傳個資/GPS/健康原始資料。
+(function () {
+  'use strict';
+  var SDK = 'https://www.gstatic.com/firebasejs/11.6.0/';
+  // 參數白名單：只允許字典內的參數名，其餘一律丟棄
+  var ALLOWED = {};
+  ('day level app_version platform logged_in steps_bucket is_new_player depth ' +
+   'scene_band event_id event_category choice_index result enemy_type turns context ' +
+   'hits_bucket wave_level duration_bucket food_id play_type recipe_id trade_type ' +
+   'item_category cat_id dispatch_type upgrade_id upgrade_level new_level tasks_done ' +
+   'method direction permission_type source error_code moves_count debug_mode'
+  ).split(' ').forEach(function (k) { ALLOWED[k] = 1; });
+  // 事件名白名單：只送字典 v1 的 31 個事件，其餘丟棄（防誤埋/拼錯送出未知事件）
+  var ALLOWED_EVENTS = {};
+  ('game_start explore_move event_triggered event_choice battle_start battle_end ' +
+   'shooting_start shooting_end zombie_wave_start zombie_wave_end pet_feed pet_pet ' +
+   'pet_play pet_rest cooking_done market_trade cat_recruited cat_dispatched ' +
+   'cat_returned safehouse_upgrade level_up sleep_start sleep_settlement wake_up ' +
+   'cloud_login cloud_sync save_export save_import permission_result step_source ' +
+   'error_occurred'
+  ).split(' ').forEach(function (k) { ALLOWED_EVENTS[k] = 1; });
+
+  var queue = [];        // 初始化完成前的事件先排隊（上限 100）
+  var logEventFn = null; // 就緒後指向 firebase logEvent
+  var failed = false;
+  var context = { day: 0, level: 0, app_version: '', logged_in: 0 };
+  var debug = /[?&]debug_analytics=1/.test(location.search);
+
+  function platform() {
+    var ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/.test(ua)) return 'web_ios';
+    if (/Android/.test(ua)) return 'web_android';
+    return 'web_desktop';
+  }
+  function clean(params) {
+    var out = {};
+    if (!params) return out;
+    for (var k in params) {
+      if (!ALLOWED[k]) continue;
+      var v = params[k];
+      if (typeof v === 'string') v = v.slice(0, 100);
+      if (typeof v === 'number' && !isFinite(v)) continue;
+      if (v === null || v === undefined) continue;
+      out[k] = v;
+    }
+    return out;
+  }
+  function send(name, params) {
+    try { logEventFn(name, params); } catch (e) { /* no-op */ }
+  }
+
+  // 主程式在狀態變化時呼叫：PetAnalytics.setContext({day, level, app_version, logged_in})
+  function setContext(patch) {
+    if (!patch) return;
+    for (var k in context) if (patch[k] !== undefined) context[k] = patch[k];
+  }
+
+  function track(name, params) {
+    try {
+      if (!ALLOWED_EVENTS[name]) return;
+      var p = clean(params);
+      p.day = context.day; p.level = context.level;
+      p.app_version = context.app_version; p.logged_in = context.logged_in;
+      p.platform = platform();
+      if (debug) p.debug_mode = true;
+      if (logEventFn) send(name, p);
+      else if (!failed && queue.length < 100) queue.push([name, p]);
+    } catch (e) { /* 追蹤絕不影響遊戲 */ }
+  }
+
+  function stepsBucket(n) {
+    n = Number(n) || 0;
+    if (n <= 0) return '0';
+    if (n < 1000) return '1_999';
+    if (n < 3000) return '1000_2999';
+    if (n < 6000) return '3000_5999';
+    if (n < 10000) return '6000_9999';
+    return '10000_plus';
+  }
+
+  function init() {
+    var cfg = window.AI_PET_FIREBASE_CONFIG;
+    if (!cfg || !cfg.measurementId) { failed = true; queue = []; return; }
+    Promise.all([
+      import(SDK + 'firebase-app.js'),
+      import(SDK + 'firebase-analytics.js')
+    ]).then(function (mods) {
+      var appMod = mods[0], anMod = mods[1];
+      // 用具名 app 'analytics'，避免與 cloud-sync adapter 的
+      // initializeApp(config)（預設 app）撞名，兩個初始化順序都安全
+      var app;
+      try { app = appMod.getApp('analytics'); }
+      catch (e) { app = appMod.initializeApp(cfg, 'analytics'); }
+      if (anMod.isSupported) {
+        return anMod.isSupported().then(function (ok) {
+          if (!ok) throw new Error('analytics unsupported');
+          return { anMod: anMod, app: app };
+        });
+      }
+      return { anMod: anMod, app: app };
+    }).then(function (r) {
+      var analytics = r.anMod.getAnalytics(r.app);
+      logEventFn = function (name, params) { r.anMod.logEvent(analytics, name, params); };
+      queue.splice(0).forEach(function (ev) { send(ev[0], ev[1]); });
+    }).catch(function () {
+      failed = true; queue = []; // 離線/被擋：靜默 no-op
+    });
+  }
+
+  // 全域錯誤只記自訂代碼，不送 message 原文
+  window.addEventListener('error', function () {
+    track('error_occurred', { error_code: 'window_error', context: 'global' });
+  });
+
+  window.PetAnalytics = { track: track, setContext: setContext, stepsBucket: stepsBucket,
+    // 測試 seam：讀初始化前排隊中的事件（唯讀副本），驗白名單/參數組裝
+    _pending: function () { return queue.slice(); } };
+  // 延後初始化，不擋首屏；requestIdleCallback 不支援時退回 setTimeout
+  if (window.requestIdleCallback) requestIdleCallback(init, { timeout: 3000 });
+  else setTimeout(init, 1000);
+})();
+
+</script>
+<script>
 // cloud-sync.js — 雲端同步（階段二，選配、不強制登入、本機優先）
 // 原則：
 //   - 沒設定 Firebase config（firebase-config.js 為 null）＝未接通，
@@ -5472,6 +5603,26 @@ const cloud=window.CloudSync.createCloudSync({
   getMeta:()=>store.meta(), setMeta:patch=>store.setMeta(patch),
   migrate:st=>E.migrate(st,new Date())});
 if(IS_LOCAL_DEV) window.PetSave={store:store,cloud:cloud}; /* 診斷/測試 seam，僅 localhost */
+/* ===== GA4 匿名統計（analytics.js，事件字典 v1 共 31 事件）=====
+   只在 UI 結果處埋點、參數只放遊戲狀態（不放個資/GPS/健康原始資料，步數只送區間）；
+   PetAnalytics 不存在或被擋一律 no-op。每次 track 前先 setContext 同步
+   day/level/app_version/logged_in，狀態變化自動跟上。 */
+let analyticsGameStarted=false, battleTurns=0, battleEnemyType='', hordeStartedAt=0;
+let lastStepSource='', lastPermissionResult={};
+function syncAnalyticsContext(){ try{ if(window.PetAnalytics) PetAnalytics.setContext({
+  day:s.day, level:s.level,
+  app_version:(window.NativeBridge&&NativeBridge.SYNC_FIRMWARE)||'6.17.77',
+  logged_in:cloud.user()?1:0 }); }catch(e){} }
+function track(name,params){ try{ if(!window.PetAnalytics) return;
+  syncAnalyticsContext(); PetAnalytics.track(name,params||{}); }catch(e){} }
+function stepsBucketOf(n){ return window.PetAnalytics?PetAnalytics.stepsBucket(n):'0'; }
+function trackStepSource(src){ if(src&&src!==lastStepSource){ lastStepSource=src;
+  track('step_source',{source:src}); } }
+function trackPermission(type,result){ if(lastPermissionResult[type]!==result){
+  lastPermissionResult[type]=result;
+  track('permission_result',{permission_type:type,result:result}); } }
+function hordeDurationBucket(){ const sec=hordeStartedAt?(Date.now()-hordeStartedAt)/1000:0;
+  return sec<10?'lt_10s':sec<30?'10_30s':'30s_plus'; }
 function save(){ const r=store.save(s,new Date());
   if(r.ok) saveErrorMsg=''; return r; }
 const CITIES=['taoyuan','hsinchu','miaoli','taichung','changhua','yunlin','chiayi','tainan'];
@@ -6209,8 +6360,10 @@ function renderNow(){
   renderMotion();
   if(s.restJustDone){ s.restJustDone=false; feedback('wake'); say('睡醒了。','happy'); }
   if(s.levelUpPending>0){ s.levelUpPending=0;
+    track('level_up',{new_level:s.level});
     queueHomeAnim('level',{level:s.level}); }
   if(s.catJoinedPending>=0){ const c=E.catList(s)[s.catJoinedPending]; s.catJoinedPending=-1;
+    if(c) track('cat_recruited',{cat_id:c.id});
     if(c) queueHomeAnim('catjoin',{catId:c.id,
       msg:c.name+' 入隊了！',
       line:c.name+'跟上來了。……以後一起走。'}); }
@@ -6218,6 +6371,7 @@ function renderNow(){
   if(started&&!resting&&s.dispatchReport&&!$('overlay-card').classList.contains('open')){
     const r=E.collectDispatch(s,new Date(),Math.random);
     if(r.ok&&r.report){ const rep=r.report; const c=E.catList(s).find(x=>x.id===rep.catId);
+      track('cat_returned',{cat_id:rep.catId,result:rep.startled?'startled':'success'});
       feedback('pickup'); sfx('meow'); fxSparkle($('shaobo'));
       fxRewardCascade(rep.items.map(i=>({id:i.id,name:i.name,actual:i.count})),$('shaobo'));
       openCard({title:(c?c.name:rep.catId)+' 派遣回來了',img:catImg(rep.catId,'happy',0),
@@ -6346,7 +6500,7 @@ function renderSettings(){
   +'<p class="note">步數存在這支手機；有開雲端同步時，步數會跟著遊戲紀錄一起同步，定位不會。</p>'
   +'<p class="note">雲端同步是選配，不開也能玩；開了也只同步遊戲紀錄，不含定位和健康原始資料。</p>'
   +'<p class="note">天氣查的是遊戲裡少波所在縣市的座標，不是你的位置。</p>'
-  +'<p class="note">目前沒有接流量統計（GA），不會送出使用統計。</p>'
+  +'<p class="note">遊戲會送匿名使用統計（GA），只記遊戲裡的行為（例如第幾天、探索到哪），不含個資、定位（GPS）和健康原始資料，步數只送區間。</p>'
   +'<p class="note">想刪紀錄：本機紀錄在選單「存檔」裡，每格都有「刪除」；'
   +'雲端紀錄在「存檔」頁登入後，按「刪除雲端紀錄」。</p>'
   +'<h3 style="margin:16px 0 4px">版權</h3>'
@@ -6511,13 +6665,16 @@ function doCloudSync(reason,manual){
   return cloud.syncNow(store.activeIndex(),s,reason).then(r=>{
     if(!r) return r;
     cloudMsg=r.msg||'';
+    track('cloud_sync',{result:r.ok?'success':'fail',
+      direction:r.action==='pull'?'download':r.action==='push'?'upload':'none'});
     if(r.action==='pull'&&r.state){ applyState(r.state,r.msg); store.markBackup(new Date()); }
     else if(r.action==='push'){ store.markBackup(new Date()); }
     if(r.conflict) toast(r.msg);
     if(panelKind==='saves') savesPanel();
     else if(panelKind==='menu') menuPanel();
     return r;
-  }).catch(()=>{ cloudMsg='同步失敗，紀錄先存在手機，之後會再試。';
+  }).catch(()=>{ track('cloud_sync',{result:'fail',direction:'none'});
+    cloudMsg='同步失敗，紀錄先存在手機，之後會再試。';
     if(panelKind==='saves') savesPanel(); });
 }
 
@@ -6902,6 +7059,7 @@ function renderExplore(){
 function dropsText(drops){ return drops&&drops.length?drops.map(d=>d.name+(d.count>1?' x'+d.count:'')).join('、'):''; }
 function handleAdvanceResult(r){
   if(!r) return;
+  if(r.kind!=='home') track('explore_move',{depth:s.depth,scene_band:'band'+bandInfo()[0]});
   if(r.kind==='home'){ feedback('home'); fxVignette('warm',0.8,800); celebrate(false); showView('home'); say('走回安全屋了。','idle'); render(); return; }
   if(r.event){ showEventResult(r.event); renderExplore(); render(); return; }
   if(r.kind==='battle'&&r.battle){ startBattleView(r.battle,r.msg); return; }
@@ -6938,6 +7096,7 @@ function showEventResult(ev){
 }
 function showPendingEvent(){
   const v=E.pendingEventView(s); if(!v) return;
+  track('event_triggered',{event_id:String(v.id),event_category:v.scene||'unknown'});
   openCard({title:v.name,body:v.line,
     actionsHtml:v.choices.map(c=>'<button class="choice-btn'+(c.available?'':' grey')
       +'" data-act="event-choice" data-arg="'+esc(c.index)+'"'
@@ -6997,6 +7156,8 @@ function showElite(r){
     actionsHtml:btn('elite-melee','近身戰鬥')+btn('elite-shoot','射擊迎擊')});
 }
 function showHordeChoice(kind){
+  hordeStartedAt=Date.now();
+  track('zombie_wave_start',{wave_level:E.cityIndex(s)+1});
   const offer=kind==='hordeOffer'||s.pendingHordeOffer;
   openCard({title:'屍潮逼近！',img:A('assets/scenes/zombie3.png'),
     body:offer?'遠處傳來屍潮的動靜。迎擊，還是繞開？':'一整群往這邊來了。射擊迎擊，還是搖晃逃跑？',
@@ -7010,6 +7171,9 @@ function showHordeChoice(kind){
 let battleLog='';
 function startBattleView(battle,msg){
   closePanel(); $('overlay-card').classList.remove('open');
+  battleTurns=0;
+  battleEnemyType=s.battle?(s.battle.human?'human':'zombie_'+s.battle.type):'unknown';
+  track('battle_start',{enemy_type:battleEnemyType,depth:s.depth});
   battleLog=msg||'喪屍擋路！';
   if(battle&&battle.firstStrike) battleLog+='\n快速喪屍先手，少波受了 '+battle.firstStrike.taken+' 傷害。';
   if(battle&&battle.lose){ battleEnd({lose:true,settlement:battle.lose}); return; }
@@ -7030,6 +7194,8 @@ function renderBattle(){
   setGrey($('btn-ability'),'潛變體質',b.abilityUsed?'這場已經用過能力了':'');
 }
 function battleEnd(r){
+  if(r.win||r.lose||r.fled) track('battle_end',{enemy_type:battleEnemyType||'unknown',
+    result:r.win?'win':r.lose?'lose':'flee',turns:battleTurns});
   if(r.win&&r.settlement){
     const st=r.settlement; feedback('victory');
     let body='打贏了 '+st.enemyName+'，經驗 +'+st.xp
@@ -7138,6 +7304,7 @@ function preloadShootImgs(){ for(let i=0;i<4;i++){ const im=new Image();
   const bg=new Image(); bg.src=A('assets/scenes/band'+bandInfo()[0]+'.png'); shootImgs.bg=bg; }
 function startShootView(game){
   shootGame=game; preloadShootImgs(); closePanel();
+  track('shooting_start',{context:game.kind==='generic'?'battle':game.kind});
   shootFx.shake=0; shootFx.hitstopMs=0; shootFx.biteMs=0; shootFx.markerMs=0;
   for(const p of shootFx.particles) p.life=0;
   for(const f of shootFx.floaters) f.life=0;
@@ -7296,6 +7463,10 @@ $('shoot-canvas').addEventListener('pointerdown',e=>{
 function settleShoot(){
   const g=shootGame; shootGame=null; cancelAnimationFrame(shootRaf);
   const out=E.settleShooting(s,g,Math.random);
+  track('shooting_end',{result:out.victory?'win':out.battle?'out_of_ammo':'retreat',
+    hits_bucket:g.hits<=0?'0':g.hits<=3?'1_3':g.hits<=7?'4_7':'8_plus'});
+  if(g.kind==='horde') track('zombie_wave_end',
+    {result:out.victory?'survived':'retreat',duration_bucket:hordeDurationBucket()});
   if(out.victory){ s.battle=null; feedback('victory'); celebrate(g.bestCombo>=5);
     showView(s.exploring?'explore':'home');
     const msg='射擊勝利！擊倒 '+out.kills+'，經驗 +'+out.xp
@@ -7344,10 +7515,12 @@ function hordeProgress(n,fromSteps,pos){
   const now=Date.now(), beatGap=950-pct*520;
   if(now-hordeBeatAt>beatGap){ hordeBeatAt=now; sfxSoon('heartbeat',pct>=0.65);
     if(pct>=0.5) sfxSoon('breath'); }
-  if(r.escaped){ hordeEscape=null; stopHordeFx(); feedback('victory');
+  if(r.escaped){ track('zombie_wave_end',{result:'survived',duration_bucket:hordeDurationBucket()});
+    hordeEscape=null; stopHordeFx(); feedback('victory');
     celebrate(true); fxVignette('warm',0.9,900); sfx('breath');
     showView('explore'); narrate('甩掉屍潮了！喘口氣，繼續走。'); renderExplore(); render(); }
-  else if(r.failed||r.caught){ hordeEscape=null; stopHordeFx(); feedback('lose');
+  else if(r.failed||r.caught){ track('zombie_wave_end',{result:'retreat',duration_bucket:hordeDurationBucket()});
+    hordeEscape=null; stopHordeFx(); feedback('lose');
     fxVignette('',1,1200); fxFlash('#7a1408',0.5,700);
     showView('explore'); narrate('被屍潮追上了……拖著傷逃出來。'); renderExplore(); render(); }
 }
@@ -7396,6 +7569,10 @@ function gamePanel(title,bodyHtml){
 function finishStall(stallId,success){
   stopGame();
   const r=E.transactStall(s,stallId,success,Math.random);
+  if(r.ok){ const st=E.stallList(s).find(x=>x.id===stallId);
+    const def=E.ITEM_DEFS[r.item];
+    track('market_trade',{trade_type:st&&st.free?'exchange':'buy',
+      item_category:def?String(def.cat).replace(/^k/,'').toLowerCase():'unknown'}); }
   feedback(success?'coin':'deny');
   openPanel('market','市集結果',
     '<p style="font-size:17px;line-height:1.7">'+(success?'成功！':'沒成功。')
@@ -7669,7 +7846,7 @@ function startCatchBall(){ // 丟接球：玩家拋出弧線→少波手邊，�
         msg.textContent='點一下，把球拋給少波！'; } }
     hud();
     if(game.done){ cancelAnimationFrame(raf);
-      const r=E.play(s); feedback('play');
+      const r=E.play(s); if(r.ok) track('pet_play',{play_type:'catch_ball'}); feedback('play');
       openPanel('menu','陪玩結束','<p style="font-size:17px;line-height:1.75">'
         +'接住 <b>'+game.caught+' / '+game.thrown+'</b> 球（完美 '+game.perfect
         +'・最高連續 '+game.bestStreak+'）<br>'
@@ -7742,7 +7919,9 @@ function onMotion(ev){
 }
 function enableMotion(){
   if(!motionListening){ window.addEventListener('devicemotion',onMotion); motionListening=true; }
-  motionState='on'; stopGPS(); renderMotion(); render(); return true;
+  motionState='on'; stopGPS();
+  trackPermission('motion','granted'); trackStepSource('motion');
+  renderMotion(); render(); return true;
 }
 /* 必須由點擊處理器同步呼叫 requestPermission，iOS 才跳詢問（動作＋方向都請求） */
 function requestMotion(){
@@ -7755,11 +7934,13 @@ function requestMotion(){
       reqs.push(DeviceOrientationEvent.requestPermission());
   }catch(e){ reqs.push(Promise.reject(e)); }
   if(typeof DeviceMotionEvent==='undefined'){
-    motionState='unsupported'; renderMotion(); return Promise.resolve(false); }
+    motionState='unsupported'; trackPermission('motion','denied');
+    renderMotion(); return Promise.resolve(false); }
   if(!reqs.length) return Promise.resolve(enableMotion());
   return Promise.all(reqs.map(p=>Promise.resolve(p).then(v=>v,()=>'denied'))).then(results=>{
     if(results.indexOf('granted')>=0) return enableMotion();
-    motionState='denied'; renderMotion(); return false; });
+    motionState='denied'; trackPermission('motion','denied');
+    renderMotion(); return false; });
 }
 function stepSource(){ if(motionState==='on') return '感測';
   if(gpsState==='on') return 'GPS'; if(gpsState==='pending') return 'GPS 定位中'; return null; }
@@ -7831,17 +8012,21 @@ function onGpsPos(lat,lon,acc,t){
 /* GPS 備援：由點擊同步呼叫 watchPosition，瀏覽器自動跳定位權限詢問 */
 function startGPS(){
   if(gpsState==='on'||gpsState==='pending') return Promise.resolve(gpsState==='on');
-  if(!navigator.geolocation){ gpsState='unsupported'; renderMotion(); return Promise.resolve(false); }
+  if(!navigator.geolocation){ gpsState='unsupported'; trackPermission('gps','denied');
+    renderMotion(); return Promise.resolve(false); }
   gpsState='pending'; gpsAnchor=null; gpsRemainderM=0; renderMotion();
   return new Promise(resolve=>{
     let settled=false; const done=v=>{ if(!settled){ settled=true; resolve(v); } };
     gpsWatchId=navigator.geolocation.watchPosition(pos=>{
       const firstFix=gpsState!=='on';
-      gpsState='on'; renderMotion(); done(true);
+      gpsState='on';
+      if(firstFix){ trackPermission('gps','granted'); trackStepSource('gps'); }
+      renderMotion(); done(true);
       onGpsPos(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy,pos.timestamp);
       if(firstFix&&!started) enterGame();
     },err=>{
-      if(err&&err.code===1){ stopGPS(); gpsState='denied'; renderMotion();
+      if(err&&err.code===1){ stopGPS(); gpsState='denied'; trackPermission('gps','denied');
+        renderMotion();
         toast('GPS 被拒絕了。選單裡有重開說明，也可以改用感測或健康捷徑');
         done(false); }
       else done(gpsState==='on');
@@ -7926,6 +8111,10 @@ function enterGame(){
     const aff=E.fireAffectionStageEvent(s,Math.random);
     if(aff.fired) showEventResult(aff);
   }
+  if(!analyticsGameStarted){ analyticsGameStarted=true;
+    track('game_start',{steps_bucket:stepsBucketOf(s.todaySteps),
+      is_new_player:(s.day===1&&s.level===1)?1:0});
+    if(!lastStepSource&&motionState!=='on'&&gpsState!=='on') trackStepSource('none'); }
 }
 function showStartDenied(){
   $('start-diag').textContent=diagText();
@@ -7958,7 +8147,8 @@ $('motion-pill').onclick=function(){ feedback('tap');
     const r=window.HealthImport.importHealthSteps(s,params,new Date(),
       function(st,n){ E.feedSteps(st,n); });
     history.replaceState(null,'',location.pathname);
-    if(r.msg){ enterGame(); feedback(r.added>0?'pickup':'event');
+    if(r.msg){ if(r.added>0) trackStepSource('shortcut');
+      enterGame(); feedback(r.added>0?'pickup':'event');
       say(r.msg,r.added>0?'happy':null); toast(r.msg); render(); }
   }catch(e){} })();
 
@@ -7967,6 +8157,7 @@ const PET_LINES=['……別這樣看我。','嗯。……再摸一下也行。',
 function doPet(){
   const r=E.pet(s);
   if(!r.ok){ toast(r.reason); feedback('deny',$('shaobo')); say(r.reason,'sleepy'); return; }
+  track('pet_pet',{});
   feedback('pet',$('shaobo'));
   { const sh=$('shaobo'); sh.classList.remove('shy-pop'); void sh.offsetWidth;
     sh.classList.add('shy-pop'); setTimeout(()=>sh.classList.remove('shy-pop'),580); }
@@ -8022,19 +8213,25 @@ $('bubble').onclick=()=>{ if(!bubbleAct) return;
   const dyn=dynAction();
   runDynAction(act,act==='heal'?dyn.arg:0); };
 function doRest(){ const r=E.rest(s,new Date());
-  if(r.ok&&!r.cancelled&&!r.completed){ closePanel(); showView('home');
+  if(r.ok&&!r.cancelled&&!r.completed){ track('pet_rest',{});
+    closePanel(); showView('home');
     queueHomeAnim('rest',{msg:'躺下休息一會。'}); }
   else { feedback(r.ok?'tap':'deny');
     say(r.ok?r.msg:(r.reason||''),'idle'); if(!r.ok) toast(r.reason); closePanel(); }
   render(); }
-function doSleep(){ const r=E.sleep(s,new Date(),Math.random);
+function doSleep(){ const stepsBefore=s.todaySteps,
+    tasksBefore=s.today?s.today.questsCompleted:0;
+  const r=E.sleep(s,new Date(),Math.random);
   feedback(r.ok?'sleep':'deny');
   if(!r.ok){ toast(r.reason); say(r.reason); render(); return; }
+  track('sleep_start',{});
+  track('sleep_settlement',{steps_bucket:stepsBucketOf(stepsBefore),tasks_done:tasksBefore});
   closePanel(); showView('home'); say('晚安。明天見。','sleep'); render(); scheduleCloudSync('sleep'); }
 $('btn-wake').onclick=()=>{
   const r=E.wake(s,new Date(),Math.random);
   feedback(r.ok?'wake':'deny');
   if(!r.ok){ toast(r.reason); return; }
+  track('wake_up',{});
   const sum=r.summary||{};
   const gift=(sum.gift||[]).map(g=>g.name+' x'+g.count).join('、');
   openCard({title:'早安・第 '+sum.day+' 天',
@@ -8090,12 +8287,13 @@ $('btn-atk').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.rea
     feedback('deny'); battleLog=this.dataset.reason; renderBattle(); return; }
   const r=E.battleAttack(s,Math.random); // =步數攻擊唯一路徑
   if(!r.ok){ toast(r.reason); feedback('deny'); battleLog=r.reason; renderBattle(); return; }
-  battleEnd(r); };
+  battleTurns++; battleEnd(r); };
 $('bt-enemy').onclick=()=>{ if(s.battle) $('btn-atk').click(); };
 $('btn-ability').onclick=function(){ if(this.dataset.reason&&s.battle&&s.battle.abilityUsed){
     toast(this.dataset.reason); feedback('deny'); return; }
   const r=E.battleAbility(s,Math.random);
-  if(!r.ok){ toast(r.reason); feedback('deny'); return; } battleEnd(r); };
+  if(!r.ok){ toast(r.reason); feedback('deny'); return; }
+  battleTurns++; battleEnd(r); };
 $('btn-bt-item').onclick=()=>{ feedback('tap'); battleItemPanel(); };
 $('btn-bt-shoot').onclick=()=>{ const g=E.startShooting(s,'generic',Math.random);
   startShootView(g); };
@@ -8161,6 +8359,7 @@ document.addEventListener('click',e=>{
     case 'bag-filter': feedback('tap',btn); bagFilter=arg; bagPanel(); break;
     case 'codex-tab': feedback('tap',btn); codexTab=arg; codexPanel(); break;
     case 'feed-item': { const r=E.feed(s,+arg);
+      if(r.ok) track('pet_feed',{food_id:String(+arg)});
       if(done(r,'eat')){ closePanel(); showView('home');
         queueHomeAnim('eat',{img:itemImg(+arg),fav:!!r.fav,
           floatText:'飽食 +'+(r.satietyGain!=null?r.satietyGain:''),
@@ -8176,6 +8375,7 @@ document.addEventListener('click',e=>{
       else { say(r.reason); refreshPanel(); }
       render(); break; }
     case 'cook': { const r=E.cookRecipe(s,+arg);
+      if(r.ok) track('cooking_done',{recipe_id:String(+arg)});
       if(done(r,'eat')){ sfx('fizz'); closePanel(); showView('home');
         queueHomeAnim('eat',{img:dishImg(+arg),
           floatText:'飽食 +'+r.satiety,
@@ -8192,6 +8392,7 @@ document.addEventListener('click',e=>{
       else refreshPanel();
       render(); break; }
     case 'house-upgrade': { const r=E.upgradeHouse(s);
+      if(r.ok) track('safehouse_upgrade',{upgrade_id:'house',upgrade_level:r.level});
       if(done(r,'victory')){ closePanel(); showView('home');
         queueHomeAnim('houseup',{msg:r.msg}); }
       else refreshPanel();
@@ -8211,13 +8412,16 @@ document.addEventListener('click',e=>{
         catPop(th); fxHearts(th||btn,4); }
       render(); break; }
     case 'cat-dispatch': { const r=E.dispatchCat(s,arg,new Date());
+      if(r.ok) track('cat_dispatched',{cat_id:arg,dispatch_type:'explore'});
       if(done(r,'step')){ sfx('meow'); fxGlyph(btn,'出發！','#ffe9a8',18,1050,66);
         const th=btn.closest('.row')&&btn.closest('.row').querySelector('img.thumb');
         if(th){ fxAnimate(th,[{transform:'translateX(0)',opacity:1},
           {transform:'translateX(120px)',opacity:0}],{duration:650,easing:'ease-in'}); }
         toast(r.msg); } refreshPanel(); render(); break; }
     case 'dispatch-collect': { const r=E.collectDispatch(s,new Date(),Math.random);
-      if(r.ok&&r.report){ feedback('pickup',btn); sfx('meow'); fxSparkle(btn);
+      if(r.ok&&r.report){ track('cat_returned',{cat_id:r.report.catId,
+          result:r.report.startled?'startled':'success'});
+        feedback('pickup',btn); sfx('meow'); fxSparkle(btn);
         fxRewardCascade(r.report.items.map(i=>({id:i.id,name:i.name,actual:i.count})),btn);
         openCard({title:'派遣報告',img:catImg(r.report.catId,'happy',0),
           body:(r.report.story||'')+'\n帶回：'
@@ -8262,6 +8466,10 @@ document.addEventListener('click',e=>{
     case 'event-choice': { fxPickChoice(btn,()=>{
         const r=E.resolveEventChoice(s,+arg,Math.random);
         if(!r.ok){ toast(r.reason); feedback('deny',btn); return; }
+        track('event_choice',{event_id:String(r.id),choice_index:+arg,
+          result:r.sneak===false?'fail':
+            ((r.grants&&r.grants.some(g=>g.actual>0))||r.affectionAdded>0||
+             (r.cat&&r.cat.joined))?'success':'neutral'});
         $('overlay-card').classList.remove('open'); cardOnClose=null;
         afterEventResolved(r); render(); }); break; }
     case 'event-dismiss': { const r=E.dismissPendingEvent(s);
@@ -8289,14 +8497,15 @@ document.addEventListener('click',e=>{
       if(r.ok) startHordeEscape(r.escape); else { toast(r.reason); feedback('deny',btn); } break; }
     case 'horde-dodge': { const r=E.resolveHordeOffer(s,'dodge',Math.random);
       feedback(r.ok?'flee':'deny',btn);
-      if(r.ok){ $('overlay-card').classList.remove('open'); cardOnClose=null;
+      if(r.ok){ track('zombie_wave_end',{result:'retreat',duration_bucket:hordeDurationBucket()});
+        $('overlay-card').classList.remove('open'); cardOnClose=null;
         narrate(r.msg); renderExplore(); }
       else toast(r.reason);
       render(); break; }
     case 'battle-item': { const r=E.battleUseItem(s,+arg,Math.random);
       closePanel();
       if(!r.ok){ toast(r.reason); feedback('deny',btn); break; }
-      battleEnd(r); break; }
+      battleTurns++; battleEnd(r); break; }
     case 'codex-open': { const x=E.codexList(s)[+arg]; feedback('tap',btn);
       openCard({title:x.name,img:A(x.asset),body:x.lore}); break; }
     case 'codex-enemy': { const x=E.codexEnemies(s)[+arg]; feedback('tap',btn);
@@ -8370,7 +8579,8 @@ document.addEventListener('click',e=>{
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(()=>URL.revokeObjectURL(a.href),4000); done=true;
       }catch(e){}
-      if(done){ store.markBackup(new Date()); feedback('pickup',btn);
+      if(done){ track('save_export',{});
+        store.markBackup(new Date()); feedback('pickup',btn);
         toast('備份檔已匯出：'+name); }
       else { const ta=$('save-text'); if(ta){ ta.value=b.code; ta.select(); }
         feedback('deny',btn); toast('這台裝置不能下載檔案，改用備份碼複製保存'); }
@@ -8380,7 +8590,8 @@ document.addEventListener('click',e=>{
     case 'export-copy': { save();
       const b=SM.encodeBackup(s,store.activeIndex(),new Date());
       const ta=$('save-text'); if(ta){ ta.value=b.code; ta.select(); }
-      const copied=()=>{ store.markBackup(new Date()); feedback('pickup',btn);
+      const copied=()=>{ track('save_export',{});
+        store.markBackup(new Date()); feedback('pickup',btn);
         toast('備份碼已複製，貼到安全的地方保存'); savesPanel();
         const t2=$('save-text'); if(t2) t2.value=b.code; };
       if(navigator.clipboard&&navigator.clipboard.writeText)
@@ -8399,6 +8610,7 @@ document.addEventListener('click',e=>{
       const target=pendingImport.target, decoded=pendingImport.decoded;
       pendingImport=null;
       const r=store.importInto(target,decoded.state,new Date());
+      track('save_import',{result:r.ok?'success':'fail'});
       feedback('victory',btn);
       if(target===store.activeIndex()) applyState(r.state,'紀錄匯入完成，少波回來了');
       else toast('已匯入到第 '+(target+1)+' 格');
@@ -8407,9 +8619,11 @@ document.addEventListener('click',e=>{
     case 'cloud-enable': {
       if(!cloud.configured()){ toast(cloud.status().text); feedback('deny',btn); break; }
       cloud.enableAndSignIn().then(r=>{
+        track('cloud_login',{result:r.ok?'success':r.redirecting?'redirect':'fail',method:'google'});
         cloudMsg=r.redirecting?'正在跳去 Google 登入…':'登入成功，開始第一次同步。';
         savesPanel(); if(r.ok) doCloudSync('sign-in',true);
-      }).catch(e=>{ cloudMsg='Google 登入失敗：'+(e&&e.message?e.message:e); savesPanel(); });
+      }).catch(e=>{ track('cloud_login',{result:'fail',method:'google'});
+        cloudMsg='Google 登入失敗：'+(e&&e.message?e.message:e); savesPanel(); });
       break; }
     case 'cloud-sync-now': feedback('tap',btn); doCloudSync('manual',true); break;
     case 'cloud-disable': cloud.disable(true).then(()=>{ cloudMsg='雲端同步已關閉，紀錄只存在這支手機。'; savesPanel(); }); break;
@@ -8443,7 +8657,7 @@ async function nativeSyncSteps(request){
   try{ const r=await NativeBridge.syncHealthSteps(s,(st,n)=>E.feedSteps(st,n),
       {request:request!==false});
     if(r.msg) toast(r.msg);
-    if(r.added>0) feedback('pickup');
+    if(r.added>0){ trackStepSource('shortcut'); feedback('pickup'); }
   }catch(e){}
   nativeSyncBusy=false; render();
   if(panelKind==='menu') renderSettings();
@@ -8473,7 +8687,8 @@ if(window.NativeBridge&&NativeBridge.isNative()){
   render();
   if(loadedSave.notice) setTimeout(()=>toast(loadedSave.notice),600);
   if(saveErrorMsg) setTimeout(()=>toast(saveErrorMsg),1200);
-  cloud.initExisting().then(()=>{ if(cloud.enabled()&&cloud.user()) doCloudSync('open',false); })
+  cloud.initExisting().then(()=>{ syncAnalyticsContext();
+    if(cloud.enabled()&&cloud.user()) doCloudSync('open',false); })
     .catch(()=>{});
   setInterval(()=>{ render();
     if(s.exploring&&started&&curView==='explore'&&!advancing) renderExplore();
