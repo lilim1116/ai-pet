@@ -1,8 +1,23 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
+<!-- CSP（資安批 A，寬鬆版）：GitHub Pages 不能自訂標頭，用 meta。
+     盤點現況：主程式是 inline script＋inline style（53 處 style 屬性）＋
+     rowBtn 的 onerror inline handler，單檔版圖片是 data: base64；外部只有
+     Firebase（gstatic SDK、*.googleapis.com Firestore/Auth、firebaseapp
+     auth iframe、cloudfunctions 救援碼）、Open-Meteo 天氣、Android 版
+     GitHub API 查更新。取捨：script/style 必須留 'unsafe-inline'（拿掉
+     遊戲直接壞掉；要收緊得先把 inline script/style 拆檔或上 hash 建置），
+     所以 CSP 擋不住「已注入的 inline handler」，它擋的是外部 script 載入、
+     資料外送到未列名網域（connect/img）、object/base/form 劫持；
+     XSS 本體靠 esc()+migrate 白名單+匯入清理三層。frame-ancestors 在
+     meta 無效故不寫（擋 iframe 嵌入要自有網域+標頭）。WebAudio 合成
+     不受 media-src 影響；blob: 給備份檔下載與圖片預覽。 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://www.gstatic.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://api.github.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2e2118">
 <meta name="description" content="你的步數，就是他的活路。帶著手機走路，少波就跟著你往南走。">
+<meta name="author" content="陳禹廷">
+<meta name="copyright" content="© 2026 陳禹廷，保留所有權利。禁止未授權複製、轉載、改作。">
 <link rel="icon" type="image/png" sizes="192x192" href="data:image/jpeg;base64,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">
 <link rel="apple-touch-icon" href="data:image/jpeg;base64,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">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -342,7 +357,7 @@ img.thumb.silhouette{filter:brightness(0);opacity:.32}
 <div id="walk"><div class="dim">
   <img id="walk-shaobo" src="data:image/png;base64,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" alt="顏少波">
   <div id="walk-steps">0 步</div>
-  <p class="note" id="walk-note">步行模式開著：螢幕保持亮著計步，畫面調暗省電。關螢幕或切到別的 App，網頁就計不到步了。點畫面可暫時調亮。</p>
+  <p class="note" id="walk-note">步行模式開著：螢幕保持亮著計步，畫面調暗省電。關螢幕或切到別的 App，網頁就計不到步了。點畫面可暫時調亮。有允許定位的話，切到別的 App 再回來，會用定位距離補算漏掉的步數；定位只在這支手機換算、不上傳。</p>
   <button id="btn-walk-exit">結束步行模式</button>
 </div></div>
 
@@ -711,12 +726,12 @@ function sanitizeDiaries(raw){
     const body = typeof e.body === 'string' ? e.body : '';
     if (!body) continue;
     const entry = {
-      id: String(e.id || ('legacy-' + (e.day || 0) + '-' + (e.createdAt || 0) + '-' + out.length)),
-      characterId: String(e.characterId || 'shaobo'),
+      id: String(e.id || ('legacy-' + (e.day || 0) + '-' + (e.createdAt || 0) + '-' + out.length)).slice(0, 128),
+      characterId: String(e.characterId || 'shaobo').slice(0, 32),
       day: Math.max(1, Math.floor(Number(e.day) || 1)),
-      dateKey: typeof e.dateKey === 'string' ? e.dateKey : '',
-      title: typeof e.title === 'string' && e.title ? e.title : '那一天',
-      body, createdAt: Math.max(0, Number(e.createdAt) || 0) };
+      dateKey: typeof e.dateKey === 'string' ? e.dateKey.slice(0, 16) : '',
+      title: typeof e.title === 'string' && e.title ? e.title.slice(0, 200) : '那一天',
+      body: body.slice(0, 20000), createdAt: Math.max(0, Number(e.createdAt) || 0) };
     if (seen.has(entry.id)) continue;
     seen.add(entry.id); out.push(entry);
   }
@@ -726,7 +741,9 @@ function sanitizeDiaries(raw){
 function sanitizeDayLog(raw, s){
   const base = defaultDayLog(s.day, s.dateKey);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
-  const L = Object.assign({}, base, JSON.parse(JSON.stringify(raw)));
+  const L = Object.assign({}, base);
+  for (const k of Object.keys(base)) // dayLog 白名單：未知子欄位不帶入
+    if (raw[k] !== undefined) L[k] = JSON.parse(JSON.stringify(raw[k]));
   for (const k of Object.keys(base)){
     if (typeof base[k] === 'number'){
       const n = Number(L[k]); L[k] = isFinite(n) && n > 0 ? Math.floor(n) : 0;
@@ -1157,6 +1174,130 @@ function newState(now){
   generateQuestsForDay(s, s.day);
   return s;
 }
+// ---------- 存檔內容清理（資安批 A：匯入/雲端/舊檔一律過 migrate）----------
+// 原則：已知 id 白名單（spots/decor/quests/buffs/recipes）、陣列逐項驗型別
+// 壞的丟棄不 crash、字串欄位不信任存檔內容（spots 名稱/pool 照定義重建，
+// 匯入塞的 onerror 字串到不了 UI）。未知頂層欄位仍保留（未來版相容）；
+// 匯入與雲端邊界另有白名單清理（save-manager/cloud-sync）。
+const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
+function isPlainObj(o){ return !!o && typeof o === 'object' && !Array.isArray(o); }
+function finNum(v){ const n = Number(v); return isFinite(n) ? n : null; }
+function sanitizeSpots(raw){
+  if (!Array.isArray(raw)) return [];
+  const out = [], seen = new Set();
+  for (const sp of raw){
+    if (!isPlainObj(sp)) continue;
+    const def = SPOT_DEFS.find(d => d.id === sp.id);
+    if (!def || seen.has(def.id)) continue; // 未知 id（含注入字串）丟棄
+    seen.add(def.id);
+    out.push({ id:def.id, name:def.name, pool:def.pool.slice(),
+      searched:!!sp.searched });
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+function sanitizeDecor(raw){
+  const out = [0,0,0,0,0,0];
+  if (!Array.isArray(raw)) return out;
+  for (let slot = 0; slot < 6; slot++){
+    if (typeof raw[slot] !== 'number') continue; // 字串 id（含注入）直接丟
+    const id = Math.floor(raw[slot]);
+    const d = ITEM_DEFS[id];
+    // 只接受該槽位對應的已知裝飾品 id，其餘（注入字串/食物/未知）清成空槽
+    if (d && d.cat === 'kDecor' && d.aux === slot) out[slot] = id;
+  }
+  return out;
+}
+const QUEST_TYPES = (DATA.quests && DATA.quests.types) ||
+  ['kSlay','kCollect','kSteps','kCare'];
+function sanitizeQuests(raw){
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const q of raw){
+    if (!isPlainObj(q) || !QUEST_TYPES.includes(q.type)) continue;
+    const targetCount = finNum(q.targetCount);
+    if (targetCount == null || targetCount <= 0) continue;
+    let target = Math.floor(finNum(q.target) || 0);
+    if (q.type === 'kSlay') target = clamp(target, 0, 3);
+    else if (q.type === 'kCollect'){ if (!ITEM_DEFS[target]) continue; }
+    else target = 0;
+    const tc = Math.min(100000, Math.floor(targetCount));
+    const progress = clamp(Math.floor(finNum(q.progress) || 0), 0, tc);
+    const rewardItem = Math.floor(finNum(q.rewardItem) || 0);
+    out.push({ type:q.type, target, targetCount:tc, progress,
+      rewardItem: ITEM_DEFS[rewardItem] ? rewardItem : 0,
+      rewardCount: clamp(Math.floor(finNum(q.rewardCount) || 0), 0, 99),
+      completed: !!q.completed || progress >= tc, claimed: !!q.claimed,
+      variant: clamp(Math.floor(finNum(q.variant) || 0), 0, 2) });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+const BUFF_KINDS = ['kEnergyCap','kAttackPct','kLootPct','kStepDiscountPct'];
+function sanitizeBuffs(raw){
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const b of raw){
+    if (!isPlainObj(b) || !BUFF_KINDS.includes(b.kind)) continue;
+    const magnitude = finNum(b.magnitude), minutesLeft = finNum(b.minutesLeft);
+    if (magnitude == null || minutesLeft == null || minutesLeft <= 0) continue;
+    out.push({ kind:b.kind, magnitude:clamp(magnitude, -100, 100),
+      minutesLeft:Math.min(100000, minutesLeft),
+      source:Math.floor(finNum(b.source) || 0) });
+    if (out.length >= 16) break;
+  }
+  return out;
+}
+function sanitizeNumDict(raw, valueOk){ // bag/carried/searchByDepth 等：數字鍵＋數字值
+  const out = {};
+  if (!isPlainObj(raw)) return out;
+  for (const k of Object.keys(raw)){
+    if (DANGEROUS_KEYS[k] || !/^\d+$/.test(k)) continue;
+    const n = finNum(raw[k]);
+    if (n == null) continue;
+    const v = valueOk ? valueOk(n) : n;
+    if (v != null) out[k] = v;
+  }
+  return out;
+}
+function sanitizePending(s){ // 待決物件：形狀壞掉就清掉，不讓 render/結算 crash
+  const badNum = (o, keys) => keys.some(k => o[k] != null && finNum(o[k]) == null);
+  if (s.walkingHome != null &&
+      (!isPlainObj(s.walkingHome) || badNum(s.walkingHome, ['cellsLeft','total'])))
+    s.walkingHome = null;
+  if (s.pendingElite != null &&
+      (!isPlainObj(s.pendingElite) || badNum(s.pendingElite, ['type','localIndex'])))
+    s.pendingElite = null;
+  if (s.pendingHuman != null){
+    const p = s.pendingHuman;
+    if (!isPlainObj(p) || badNum(p, ['enemyIndex','node','id']) ||
+        (p.enemyIndex != null && !DATA.enemies[p.enemyIndex]) ||
+        (p.name != null && typeof p.name !== 'string')) s.pendingHuman = null;
+  }
+  if (s.battle != null){
+    const b = s.battle;
+    if (!isPlainObj(b) || finNum(b.hp) == null || finNum(b.maxHp) == null ||
+        !(b.maxHp > 0) || badNum(b, ['type','localIndex','atk','xp','loot','attackBuffPct']) ||
+        (b.name != null && typeof b.name !== 'string')) s.battle = null;
+  }
+  if (s.dispatch != null &&
+      (!isPlainObj(s.dispatch) || !CAT_IDS.includes(s.dispatch.catId) ||
+       badNum(s.dispatch, ['minutesLeft','totalMinutes','until'])))
+    s.dispatch = null;
+  if (s.dispatchReport != null &&
+      (!isPlainObj(s.dispatchReport) || !CAT_IDS.includes(s.dispatchReport.catId) ||
+       !Array.isArray(s.dispatchReport.items)))
+    s.dispatchReport = null;
+  if (s.drive != null &&
+      (!isPlainObj(s.drive) || finNum(s.drive.destNode) == null ||
+       s.drive.destNode < 0 || s.drive.destNode > 7)) s.drive = null;
+  if (s.shooting != null &&
+      (!isPlainObj(s.shooting) ||
+       !['elite','horde','armory','generic'].includes(s.shooting.kind)))
+    s.shooting = null;
+  if (s.pendingSummary != null && !isPlainObj(s.pendingSummary))
+    s.pendingSummary = null;
+}
 // 存檔遷移：舊版補欄位、永不丟紀錄（v1 -> v2 升版；未知欄位原樣保留）
 // 繼承原則：raw 有的欄位逐欄原樣保留（深複製、不與 raw 共用物件）；
 // 缺的欄位（含深層物件裡缺的子欄位）用 newState 預設補齊；
@@ -1171,6 +1312,8 @@ function migrate(raw, now){
   try { src = JSON.parse(JSON.stringify(raw)); } // state 本來就必須 JSON-safe
   catch (e) { src = Object.assign({}, raw); }
   const base = newState(now);
+  // 原型污染鍵不進狀態（JSON.parse 的 __proto__ 是自有屬性，assign 會改原型）
+  for (const k of Object.keys(src)) if (DANGEROUS_KEYS[k]) delete src[k];
   const s = Object.assign({}, base, src);
   s.v = SAVE_VERSION;
   // 深層物件逐一補齊（舊檔缺的子欄位用預設、有的保留、未知子欄位保留）
@@ -1193,17 +1336,32 @@ function migrate(raw, now){
       ? src[key] : base[key];
   };
   ['bag','carried','searchByDepth','stallFreeUsed','spotCells'].forEach(dict);
-  if (!Array.isArray(s.events.letterBits)) s.events.letterBits = [0,0,0];
-  if (!Array.isArray(s.events.lettersRead)) s.events.lettersRead = [0,0,0];
-  if (!s.events.flagDay || typeof s.events.flagDay !== 'object') s.events.flagDay = {};
-  if (!s.events.lastFired || typeof s.events.lastFired !== 'object') s.events.lastFired = {};
-  if (!Array.isArray(s.events.suppressed)) s.events.suppressed = [];
-  if (!Array.isArray(s.house.decor)) s.house.decor = [0,0,0,0,0,0];
+  const posInt = n => { const v = Math.floor(n); return v > 0 ? Math.min(v, 999999) : null; };
+  s.bag = sanitizeNumDict(s.bag, posInt);
+  s.carried = sanitizeNumDict(s.carried, posInt);
+  s.searchByDepth = sanitizeNumDict(s.searchByDepth,
+    n => Math.max(0, Math.floor(n)));
+  { const used = {}; // stallFreeUsed：數字鍵、布林值
+    if (isPlainObj(s.stallFreeUsed))
+      for (const k of Object.keys(s.stallFreeUsed))
+        if (/^\d+$/.test(k) && s.stallFreeUsed[k]) used[k] = true;
+    s.stallFreeUsed = used; }
+  const bitArr = a => [0,1,2].map(i =>
+    Math.max(0, Math.floor(finNum(Array.isArray(a) ? a[i] : 0) || 0)));
+  s.events.letterBits = bitArr(s.events.letterBits);
+  s.events.lettersRead = bitArr(s.events.lettersRead);
+  s.events.flagDay = sanitizeNumDict(s.events.flagDay, n => Math.floor(n));
+  s.events.lastFired = sanitizeNumDict(s.events.lastFired, n => Math.floor(n));
+  s.events.suppressed = (Array.isArray(s.events.suppressed)
+    ? s.events.suppressed : [])
+    .map(v => finNum(v)).filter(v => v != null).map(v => Math.floor(v)).slice(0, 64);
+  s.house.decor = sanitizeDecor(s.house.decor);
   // 貓：v1 cats 是 {} 或 {id:{joined,dispatchUntil}}，轉新格式不丟入隊紀錄；
   // 未知貓 id（未來版本）也原樣保留，不丟
   const cats = defaultCats();
   if (src.cats && typeof src.cats === 'object'){
     for (const id of Object.keys(src.cats)){
+      if (DANGEROUS_KEYS[id]) continue;
       const old = src.cats[id];
       if (!old || typeof old !== 'object') continue;
       if (cats[id]) cats[id] = Object.assign(cats[id], old, { joined: !!old.joined,
@@ -1212,16 +1370,32 @@ function migrate(raw, now){
     }
   }
   s.cats = cats;
-  if (!Array.isArray(s.buffs)) s.buffs = [];
-  if (!Array.isArray(s.recipesUnlocked)) s.recipesUnlocked = base.recipesUnlocked;
-  if (!Array.isArray(s.quests)) s.quests = []; // questDay 缺時下方重新生成
-  if (!Array.isArray(s.spots)) s.spots = [];
-  for (const k of Object.keys(s.spotCells))
-    if (!Array.isArray(s.spotCells[k])) delete s.spotCells[k];
+  s.buffs = sanitizeBuffs(s.buffs);
+  s.recipesUnlocked = Array.isArray(s.recipesUnlocked)
+    ? [...new Set(s.recipesUnlocked.map(v => Math.floor(finNum(v) || 0))
+        .filter(id => RECIPES[id]))]
+    : base.recipesUnlocked;
+  s.quests = sanitizeQuests(s.quests); // 壞項丟棄；全壞/缺 questDay 下方重新生成
+  s.spots = sanitizeSpots(s.spots);
+  { const cells = {}; let kept = 0;
+    for (const k of Object.keys(s.spotCells).sort((a,b) => Number(b) - Number(a))){
+      if (!/^\d+$/.test(k) || kept >= 64) continue;
+      const list = sanitizeSpots(s.spotCells[k]);
+      if (list.length) { cells[k] = list; kept++; }
+    }
+    s.spotCells = cells; }
   // 格鍵搜查狀態繼承：spots 與 spotCells[spotCellKey] 同一組（searched 持久）
   if (s.spotCellKey >= 0 && Array.isArray(s.spotCells[s.spotCellKey]))
     s.spots = s.spotCells[s.spotCellKey];
-  if (!Array.isArray(s.log)) s.log = [];
+  s.log = (Array.isArray(s.log) ? s.log : [])
+    .filter(v => typeof v === 'string').slice(-50);
+  sanitizePending(s);
+  // 字串欄位型別守門（壞型別退預設，不讓 UI 拼出怪東西）
+  for (const k of ['dateKey','searchDayKey','pendingEventScene','capResetDateKey'])
+    if (typeof s[k] !== 'string') s[k] = base[k];
+  if (s.healthImport && typeof s.healthImport.dateKey !== 'string')
+    s.healthImport.dateKey = '';
+  s.healthImport.pending = !!s.healthImport.pending;
   s.diaries = sanitizeDiaries(src.diaries); // 舊檔無日記欄位補空、不丟既有篇
   s.dayLog = sanitizeDayLog(src.dayLog, s);
   // 頂層數值欄位壞掉退回預設（步數/雙帳/四狀態等不可變 NaN）
@@ -1300,7 +1474,7 @@ function migrate(raw, now){
   if (src.moodInteractToday == null) s.moodInteractToday = s.petCountToday || 0;
   if (src.homeEventToday == null) s.homeEventToday = s.events.homeEventsToday || 0;
   s.events.homeEventsToday = s.homeEventToday;
-  if (!s.questDay) generateQuestsForDay(s, s.day);
+  if (!s.questDay || !s.quests.length) generateQuestsForDay(s, s.day);
   // 牆鐘補算（離線分鐘扣增益時長與陪伴冷卻；派遣以 until 為準重算剩餘）
   const elapsedMin = (src.savedAt && now.getTime() - src.savedAt >= 60000)
     ? Math.floor((now.getTime() - src.savedAt) / 60000) : 0;
@@ -3991,8 +4165,9 @@ class StepDetector{
 }
 
 // ---------- 匯出 ----------
+const STATE_FIELDS = Object.keys(newState(new Date())); // 存檔頂層欄位正典（白名單契約）
 const PetEngine = {
-  PET_DATA:DATA, SAVE_VERSION, ITEMS, ITEM_DEFS, ROUTE, CATS, CAT_IDS,
+  PET_DATA:DATA, SAVE_VERSION, STATE_FIELDS, ITEMS, ITEM_DEFS, ROUTE, CATS, CAT_IDS,
   AFFECTION_STAGES, CODEX, FLAVOR_LINES, WEATHERS, TEMP_BANDS, SPOT_DEFS, CAR_COLORS, CAR_DECOS,
   newState, migrate, tick, noteDate, dateKey,
   maxHp, maxStamina, cityIndex, routeInfo, mapInfo, exploreAvail, battleAvail,
@@ -4125,6 +4300,71 @@ const CORRUPT_KEY = SLOTS_KEY + '.corrupt';
 const LEGACY_KEY = 'ai-pet-web-save-v1';
 const BACKUP_REMIND_DAYS = 7;
 const BACKUP_SNOOZE_DAYS = 7;
+// 資安批 A：匯入上限。正常備份約數十 KB，1MB 已非常寬鬆；
+// 深度上限擋超深巢狀 JSON（解析/遞迴爆堆疊），合法存檔深度約 6。
+const MAX_IMPORT_BYTES = 1024 * 1024;
+const MAX_IMPORT_DEPTH = 32;
+// 存檔頂層欄位白名單（正典 = engine.js newState/STATE_FIELDS；
+// test/security.test.js 契約測試保證兩邊一致，改欄位要同步改這裡）。
+// 匯入未知欄位一律丟棄：別人的備份碼塞的東西不進存檔、也不上雲端。
+const STATE_FIELDS = [
+  'v','savedAt','day','dateKey','satiety','mood','stamina','hp','level','exp',
+  'todaySteps','totalSteps','exploreSpent','battleSpent','mileageM','routeRemainder',
+  'affection','affectionToday','affectionTotalToday','partnerConfirmed','blessCount',
+  'injured','exhausted','weakened','bag','carried','cats','exploring','depth','spots',
+  'spotCells','spotCellKey','noise','scouted','hordeMinDepth','exploreRemainder',
+  'tiltPeekDepth','bestDepth','walkingHome','hordeToday','homeEventToday','petCountToday',
+  'moodInteractToday','restUntil','searchDayKey','searchByDepth','searchDayNum','sleeping',
+  'lastTickAt','hourOfDay','log','buffs','companionBuffCdMin','house','recipesUnlocked',
+  'lastRecipeUnlocked','recipeRollDay','recipeRollCount','weather','events',
+  'pendingEventId','pendingEventScene','pendingEventBattle','pendingStall','pendingHuman',
+  'pendingElite','pendingHorde','pendingHordeOffer','battle','battleReturnExploring',
+  'lastEventId','catGapCells','catJoinedPending','npcFledMask','npcFledPending','dispatch',
+  'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','homeCountedEventId',
+  'homeCountedDay','quests','questDay','today','foundMask','car','drive','nodeArrivalPending',
+  'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
+  'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
+  'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
+  'shooting','restJustDone','diaries','dayLog','baseSeed'];
+const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
+// 解析前先掃括號深度（跳過字串內容）：超深直接拒，不讓 JSON.parse 爆堆疊。
+function jsonDepthOk(text, maxDepth){
+  let depth = 0, inStr = false, esc = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (inStr){
+      if (esc) esc = false;
+      else if (c === '\\') esc = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') inStr = true;
+    else if (c === '{' || c === '['){ if (++depth > maxDepth) return false; }
+    else if (c === '}' || c === ']') depth--;
+  }
+  return true;
+}
+// 遞迴清掉危險鍵（原型污染）；深度已由 jsonDepthOk 擋在上限內。
+function stripDangerousKeys(value, depth){
+  if (!value || typeof value !== 'object' || depth > MAX_IMPORT_DEPTH) return value;
+  if (Array.isArray(value)){
+    for (let i = 0; i < value.length; i++)
+      value[i] = stripDangerousKeys(value[i], depth + 1);
+    return value;
+  }
+  for (const k of Object.keys(value)){
+    if (DANGEROUS_KEYS[k]) { delete value[k]; continue; }
+    value[k] = stripDangerousKeys(value[k], depth + 1);
+  }
+  return value;
+}
+// 匯入清理：只留白名單頂層欄位＋清危險鍵。回傳新物件，不動原物件。
+function cleanImportedState(state){
+  const out = {};
+  for (const k of STATE_FIELDS)
+    if (state[k] !== undefined) out[k] = state[k];
+  return stripDangerousKeys(out, 0);
+}
 
 function checksum(str){ // FNV-1a 32-bit，偵測截斷/損壞夠用（非資安用途）
   let h = 0x811c9dc5;
@@ -4134,12 +4374,15 @@ function checksum(str){ // FNV-1a 32-bit，偵測截斷/損壞夠用（非資安
 function clone(o){ return o == null ? o : JSON.parse(JSON.stringify(o)); }
 // canonical JSON：key 排序後序列化，雜湊不受物件 key 順序影響
 // （migrate/雲端/Firestore 回來的 key 順序可能不同，內容相同要算相同）。
-function canonical(value){
-  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+function canonical(value, depth){
+  depth = depth || 0;
+  if (depth > MAX_IMPORT_DEPTH) return 'null'; // 異常深巢狀不爆堆疊
+  if (Array.isArray(value))
+    return '[' + value.map(v => canonical(v, depth + 1)).join(',') + ']';
   if (value && typeof value === 'object')
     return '{' + Object.keys(value).sort()
       .filter(k => value[k] !== undefined)
-      .map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+      .map(k => JSON.stringify(k) + ':' + canonical(value[k], depth + 1)).join(',') + '}';
   return JSON.stringify(value);
 }
 // 只隨牆鐘/tick 漂移、不算「進度變更」的欄位：內容雜湊排除它們，
@@ -4198,28 +4441,46 @@ function encodeBackup(state, slotIndex, now){
 function decodeBackup(text){
   if (!text || typeof text !== 'string' || !text.trim())
     throw new Error('沒有貼上備份碼，或檔案是空的。');
+  if (text.length > MAX_IMPORT_BYTES)
+    throw new Error('備份碼/檔案太大了（上限約 1MB），沒有匯入。請確認貼的是少波的備份。');
   const t = text.trim();
   let obj = null, legacy = false;
   try {
+    let jsonText;
     if (t.indexOf('AIPET1.') === 0){
       let b64 = t.slice(7).replace(/-/g,'+').replace(/_/g,'/');
       while (b64.length % 4) b64 += '=';
-      obj = JSON.parse(b64ToUtf8(b64));
+      jsonText = b64ToUtf8(b64);
     } else if (t[0] === '{'){
-      obj = JSON.parse(t);
+      jsonText = t;
     } else { // 舊版：base64(JSON state)
-      obj = JSON.parse(b64ToUtf8(t.replace(/\s+/g,'')));
+      jsonText = b64ToUtf8(t.replace(/\s+/g,''));
       legacy = true;
     }
-  } catch (e){ throw new Error('備份碼不完整或檔案損壞，讀不出紀錄。請確認有完整複製。'); }
+    if (jsonText.length > MAX_IMPORT_BYTES)
+      throw new Error('too-large');
+    if (!jsonDepthOk(jsonText, MAX_IMPORT_DEPTH))
+      throw new Error('too-deep');
+    obj = JSON.parse(jsonText);
+  } catch (e){
+    if (e && e.message === 'too-large')
+      throw new Error('備份碼/檔案太大了（上限約 1MB），沒有匯入。請確認貼的是少波的備份。');
+    if (e && e.message === 'too-deep')
+      throw new Error('備份內容巢狀太深，格式不對，沒有匯入。');
+    throw new Error('備份碼不完整或檔案損壞，讀不出紀錄。請確認有完整複製。'); }
   if (obj && obj.format === 'ai-pet-save'){
     if (!isValidState(obj.state)) throw new Error('備份檔裡的紀錄格式不對，沒有匯入。');
-    return { state:obj.state, summary:summarize(obj.state),
-      exportedAt:obj.exportedAt || 0, slot:obj.slot || null, legacy:false };
+    const state = cleanImportedState(obj.state); // 未知欄位/危險鍵清理
+    return { state, summary:summarize(state),
+      exportedAt:(typeof obj.exportedAt === 'number' ? obj.exportedAt : 0),
+      slot:(typeof obj.slot === 'number' ? obj.slot : null), legacy:false };
   }
-  if (isValidState(obj))
-    return { state:obj, summary:summarize(obj), exportedAt:obj.savedAt || 0,
+  if (isValidState(obj)){
+    const state = cleanImportedState(obj);
+    return { state, summary:summarize(state),
+      exportedAt:(typeof state.savedAt === 'number' ? state.savedAt : 0),
       slot:null, legacy:true };
+  }
   throw new Error('這不是少波的備份紀錄，沒有匯入。');
 }
 
@@ -4454,7 +4715,8 @@ function createStore(opts){
 }
 
 const api = { SLOT_COUNT, SLOTS_KEY, SHADOW_KEY, CORRUPT_KEY, LEGACY_KEY,
-  BACKUP_REMIND_DAYS, checksum, canonical, contentOf, VOLATILE_KEYS,
+  BACKUP_REMIND_DAYS, MAX_IMPORT_BYTES, MAX_IMPORT_DEPTH, STATE_FIELDS,
+  cleanImportedState, checksum, canonical, contentOf, VOLATILE_KEYS,
   isValidState, summarize, summaryText,
   encodeBackup, decodeBackup, createStore };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -4488,8 +4750,8 @@ global.AI_PET_FIREBASE_CONFIG = {
 //   - 沒設定 Firebase config（firebase-config.js 為 null）＝未接通，
 //     UI 明講、遊戲完全本機可玩，不假裝有雲端。
 //   - 本機存檔永遠是主線：離線照玩，同步失敗只回報、不擋遊戲。
-//   - 只上傳遊戲紀錄：sanitizeForCloud 剝掉定位/健康原始欄位
-//     （lat/lng/gps/healthImport 等），步數總量是遊戲紀錄、保留。
+//   - 只上傳遊戲紀錄：sanitizeForCloud 白名單只上傳已知欄位
+//     （定位/健康/未知欄位不上雲），步數總量與雙帳是遊戲紀錄、保留。
 //   - 衝突不默默覆蓋：以 revision＋上次同步雜湊判斷，兩邊都改過就
 //     回傳 conflict 給 UI 讓玩家選保留哪份。
 //   - 安全規則只准讀寫自己 uid（見 FIRESTORE_RULES，貼進 Console）。
@@ -4514,18 +4776,54 @@ const FIRESTORE_RULES = [
 ].join('\n');
 
 const STRIP_KEYS = /^(lat|lng|lon|latitude|longitude|coords?|gps.*|health.*|heart_?rate|sleep_?samples?|raw_?health.*)$/i;
-function sanitizeForCloud(value){
-  if (Array.isArray(value)) return value.map(sanitizeForCloud);
+const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
+// 資安批 A：雲端上傳白名單（正典 = engine.js STATE_FIELDS 扣 healthImport；
+// test/security.test.js 契約測試保證一致，改欄位要同步改這裡）。
+// 只有已知遊戲欄位上雲：匯入塞的未知欄位、定位/健康欄位一律不上傳。
+// 步數總量與雙帳（todaySteps/totalSteps/exploreSpent/battleSpent）是遊戲
+// 紀錄，在白名單內全保留；healthImport 對帳基準只留本機（pull 時補回）。
+const CLOUD_STATE_FIELDS = [
+  'v','savedAt','day','dateKey','satiety','mood','stamina','hp','level','exp',
+  'todaySteps','totalSteps','exploreSpent','battleSpent','mileageM','routeRemainder',
+  'affection','affectionToday','affectionTotalToday','partnerConfirmed','blessCount',
+  'injured','exhausted','weakened','bag','carried','cats','exploring','depth','spots',
+  'spotCells','spotCellKey','noise','scouted','hordeMinDepth','exploreRemainder',
+  'tiltPeekDepth','bestDepth','walkingHome','hordeToday','homeEventToday','petCountToday',
+  'moodInteractToday','restUntil','searchDayKey','searchByDepth','searchDayNum','sleeping',
+  'lastTickAt','hourOfDay','log','buffs','companionBuffCdMin','house','recipesUnlocked',
+  'lastRecipeUnlocked','recipeRollDay','recipeRollCount','weather','events',
+  'pendingEventId','pendingEventScene','pendingEventBattle','pendingStall','pendingHuman',
+  'pendingElite','pendingHorde','pendingHordeOffer','battle','battleReturnExploring',
+  'lastEventId','catGapCells','catJoinedPending','npcFledMask','npcFledPending','dispatch',
+  'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','homeCountedEventId',
+  'homeCountedDay','quests','questDay','today','foundMask','car','drive','nodeArrivalPending',
+  'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
+  'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
+  'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
+  'shooting','restJustDone','diaries','dayLog','baseSeed'];
+const MAX_SANITIZE_DEPTH = 32;
+function sanitizeNested(value, depth){
+  if (depth > MAX_SANITIZE_DEPTH) return null; // 異常深巢狀截斷不爆堆疊
+  if (Array.isArray(value)) return value.map(v => sanitizeNested(v, depth + 1));
   if (value && typeof value === 'object'){
     const out = {};
     for (const k of Object.keys(value)){
-      if (STRIP_KEYS.test(k)) continue;
+      if (DANGEROUS_KEYS[k] || STRIP_KEYS.test(k)) continue;
       if (value[k] === undefined) continue; // Firestore 不收 undefined
-      out[k] = sanitizeForCloud(value[k]);
+      out[k] = sanitizeNested(value[k], depth + 1);
     }
     return out;
   }
   return value;
+}
+function sanitizeForCloud(state){
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return {};
+  const out = {};
+  for (const k of CLOUD_STATE_FIELDS){
+    if (state[k] === undefined) continue;
+    out[k] = sanitizeNested(state[k], 1);
+  }
+  return out;
 }
 // pull/衝突選雲端時，把本機被 sanitize 剝掉的計步對帳基準補回去：
 // 雲端不存 healthImport/gps 基準，但這台的基準不能因 pull 被洗掉，
@@ -4533,23 +4831,20 @@ function sanitizeForCloud(value){
 // 原樣保留，基準補回後重複匯入只補差額、不雙計）。
 function preserveLocalBaselines(localState, pulledState){
   if (!localState || !pulledState) return pulledState;
-  for (const k of Object.keys(localState)){
-    if (!STRIP_KEYS.test(k)) continue;
-    const v = localState[k];
-    if (k === 'healthImport' && v && typeof v === 'object'){
-      // migrate 補的空基準（dateKey:'')視同沒有，本機真基準要補回去
-      if (pulledState[k] && pulledState[k].dateKey) continue;
-      if (!v.dateKey) continue; // 空基準不用補
-      const copy = JSON.parse(JSON.stringify(v));
-      // 雲端存檔日期比基準舊：換日結算後才入帳，掛 pending 防雙計/被吃
-      if (pulledState.dateKey && copy.dateKey > pulledState.dateKey)
-        copy.pending = true;
-      else if (pulledState.dateKey && copy.dateKey < pulledState.dateKey)
-        continue; // 基準已過期，丟掉不補
-      pulledState[k] = copy;
-    } else if (pulledState[k] === undefined && v !== undefined) {
-      pulledState[k] = JSON.parse(JSON.stringify(v));
-    }
+  // 只補 healthImport 一個合法基準；其他定位/未知欄位不因 pull 被帶回來
+  const v = localState.healthImport;
+  if (v && typeof v === 'object' && !Array.isArray(v)){
+    // migrate 補的空基準（dateKey:'')視同沒有，本機真基準要補回去
+    if (pulledState.healthImport && pulledState.healthImport.dateKey)
+      return pulledState;
+    if (!v.dateKey) return pulledState; // 空基準不用補
+    const copy = JSON.parse(JSON.stringify(v));
+    // 雲端存檔日期比基準舊：換日結算後才入帳，掛 pending 防雙計/被吃
+    if (pulledState.dateKey && copy.dateKey > pulledState.dateKey)
+      copy.pending = true;
+    else if (pulledState.dateKey && copy.dateKey < pulledState.dateKey)
+      return pulledState; // 基準已過期，丟掉不補
+    pulledState.healthImport = copy;
   }
   return pulledState;
 }
@@ -4583,12 +4878,15 @@ function hashString(str){ // FNV-1a（同步雜湊比對用，非資安）
   for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return ('0000000' + (h >>> 0).toString(16)).slice(-8);
 }
-function canonical(value){ // key 排序序列化：Firestore 回來的順序不同也算同內容
-  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+function canonical(value, depth){ // key 排序序列化：Firestore 回來的順序不同也算同內容
+  depth = depth || 0;
+  if (depth > MAX_SANITIZE_DEPTH) return 'null'; // 異常深巢狀不爆堆疊
+  if (Array.isArray(value))
+    return '[' + value.map(v => canonical(v, depth + 1)).join(',') + ']';
   if (value && typeof value === 'object')
     return '{' + Object.keys(value).sort()
       .filter(k => value[k] !== undefined)
-      .map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+      .map(k => JSON.stringify(k) + ':' + canonical(value[k], depth + 1)).join(',') + '}';
   return JSON.stringify(value);
 }
 // 只隨牆鐘/tick 漂移的欄位不算「本機改過」：否則每次 render tick 後
@@ -4938,7 +5236,7 @@ function createCloudSync(opts){
     setAdapter(a){ adapter = a; } }; // 測試注入 mock 用
 }
 
-const api = { FIRESTORE_RULES, sanitizeForCloud, preserveLocalBaselines,
+const api = { FIRESTORE_RULES, CLOUD_STATE_FIELDS, sanitizeForCloud, preserveLocalBaselines,
   mergeDiaryLists, mergeDiariesInto, DIARY_LIMIT,
   canonical, VOLATILE_KEYS, stateHash, summarize,
   generateRescueCode, normalizeRescueCode, hashRescueCode,
@@ -5085,7 +5383,11 @@ global.NativeBridge = api;
 'use strict';
 const E=window.PetEngine, SM=window.SaveManager;
 const $=id=>document.getElementById(id);
-const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 測試 seam 只限本機開發（localhost），正式站不暴露可寫狀態；
+   Android App 是 https://localhost 殼，原生環境一併排除。 */
+const IS_LOCAL_DEV=/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(location.hostname)
+  && !(window.NativeBridge&&NativeBridge.isNative());
 function A(p){ return (window.__ASSETS__&&window.__ASSETS__[p])||p; }
 /* 存檔：3 格＋shadow 防損＋舊單存檔遷移第1格（save-manager.js）。
    雲端：選配、config 未填＝未接通明講（cloud-sync.js / firebase-config.js）。 */
@@ -5110,7 +5412,7 @@ const cloud=window.CloudSync.createCloudSync({
     ? window.CloudSync.createFirebaseAdapter(window.AI_PET_FIREBASE_CONFIG) : null,
   getMeta:()=>store.meta(), setMeta:patch=>store.setMeta(patch),
   migrate:st=>E.migrate(st,new Date())});
-window.PetSave={store:store,cloud:cloud}; /* 診斷/測試 seam，玩家 UI 不顯示 */
+if(IS_LOCAL_DEV) window.PetSave={store:store,cloud:cloud}; /* 診斷/測試 seam，僅 localhost */
 function save(){ const r=store.save(s,new Date());
   if(r.ok) saveErrorMsg=''; return r; }
 const CITIES=['taoyuan','hsinchu','miaoli','taichung','changhua','yunlin','chiayi','tainan'];
@@ -5577,9 +5879,9 @@ function statFloaters(){
 /* ===== 共用 UI 小件：灰底＋原因 ===== */
 function greyAttrs(reason){ return reason?' class="grey" aria-disabled="true" data-reason="'+esc(reason)+'"':''; }
 function rowBtn(o){ // o:{img,title,sub,act,arg,reason,label,plain}
-  return '<div class="row">'+(o.img?'<img class="thumb'+(o.imgClass?' '+o.imgClass:'')+'" src="'+o.img+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')
+  return '<div class="row">'+(o.img?'<img class="thumb'+(o.imgClass?' '+esc(o.imgClass):'')+'" src="'+esc(o.img)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')
    +'<div class="grow"><b>'+esc(o.title)+'</b>'+(o.sub?'<br><span class="note">'+esc(o.sub)+'</span>':'')+'</div>'
-   +'<button data-act="'+o.act+'" data-arg="'+esc(o.arg==null?'':o.arg)+'"'
+   +'<button data-act="'+esc(o.act)+'" data-arg="'+esc(o.arg==null?'':o.arg)+'"'
    +(o.reason?' class="grey" aria-disabled="true" data-reason="'+esc(o.reason)+'"':(o.plain?' class="plain"':''))
    +'>'+esc(o.label||'選擇')+(o.reason?'<small>'+esc(o.reason)+'</small>':'')+'</button></div>'; }
 function setGrey(btn,label,reason){ btn.classList.toggle('grey',!!reason);
@@ -5759,8 +6061,7 @@ function render(){ if(Date.now()-lastPointerDownAt>120){ flushRender(); renderNo
   const run=()=>{ if(!renderQueued) return; renderQueued=false; renderNow(); };
   if(window.requestAnimationFrame) requestAnimationFrame(run); else setTimeout(run,16); }
 function flushRender(){ if(renderQueued){ renderQueued=false; renderNow(); } }
-window.__flushRender=flushRender; /* 診斷/測試 seam */
-window.__petState=()=>s; /* 測試 seam */
+if(IS_LOCAL_DEV){ window.__flushRender=flushRender; window.__petState=()=>s; } /* 測試 seam，僅 localhost */
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) flushRender(); });
 window.addEventListener('pagehide',flushRender);
 let lastDotsHtml='';
@@ -5901,9 +6202,9 @@ function menuPanel(){ // 實機正典四分類：照顧/出門/背包/日常，�
   const diaryCount=E.diaryList(s).length;
   const joined=joinedCats();
   const metCat=E.catList(s).some(c=>c.stage>0&&!c.joined);
-  const cell=(act,label,sub,why,ready)=>'<button data-act="'+act+'"'+(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':ready?' class="ready"':'')
-    +'>'+label+'<small>'+esc(why||sub||'')+'</small></button>';
-  const group=(name,cells)=>'<h3 class="menu-group">'+name+'</h3><div class="menu-grid">'+cells+'</div>';
+  const cell=(act,label,sub,why,ready)=>'<button data-act="'+esc(act)+'"'+(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':ready?' class="ready"':'')
+    +'>'+esc(label)+'<small>'+esc(why||sub||'')+'</small></button>';
+  const group=(name,cells)=>'<h3 class="menu-group">'+esc(name)+'</h3><div class="menu-grid">'+cells+'</div>';
   openPanel('menu','選單',
     group('照顧',
       cell('open-cook','料理',E.cookReady(s)?'有料理可煮！':'','',E.cookReady(s))
@@ -5968,7 +6269,17 @@ function renderSettings(){
      act:'toggle-vibrate',label:prefs.vibrate?'開':'關'})
   +(joinedCats().length?rowBtn({title:'主畫面同伴貓',sub:'關掉只隱藏常駐貓',
      act:'toggle-cat',label:prefs.companionCat?'開':'關'}):'')
-  +'<p class="note">'+esc(diagText())+'</p>';
+  +'<p class="note">'+esc(diagText())+'</p>'
+  +'<h3 style="margin:16px 0 4px">隱私說明</h3>'
+  +'<p class="note">定位（GPS）只在這支手機上把走的距離換算成步數，不會上傳，也不會存進紀錄。</p>'
+  +'<p class="note">步數存在這支手機；有開雲端同步時，步數會跟著遊戲紀錄一起同步，定位不會。</p>'
+  +'<p class="note">雲端同步是選配，不開也能玩；開了也只同步遊戲紀錄，不含定位和健康原始資料。</p>'
+  +'<p class="note">天氣查的是遊戲裡少波所在縣市的座標，不是你的位置。</p>'
+  +'<p class="note">目前沒有接流量統計（GA），不會送出使用統計。</p>'
+  +'<p class="note">想刪紀錄：本機紀錄在選單「存檔」裡，每格都有「刪除」；'
+  +'雲端紀錄在「存檔」頁登入後，按「刪除雲端紀錄」。</p>'
+  +'<h3 style="margin:16px 0 4px">版權</h3>'
+  +'<p class="note">© 2026 陳禹廷，保留所有權利。禁止未授權複製、轉載、改作。</p>';
 }
 /* ===== 存檔與備份面板（多格/備份/主畫面引導/雲端選配） ===== */
 let pendingConfirm=null, pendingImport=null, rescueCodeShown='', cloudMsg='';
@@ -6044,14 +6355,14 @@ function savesPanel(){
       +'<span class="note">'+esc(SM.summaryText(sl.summary))+'</span></div>'
       +(sl.active?'<button class="grey" aria-disabled="true" data-act="slot-switch" data-arg="'+sl.index
           +'" data-reason="已經在這一格了">切換<small>使用中</small></button>'
-        :'<button data-act="slot-switch" data-arg="'+sl.index+'">切換</button>')
+        :'<button data-act="slot-switch" data-arg="'+esc(sl.index)+'">切換</button>')
       +'</div>'
-      +'<div class="row"><button class="plain" data-act="slot-overwrite" data-arg="'+sl.index+'">把目前進度覆蓋到第 '+n+' 格</button>'
-      +'<button class="plain" data-act="slot-new" data-arg="'+sl.index+'">第 '+n+' 格重新開始</button>'
+      +'<div class="row"><button class="plain" data-act="slot-overwrite" data-arg="'+esc(sl.index)+'">把目前進度覆蓋到第 '+n+' 格</button>'
+      +'<button class="plain" data-act="slot-new" data-arg="'+esc(sl.index)+'">第 '+n+' 格重新開始</button>'
       +(sl.summary.empty
         ?'<button class="grey" aria-disabled="true" data-act="slot-delete" data-arg="'+sl.index
           +'" data-reason="這一格本來就是空的">刪除<small>空的</small></button>'
-        :'<button class="plain" data-act="slot-delete" data-arg="'+sl.index+'">刪除</button>')
+        :'<button class="plain" data-act="slot-delete" data-arg="'+esc(sl.index)+'">刪除</button>')
       +'</div>';
   });
   if(pendingConfirm){
@@ -6074,7 +6385,7 @@ function savesPanel(){
     html+='<p class="note"><b>要匯入的紀錄：'+esc(SM.summaryText(d.summary))+'</b>'
       +(d.legacy?'<br>（舊版備份格式，會自動升級相容）':'')
       +'<br>選要覆蓋哪一格，選好再按確認匯入：</p>'
-      +'<div class="tabs">'+slots.map(sl=>'<button data-act="import-target" data-arg="'+sl.index+'"'
+      +'<div class="tabs">'+slots.map(sl=>'<button data-act="import-target" data-arg="'+esc(sl.index)+'"'
         +(pendingImport.target===sl.index?' class="on"':'')+'>覆蓋第 '+(sl.index+1)+' 格（'
         +esc(SM.summaryText(sl.summary))+'）</button>').join('')+'</div>'
       +'<div class="row"><button data-act="import-confirm">確認匯入到第 '+(pendingImport.target+1)+' 格</button>'
@@ -6143,8 +6454,8 @@ function statusPanel(){
   const buffs=E.buffList(s);
   const stage=E.affectionStage(s), th=E.PET_DATA.affection.stageThresholds;
   const nextTh=th[stage+1];
-  const line=(lb,v,max,color)=>'<div class="stat-line"><span class="lb">'+lb+'</span>'
-    +'<span class="bar '+color+'"><i style="width:'+Math.max(0,Math.min(100,v/max*100))+'%"></i></span>'
+  const line=(lb,v,max,color)=>'<div class="stat-line"><span class="lb">'+esc(lb)+'</span>'
+    +'<span class="bar '+esc(color)+'"><i style="width:'+Math.max(0,Math.min(100,v/max*100))+'%"></i></span>'
     +'<b>'+Math.round(v)+' / '+max+'</b></div>';
   openPanel('status','詳細狀態',
     line('飽食',s.satiety,100,'amber')+line('心情',s.mood,100,'green')
@@ -6187,8 +6498,8 @@ function bagPanel(){
   if(!cats.some(c=>c[0]===bagFilter)) bagFilter='all';
   const items=E.bagList(s).filter(i=>bagFilter==='all'||i.cat===bagFilter);
   openPanel('bag','背包',
-    '<div class="tabs">'+cats.map(c=>'<button data-act="bag-filter" data-arg="'+c[0]+'"'
-      +(bagFilter===c[0]?' class="on"':'')+'>'+c[1]+'</button>').join('')+'</div>'
+    '<div class="tabs">'+cats.map(c=>'<button data-act="bag-filter" data-arg="'+esc(c[0])+'"'
+      +(bagFilter===c[0]?' class="on"':'')+'>'+esc(c[1])+'</button>').join('')+'</div>'
    +(items.length?items.map(i=>{
       const isDecor=i.cat==='decor';
       const uh=i.useHint;
@@ -6210,7 +6521,7 @@ function catPanel(){
      const met=c.joined||c.stage>0; // 爆雷：未遇見不顯示名字/最愛/圖
      if(!met) return '<div class="row"><div class="grow"><b>？？？</b>'
        +'<br><span class="note">還沒遇見。</span></div></div>';
-     let h='<div class="row"><img class="thumb" src="'+catImg(c.id,c.joined?'idle':'sleepy',0)+'" alt="">'
+     let h='<div class="row"><img class="thumb" src="'+esc(catImg(c.id,c.joined?'idle':'sleepy',0))+'" alt="">'
        +'<div class="grow"><b>'+esc(c.name)+'</b> '+(c.joined?'（已入隊）':'（遇見過，還沒入隊）')
        +'<br><span class="note">最愛：'+esc(c.favFoodName)
        +(c.joined&&c.away?'・派遣中，還剩 '+c.dispatchMinutesLeft+' 分鐘':'')
@@ -6220,8 +6531,8 @@ function catPanel(){
          label:'餵貓',reason:c.away?'牠派遣外出中':s.exploring?'回家才能餵貓':''});
        h+='<div class="row"><div class="grow">摸摸</div>'
          +[['head','頭'],['back','背'],['chin','下巴'],['belly','肚子']].map(p=>
-           '<button class="plain" data-act="cat-pet" data-arg="'+c.id+':'+p[0]+'"'
-           +(c.away?' data-reason="牠派遣外出中" class="grey"':'')+'>'+p[1]+'</button>').join('')+'</div>';
+           '<button class="plain" data-act="cat-pet" data-arg="'+esc(c.id)+':'+esc(p[0])+'"'
+           +(c.away?' data-reason="牠派遣外出中" class="grey"':'')+'>'+esc(p[1])+'</button>').join('')+'</div>';
        h+=rowBtn({title:'派遣探索',sub:'',
          act:'cat-dispatch',arg:c.id,label:'派遣',reason:c.canDispatch?'':c.dispatchReason});
      } else {
@@ -6283,9 +6594,9 @@ function codexPanel(){
     const list=E.codexList(s);
     html+='<p class="note">已發現 '+list.filter(x=>x.found).length+'</p>'
       +'<div class="codex-grid">'+list.map(x=>'<button class="codex-cell'+(x.found?'':' locked')
-        +'" data-act="codex-open" data-arg="'+x.index+'"'
+        +'" data-act="codex-open" data-arg="'+esc(x.index)+'"'
         +(x.found?'':' data-reason="還沒發現"')
-        +'><img src="'+A(x.asset)+'" alt="">'+esc(x.name)+'</button>').join('')+'</div>';
+        +'><img src="'+esc(A(x.asset))+'" alt="">'+esc(x.name)+'</button>').join('')+'</div>';
   } else {
     html+=E.codexEnemies(s).map(e=>e.reached?rowBtn({
       img:e.artIndex>=0?A('assets/enemies/enemy_'+CITIES[e.node]+'_'+(e.artIndex+1)+'.png'):A('assets/scenes/zombie0.png'),
@@ -6304,7 +6615,7 @@ function mapPanel(){ // 底圖不重畫：疊縣市標籤＋路線，未抵達�
   const donePts=MAP_XY.slice(0,m.currentNode+1).map(p=>p[0]+','+p[1]).join(' ');
   const dy=[0,0,0,-15,15,0,0,0]; // 台中/彰化標籤錯開不重疊
   openPanel('map','地圖・南下路線',
-    '<div class="map-wrap"><img class="map-bg" src="'+A('assets/drive/tw_map.png')+'" alt="台灣地圖">'
+    '<div class="map-wrap"><img class="map-bg" src="'+esc(A('assets/drive/tw_map.png'))+'" alt="台灣地圖">'
    +'<svg class="map-route" viewBox="0 0 100 100" preserveAspectRatio="none">'
    +'<polyline points="'+pts+'" fill="none" stroke="#9a958c" stroke-width="1.1" stroke-dasharray="2.4 1.8" vector-effect="non-scaling-stroke"/>'
    +(m.currentNode>0?'<polyline points="'+donePts+'" fill="none" stroke="#5a7d4f" stroke-width="2.2" vector-effect="non-scaling-stroke"/>':'')
@@ -6326,7 +6637,7 @@ function mapPanel(){ // 底圖不重畫：疊縣市標籤＋路線，未抵達�
 function carPanel(){
   const car=E.carInfo(s);
   openPanel('car','車庫／開車',
-    '<img src="'+A('assets/drive/car_side.png')+'" alt="車子" style="width:100%;height:110px;object-fit:cover;object-position:left center;border-radius:12px;background:#cfe0ea">'
+    '<img src="'+esc(A('assets/drive/car_side.png'))+'" alt="車子" style="width:100%;height:110px;object-fit:cover;object-position:left center;border-radius:12px;background:#cfe0ea">'
    +rowBtn({title:'開車出遊',sub:'',act:'drive-start',
       label:'出發',reason:s.sleeping?'睡著了':s.exploring?'回家才能開車':''})
    +'<h3 style="margin:16px 0 4px">車色（目前：'+esc(car.colorName)+'）</h3>'
@@ -6368,7 +6679,7 @@ function lettersPanel(){ // 書信＝探索撿到的別人故事，與少波自�
   openPanel('letters','書信','<p class="note">探索時撿到的信，是別人留下的故事。</p>' +
     sets.map((name,set)=>{
       const anyGot=list.some(l=>l.set===set&&l.got); // 爆雷：整組未拿到不揭示主題
-      return '<h3 style="margin:14px 0 4px">'+(anyGot?name:'？？？')+'</h3>'
+      return '<h3 style="margin:14px 0 4px">'+(anyGot?esc(name):'？？？')+'</h3>'
       +list.filter(l=>l.set===set).map(l=>rowBtn({
         title:l.title+(l.unread?'（未讀）':''),
         sub:l.got?(l.read?'已讀':'點開閱讀'):'',
@@ -6393,9 +6704,9 @@ function diaryPanel(){
     if(entry){
       const pages=diaryPages(entry);
       diaryReadPage=Math.max(0,Math.min(diaryReadPage,pages.length-1));
-      const nav=(act,label,why)=>'<button data-act="'+act+'"'
+      const nav=(act,label,why)=>'<button data-act="'+esc(act)+'"'
         +(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':'')
-        +'>'+label+(why?'<small>'+esc(why)+'</small>':'')+'</button>';
+        +'>'+esc(label)+(why?'<small>'+esc(why)+'</small>':'')+'</button>';
       openPanel('diary','少波的日記',
         '<p class="note">Day '+entry.day+(entry.dateKey?'・'+esc(entry.dateKey):'')+'</p>'
         +'<h3 style="margin:4px 0 8px">第 '+entry.day+' 天・'+esc(entry.title)+'</h3>'
@@ -6414,9 +6725,9 @@ function diaryPanel(){
   const perPage=8, pageCount=Math.max(1,Math.ceil(list.length/perPage));
   diaryListPage=Math.max(0,Math.min(diaryListPage,pageCount-1));
   const pageItems=list.slice(diaryListPage*perPage,(diaryListPage+1)*perPage);
-  const nav=(act,label,why)=>'<button data-act="'+act+'"'
+  const nav=(act,label,why)=>'<button data-act="'+esc(act)+'"'
     +(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':'')
-    +'>'+label+(why?'<small>'+esc(why)+'</small>':'')+'</button>';
+    +'>'+esc(label)+(why?'<small>'+esc(why)+'</small>':'')+'</button>';
   openPanel('diary','日記',
     '<p class="note">少波自己寫的當天紀錄，睡一覺就多一篇。</p>'
     +'<h3 style="margin:12px 0 4px">誰的日記</h3>'
@@ -6495,10 +6806,10 @@ function renderExplore(){
   if(hc) $('ex-cat').src=catImg(hc,'walk',catFrame%8);
   const chipsHtml=s.spots.map((sp,i)=>{
     const why=sp.searched?'這裡已經搜過了':((s.searchByDepth&&s.searchByDepth[Math.min(s.depth,64)])||0)>=8?'這一帶今天翻夠了':s.stamina<=2?'體力見底了，翻不動東西':s.satiety<=0?'餓得眼前發黑，得先吃點東西':'';
-    return '<button class="chip'+(sp.searched?' searched':'')+'" data-act="spot-open" data-arg="'+i+'"'
+    return '<button class="chip'+(sp.searched?' searched':'')+'" data-act="spot-open" data-arg="'+esc(i)+'"'
       +(why?' data-reason="'+esc(why)+'"':'')+'>'
-      +'<img src="'+A('assets/spots/'+sp.id+'.png')+'" alt="">'
-      +'<div class="dir">'+DIRS[i]+'</div><div class="nm">'+esc(sp.name)+'</div>'
+      +'<img src="'+esc(A('assets/spots/'+sp.id+'.png'))+'" alt="">'
+      +'<div class="dir">'+esc(DIRS[i]||'')+'</div><div class="nm">'+esc(sp.name)+'</div>'
       +'<div class="st">'+(sp.searched?'已搜完':'可搜查')+'</div></button>'; }).join('');
   if(chipsHtml!==renderExplore._chips){ renderExplore._chips=chipsHtml;
     $('chips').innerHTML=chipsHtml; }
@@ -6542,7 +6853,7 @@ function showEventResult(ev){
   const stallId=ev.stallId;
   openCard({title:ev.name||'事件',body,
     actionsHtml:stallId!=null&&stallId>=0
-      ?'<button class="main-btn" data-act="stall-open" data-arg="'+stallId+'">去攤位看看</button>'
+      ?'<button class="main-btn" data-act="stall-open" data-arg="'+esc(stallId)+'">去攤位看看</button>'
        +'<button class="plain-wide" data-act="card-ok">先不去</button>'
       :'<button class="main-btn" data-act="card-ok">知道了</button>',
     onClose:()=>{ if(s.pendingStall>=0&&stallId!=null) s.pendingStall=-1;
@@ -6552,7 +6863,7 @@ function showPendingEvent(){
   const v=E.pendingEventView(s); if(!v) return;
   openCard({title:v.name,body:v.line,
     actionsHtml:v.choices.map(c=>'<button class="choice-btn'+(c.available?'':' grey')
-      +'" data-act="event-choice" data-arg="'+c.index+'"'
+      +'" data-act="event-choice" data-arg="'+esc(c.index)+'"'
       +(c.available?'':' data-reason="'+esc(c.reason)+'" aria-disabled="true"')
       +'>'+esc(c.label)+(c.available?'':'<small>'+esc(c.reason)+'</small>')+'</button>').join('')
       +'<button class="plain-wide" data-act="event-dismiss">先放著</button>'});
@@ -6580,7 +6891,7 @@ function afterEventResolved(out){
   const stallId=out.stallId, battle=out.battle;
   openCard({title:'結果',body:body||'……',
     actionsHtml:stallId!=null
-      ?'<button class="main-btn" data-act="stall-open" data-arg="'+stallId+'">開始小遊戲</button>'
+      ?'<button class="main-btn" data-act="stall-open" data-arg="'+esc(stallId)+'">開始小遊戲</button>'
       :'<button class="main-btn" data-act="card-ok">知道了</button>',
     onClose:()=>{ if(battle){ startBattleView(battle,'開打！'); return; }
       if(s.pendingStall>=0&&stallId!=null&&panelKind!=='game') s.pendingStall=-1;
@@ -6588,8 +6899,8 @@ function afterEventResolved(out){
 }
 function showHuman(){
   const v=E.pendingHumanView(s); if(!v) return;
-  const btn=(act,label,why)=>'<button class="choice-btn'+(why?' grey':'')+'" data-act="'+act+'"'
-    +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')+'>'+label
+  const btn=(act,label,why)=>'<button class="choice-btn'+(why?' grey':'')+'" data-act="'+esc(act)+'"'
+    +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')+'>'+esc(label)
     +(why?'<small>'+esc(why)+'</small>':'')+'</button>';
   openCard({title:'遇到人類：'+v.name,
     body:'對方也在這片廢墟裡討生活。交換、繞路，還是開打？',
@@ -7019,7 +7330,7 @@ function startStallGame(stallId){
     feedback('deny'); return; }
   if(!st.available){ toast(st.reason); feedback('deny'); return; }
   closePanel(); $('overlay-card').classList.remove('open');
-  const head='<p class="note">'+esc(st.name)+'：'+(st.free?'免費':('付 '+st.payName+' x'+st.payCount))
+  const head='<p class="note">'+esc(st.name)+'：'+(st.free?'免費':('付 '+esc(st.payName)+' x'+esc(st.payCount)))
     +' → '+esc(st.getName)+(st.getCount?' x'+st.getCount:'')+'</p>';
   const g=st.game;
   if(g==='kTiltBalance'){
@@ -7227,7 +7538,7 @@ function startCatchBall(){ // 丟接球：玩家拋出弧線→少波手邊，�
    +'<div class="game-stage catch-stage" id="g-stage">'
    +'<div id="catch-hud"><span id="catch-score">接住 0</span><span id="catch-count">第 1 球</span></div>'
    +'<div id="catch-word"></div>'
-   +'<img id="catch-shaobo" src="'+A('assets/shaobo/idle.png')+'" alt="少波" style="left:50%">'
+   +'<img id="catch-shaobo" src="'+esc(A('assets/shaobo/idle.png'))+'" alt="少波" style="left:50%">'
    +'<div class="catch-ring" id="catch-target" style="display:none"></div>'
    +'<div class="catch-ring" id="catch-timing" style="display:none"></div>'
    +'<div id="catch-ball"></div>'
@@ -7461,10 +7772,11 @@ function acquireWakeLock(){
   }).catch(()=>{ wakeLockState='denied'; renderWalkNote(); }); }
 function releaseWakeLock(){ if(wakeLock){ try{ wakeLock.release(); }catch(e){} wakeLock=null; } }
 function renderWalkNote(){
-  const base='步行模式開著：螢幕保持亮著計步，畫面調暗省電。關螢幕或切到別的 App，網頁就計不到步了。點畫面可暫時調亮。';
+  const gpsNote='有允許定位的話，切到別的 App 再回來，會用定位距離補算漏掉的步數；定位只在這支手機換算、不上傳。';
+  const base='步行模式開著：螢幕保持亮著計步，畫面調暗省電。關螢幕或切到別的 App，網頁就計不到步了。點畫面可暫時調亮。'+gpsNote;
   $('walk-note').textContent=wakeLockState==='on'?base:
-    wakeLockState==='unsupported'?'這台裝置或瀏覽器不支援保持亮屏，請自己把螢幕保持亮著（自動鎖定調長一點），關螢幕網頁計不到步。點畫面可暫時調亮。':
-    wakeLockState==='denied'?'保持亮屏被系統拒絕了，請自己把螢幕保持亮著，關螢幕網頁計不到步。點畫面可暫時調亮。':base; }
+    wakeLockState==='unsupported'?'這台裝置或瀏覽器不支援保持亮屏，請自己把螢幕保持亮著（自動鎖定調長一點），關螢幕網頁計不到步。點畫面可暫時調亮。'+gpsNote:
+    wakeLockState==='denied'?'保持亮屏被系統拒絕了，請自己把螢幕保持亮著，關螢幕網頁計不到步。點畫面可暫時調亮。'+gpsNote:base; }
 function startEvidenceGPS(){
   if(evWatchId!=null||!navigator.geolocation) return;
   evWatchId=navigator.geolocation.watchPosition(pos=>{
@@ -8021,6 +8333,7 @@ document.addEventListener('click',e=>{
 $('save-file').addEventListener('change',function(){
   const f=this.files&&this.files[0]; this.value='';
   if(!f) return;
+  if(f.size>SM.MAX_IMPORT_BYTES){ toast('備份檔太大了（上限約 1MB），沒有匯入。'); return; }
   const done=text=>previewImport(text);
   if(f.text) f.text().then(done,()=>toast('備份檔讀不出來'));
   else { const r=new FileReader(); r.onload=()=>done(String(r.result||''));
