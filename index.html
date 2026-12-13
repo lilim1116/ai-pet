@@ -738,11 +738,52 @@ function bagRemove(s,id,n){ // 不足不扣（Inventory::Remove 語意）；同�
 function grantLoot(s,id,count){ // GrantLoot：入包+攜帶帳+任務收集
   if (!id || count <= 0) return 0;
   bagAdd(s,id,count); s.carried[id] = (s.carried[id]||0) + count;
-  s.today.lootItems += count; logLoot(s,id,count);
+  s.today.lootItems += count; recordExploreLoot(s,id,count); logLoot(s,id,count);
   questOnLoot(s,id,count); checkQuestClaims(s);
   return count;
 }
 function carriedTotal(s){ return Object.values(s.carried).reduce((a,b)=>a+b,0); }
+// 趣味統計累計（個人紀錄；舊存檔缺欄位由 migrate/ensure 補齊，不丟紀錄）
+function defaultLifeStats(){ return { lootItems:0, lootKinds:{},
+  restStarted:0, restCompleted:0, restInterrupted:0,
+  sleepCount:0, sleepMinutesTotal:0, lastSleepMinutes:0 }; }
+function ensureLifeStats(s){
+  if (!s.lifeStats || typeof s.lifeStats !== 'object' || Array.isArray(s.lifeStats))
+    s.lifeStats = defaultLifeStats();
+  const d = defaultLifeStats();
+  for (const k of Object.keys(d)){
+    if (k === 'lootKinds'){
+      if (!s.lifeStats.lootKinds || typeof s.lifeStats.lootKinds !== 'object' ||
+          Array.isArray(s.lifeStats.lootKinds)) s.lifeStats.lootKinds = {};
+    } else {
+      const n = Number(s.lifeStats[k]);
+      s.lifeStats[k] = isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    }
+  }
+  return s.lifeStats;
+}
+function recordExploreLoot(s,id,count){
+  if (!id || !(count > 0)) return;
+  const L = ensureLifeStats(s);
+  L.lootItems += count;
+  L.lootKinds[id] = (Number(L.lootKinds[id]) || 0) + count;
+}
+const LOOT_ACHIEVEMENT_TIERS = [10,50,100,300,1000];
+function lifeStatsView(s){
+  const L = ensureLifeStats(s);
+  const letters = lettersView(s);
+  const tier = LOOT_ACHIEVEMENT_TIERS.filter(t => L.lootItems >= t).length;
+  return { lootItems:L.lootItems,
+    lootKinds:Object.keys(L.lootKinds).filter(id => L.lootKinds[id] > 0).length,
+    lootTier:tier, lootTierTotal:LOOT_ACHIEVEMENT_TIERS.length,
+    lootNextTier: tier < LOOT_ACHIEVEMENT_TIERS.length ? LOOT_ACHIEVEMENT_TIERS[tier] : 0,
+    lettersUnlocked:letters.filter(l => l.got).length, lettersTotal:letters.length,
+    diaryCount:diaryList(s).length,
+    sleepCount:L.sleepCount, lastSleepMinutes:L.lastSleepMinutes,
+    avgSleepMinutes:L.sleepCount ? Math.round(L.sleepMinutesTotal / L.sleepCount) : 0,
+    restStarted:L.restStarted, restCompleted:L.restCompleted,
+    restInterrupted:L.restInterrupted };
+}
 
 
 // ---------- 日記（少波自己寫的當天紀錄；與探索撿到的書信分開）----------
@@ -1227,6 +1268,7 @@ function newState(now){
     healthImport:{ dateKey:'', steps:0, pending:false },
     shooting:null, restJustDone:false,
     diaries:[], dayLog:defaultDayLog(1, dateKey(now)), // 日記（上限60）＋當天實際累積
+    lifeStats:defaultLifeStats(), // 趣味統計累計（物資/休息/睡眠）
     baseSeed:(Math.floor(Math.random()*4294967296)>>>0)||1, // 每存檔隨機種子（實機 rng_seed）
   };
   s.weather.type = weatherFor(s.day, 0);
@@ -1390,7 +1432,11 @@ function migrate(raw, now){
       }
   };
   ['affectionToday','house','weather','events','today','car','decayFrac',
-   'companionRecAcc','healthImport'].forEach(deep);
+   'companionRecAcc','healthImport','lifeStats'].forEach(deep);
+  s.lifeStats.lootKinds = sanitizeNumDict(
+    isPlainObj(s.lifeStats.lootKinds) ? s.lifeStats.lootKinds : {},
+    n => { const v = Math.floor(n); return v > 0 ? Math.min(v, 999999) : null; });
+  ensureLifeStats(s);
   // 字典型紀錄：有就原樣、沒有才給預設（絕不合併開局內容）
   const dict = (key) => {
     s[key] = (src[key] && typeof src[key] === 'object' && !Array.isArray(src[key]))
@@ -1927,7 +1973,8 @@ function tick(s, now){
       s.satiety = clamp(s.satiety - 4, 0, 100);
       s.mood = clamp(s.mood + 2, 0, 100);
       if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + (SHAOBO.regen_per_hour > 0 ? 12 : 8));
-      s.restJustDone = true; ensureDayLog(s).rests++; updateZeroStates(s);
+      s.restJustDone = true; ensureDayLog(s).rests++;
+      ensureLifeStats(s).restCompleted++; updateZeroStates(s);
     }
   }
   const seconds = Math.max(0, (now.getTime() - s.lastTickAt) / 1000);
@@ -2072,10 +2119,11 @@ function rest(s, now){
   if (s.sleeping) return { ok:false, reason:'睡著了，先叫醒他' };
   if (s.exploring) return { ok:false, reason:'回家才能休息' };
   if (s.restUntil && now.getTime() < s.restUntil){
-    s.restUntil = 0;
-    return { ok:true, cancelled:true, msg:'不睡了。' };
+    s.restUntil = 0; ensureLifeStats(s).restInterrupted++;
+    return { ok:true, cancelled:true, interrupted:true, msg:'不睡了。' };
   }
   s.restUntil = now.getTime() + REST_MINUTES * 60000;
+  ensureLifeStats(s).restStarted++;
   return { ok:true, msg:'躺下休息一會。', restUntil:s.restUntil };
 }
 function restLeftMin(s, now){ now = now || new Date();
@@ -2893,7 +2941,7 @@ function rollBiasedLoot(s, bias, rng){ // 回 {id,count}（未入包）
 function grantBiased(s, bias, rng, opts){ const got = rollBiasedLoot(s, bias, rng);
   if (got.id && opts && opts.human){ // 人類交換/特殊：直入背包+今日掉落，不入攜帶/任務
     bagAdd(s, got.id, got.count); s.today.lootItems += got.count;
-    logLoot(s, got.id, got.count); }
+    recordExploreLoot(s, got.id, got.count); logLoot(s, got.id, got.count); }
   else if (got.id) grantLoot(s, got.id, got.count);
   return got.id ? { id:got.id, name:itemName(got.id), count:got.count } : null; }
 
@@ -4009,6 +4057,11 @@ function wake(s, now, rng){
   if (!gate.ok) return { ok:false, reason:gate.reason, wakeAt:gate.wakeAt };
   let summary = s.pendingSummary; // 入睡已結算：只呈現摘要、不重算
   if (s.sleeping && !s.sleepSettled) summary = nightSettlement(s, now, rng);
+  const sleepMinutes = s.sleepStartedAt > 0
+    ? Math.max(0, Math.round((now.getTime() - s.sleepStartedAt) / 60000)) : 0;
+  if (sleepMinutes > 0){ const L = ensureLifeStats(s);
+    L.sleepCount++; L.sleepMinutesTotal += sleepMinutes;
+    L.lastSleepMinutes = sleepMinutes; }
   s.sleeping = false; s.sleepSettled = false; s.pendingSummary = null;
   s.sleepStartedAt = 0; s.wakeAt = 0;
   s.exploring = false; s.depth = 0; s.carried = {};
@@ -4017,7 +4070,8 @@ function wake(s, now, rng){
   const out = { ok:true, msg:'早安', summary:Object.assign({}, summary, {
     day:s.day, city:ROUTE[cityIndex(s)][0],
     mileageKm:Math.round(s.mileageM/100)/10,
-    affection:s.affection, stage:AFFECTION_STAGES[affectionStage(s)] }) };
+    affection:s.affection, stage:AFFECTION_STAGES[affectionStage(s)],
+    sleepMinutes }) };
   return out;
 }
 
@@ -4534,6 +4588,7 @@ const PetEngine = {
   pickEnvLine, envLineForDepart, envLineForReturn, envLineForHome,
   questList, tomorrowQuests, canSleep, canWake, nextWakeAt, sleep, wake,
   DIARY_LIMIT, DIARY_CHARACTERS, diaryCharacters, diaryList, diaryEntry,
+  lifeStatsView, LOOT_ACHIEVEMENT_TIERS,
   mergeDiaries, generateDiary,
   BalanceGame, TimingTapGame, MeasureGame, LotGame, RingTossGame, PourGame,
   TavernPour, CatchBallGame, ShootingGame, startShooting, settleShooting,
@@ -4664,7 +4719,7 @@ const STATE_FIELDS = [
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
-  'shooting','restJustDone','diaries','dayLog','baseSeed'];
+  'shooting','restJustDone','diaries','dayLog','lifeStats','baseSeed'];
 const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
 // 解析前先掃括號深度（跳過字串內容）：超深直接拒，不讓 JSON.parse 爆堆疊。
 function jsonDepthOk(text, maxDepth){
@@ -5085,7 +5140,7 @@ global.AI_PET_FIREBASE_CONFIG = {
 </script>
 <script>
 // analytics.js — AI 寵物網頁版 GA4 事件追蹤（gtag.js 直連）
-// 作者：非公司小幫手。對應事件字典 v2（32 事件，2026-12-13 趣味統計拍板：步數細區間不送數值）。
+// 作者：非公司小幫手。對應事件字典 v2（32 事件，2026-12-13 趣味統計拍板：步數每1000一格不送數值；累加物資/書信/日記/睡眠/休息中斷卡）。
 // 不走 Firebase Analytics：專案 apiKey 已收緊只准 Identity Toolkit／
 // Firestore／Token Service，Firebase Analytics 需要的 installations 等
 // API 不在名單內，logEvent 會被擋、DebugView 全空。gtag.js 直連
@@ -5108,7 +5163,9 @@ global.AI_PET_FIREBASE_CONFIG = {
    'item_category cat_id dispatch_type upgrade_id upgrade_level new_level tasks_done ' +
    'method direction permission_type source error_code moves_count debug_mode ' +
    'character_id balls_thrown balls_caught balls_perfect best_streak attacks_count ' +
-   'event_rarity max_depth return_reason reached_city kills downs shots hits'
+   'event_rarity max_depth return_reason reached_city kills downs shots hits ' +
+   'loot_items_today loot_total_bucket letters_unlocked letters_total diary_count ' +
+   'sleep_duration_bucket'
   ).split(' ').forEach(function (k) { ALLOWED[k] = 1; });
   // 事件名白名單：只送字典 v2 的 32 個事件，其餘丟棄（防誤埋/拼錯送出未知事件）
   var ALLOWED_EVENTS = {};
@@ -5198,6 +5255,27 @@ global.AI_PET_FIREBASE_CONFIG = {
     return lo + '_' + (lo + 999);
   }
 
+  // 累計物資成就分桶（快照分布，不送精確累計）
+  function lootTotalBucket(n) {
+    n = Number(n) || 0;
+    if (n <= 0) return '0';
+    if (n < 10) return '1_9';
+    if (n < 50) return '10_49';
+    if (n < 100) return '50_99';
+    if (n < 300) return '100_299';
+    if (n < 1000) return '300_999';
+    return '1000_plus';
+  }
+  // 睡多久才喚醒：每小時一格（不送精確時刻/分鐘）
+  function sleepDurationBucket(minutes) {
+    minutes = Number(minutes) || 0;
+    if (minutes <= 0) return 'unknown';
+    var h = Math.floor(minutes / 60);
+    if (h < 4) return 'under_4h';
+    if (h >= 12) return '12h_plus';
+    return h + '_' + (h + 1) + 'h';
+  }
+
   function init() {
     try {
       var cfg = window.AI_PET_FIREBASE_CONFIG;
@@ -5239,6 +5317,7 @@ global.AI_PET_FIREBASE_CONFIG = {
   });
 
   window.PetAnalytics = { track: track, setContext: setContext, stepsBucket: stepsBucket,
+    lootTotalBucket: lootTotalBucket, sleepDurationBucket: sleepDurationBucket,
     // 測試 seam：讀初始化前排隊中的事件（唯讀副本），驗白名單/參數組裝
     _pending: function () { return queue.slice(); },
     _state: function () { return { mid: state.mid, script: state.script,
@@ -5306,7 +5385,7 @@ const CLOUD_STATE_FIELDS = [
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
-  'shooting','restJustDone','diaries','dayLog','baseSeed'];
+  'shooting','restJustDone','diaries','dayLog','lifeStats','baseSeed'];
 const MAX_SANITIZE_DEPTH = 32;
 function sanitizeNested(value, depth){
   if (depth > MAX_SANITIZE_DEPTH) return null; // 異常深巢狀截斷不爆堆疊
@@ -6786,9 +6865,10 @@ function menuPanel(){ // 實機正典四分類：照顧/出門/背包/日常，�
      ?'<p class="note">把遊戲加到主畫面，紀錄比較不會被瀏覽器清掉（iPhone Safari 沒加的話，7 天沒開可能清掉紀錄）。在「存檔」裡有步驟。</p>':'')
    +'<p class="note" style="text-align:center;margin-top:12px">同步至實機 6.17.77</p>');
 }
-function statsPanel(){ // 趣味統計（遊戲內選單）：個人先行讀本機存檔；全體等 GA 資料達門檻
+function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄；全體卡片獨立 stats.html
   const row=(t,v)=>'<div class="row"><div class="grow"><b>'+esc(t)+'</b></div><div>'+esc(v)+'</div></div>';
   const codex=E.codexList(s).filter(x=>x.found).length;
+  const life=E.lifeStatsView(s);
   openPanel('stats','趣味統計',
     '<h3 class="menu-group">你的紀錄</h3>'
    +row('一起走過的日子','第 '+s.day+' 天')
@@ -6804,8 +6884,15 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：個人先行讀本
    +row('發現圖鑑',codex+' / 24')
    +row('入隊的貓',joinedCats().length?joinedCats().map(c=>c.name).join('、'):'還沒有')
    +row('日記',E.diaryList(s).length+' 篇')
-   +'<h3 class="menu-group">大家的紀錄</h3>'
-   +'<p class="note">資料累積中——等更多人一起玩（至少 30 人、100 次事件）才會亮出大家的統計，樣本太小就不顯示，免得看得出是誰。</p>');
+   +row('探索物資成就',life.lootItems+' 件・'+life.lootKinds+' 種（成就 '
+     +life.lootTier+'/'+life.lootTierTotal
+     +(life.lootNextTier?'，下一階 '+life.lootNextTier+' 件':'，已全解')+'）')
+   +row('解鎖書信',life.lettersUnlocked+' / '+life.lettersTotal+' 封')
+   +row('角色日記',life.diaryCount+' 篇')
+   +row('通常睡多久喚醒',life.sleepCount
+     ? '平均約 '+(Math.round(life.avgSleepMinutes/6)/10)+' 小時（'+life.sleepCount+' 晚）'
+     : '還沒有紀錄')
+   +row('休息被打斷',life.restInterrupted+' 次（睡滿 '+life.restCompleted+' 次）'));
 }
 function settingsPanel(){
   openPanel('settings','設定','<div id="menu-settings"></div>');
@@ -8560,7 +8647,8 @@ $('bubble').onclick=()=>{ if(!bubbleAct) return;
   const dyn=dynAction();
   runDynAction(act,act==='heal'?dyn.arg:0); };
 function doRest(){ const r=E.rest(s,new Date());
-  if(r.ok&&!r.cancelled&&!r.completed){ track('pet_rest',{});
+  if(r.ok) track('pet_rest',{result:r.cancelled?'interrupted':r.completed?'completed':'started'});
+  if(r.ok&&!r.cancelled&&!r.completed){
     closePanel(); showView('home');
     queueHomeAnim('rest',{msg:'躺下休息一會。'}); }
   else { feedback(r.ok?'tap':'deny');
@@ -8569,18 +8657,24 @@ function doRest(){ const r=E.rest(s,new Date());
 function doSleep(){ const stepsBefore=s.todaySteps,
     tasksBefore=s.today?s.today.questsCompleted:0,
     killsBefore=s.today?s.today.kills:0, downsBefore=s.today?s.today.battlesLost:0;
+  const lootTodayBefore=s.today?s.today.lootItems:0;
   const r=E.sleep(s,new Date(),Math.random);
   feedback(r.ok?'sleep':'deny');
   if(!r.ok){ toast(r.reason); say(r.reason); render(); return; }
   track('sleep_start',{});
+  const lifeAfter=E.lifeStatsView(s);
   track('sleep_settlement',{steps_bucket:stepsBucketOf(stepsBefore),tasks_done:tasksBefore,
-    kills:killsBefore,downs:downsBefore});
+    kills:killsBefore,downs:downsBefore,loot_items_today:lootTodayBefore,
+    loot_total_bucket:window.PetAnalytics?PetAnalytics.lootTotalBucket(lifeAfter.lootItems):'0',
+    letters_unlocked:lifeAfter.lettersUnlocked,letters_total:lifeAfter.lettersTotal,
+    diary_count:lifeAfter.diaryCount});
   closePanel(); showView('home'); say('晚安。明天見。','sleep'); render(); scheduleCloudSync('sleep'); }
 $('btn-wake').onclick=()=>{
   const r=E.wake(s,new Date(),Math.random);
   feedback(r.ok?'wake':'deny');
   if(!r.ok){ toast(r.reason); return; }
-  track('wake_up',{});
+  track('wake_up',{sleep_duration_bucket:window.PetAnalytics
+    ?PetAnalytics.sleepDurationBucket(r.summary&&r.summary.sleepMinutes):'unknown'});
   const sum=r.summary||{};
   const gift=(sum.gift||[]).map(g=>g.name+' x'+g.count).join('、');
   openCard({title:'早安・第 '+sum.day+' 天',

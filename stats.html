@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="鹿丸子">
+<title>趣味統計｜AI 寵物</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    background:#f3ead9;color:#2b2118}
+  main{max-width:880px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:28px;margin:8px 0 4px}
+  .sub{color:#6b5a44;margin:0 0 8px;line-height:1.7}
+  .meta{color:#8a7a63;font-size:13px;margin:0 0 20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  .card{background:#fffaf0;border:2px solid #2b2118;border-radius:16px;padding:16px}
+  .card h2{font-size:16px;margin:0 0 8px}
+  .value{font-size:24px;font-weight:800;margin:0 0 6px}
+  .detail{color:#6b5a44;font-size:14px;line-height:1.6;margin:0}
+  a{color:#8a5a12;font-weight:700}
+  footer{margin-top:32px;color:#8a7a63;font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">← 回遊戲</a></p>
+  <h1>大家的紀錄</h1>
+  <p class="sub">匿名彙總的趣味統計。樣本太小就不顯示數字（至少 30 人、100 次事件），免得看得出是誰。稀有事件只給百分比、不列名稱，不爆雷。</p>
+  <p class="meta" id="meta">資料累積中</p>
+  <section class="grid" id="cards" aria-live="polite"></section>
+  <footer>© 2026 鹿丸子</footer>
+</main>
+<script>
+'use strict';
+// 全體卡片清單（累加不取代：第一批 8＋第二批 5＋新 5＝18）。
+// 資料來源：同 repo 的 stats.json（排程由 GA4 Data API 產生，見設計檔）；
+// 檔案還沒產生或卡片 visible=false 時顯示「資料累積中」，不顯示數字。
+var CARDS = [
+  ['steps_distribution','大家一天大概走多少步','步數每 1000 一格的分布'],
+  ['top_recipes','最常煮的料理','料理 Top 3'],
+  ['pets_per_day','一天平均摸少波幾次','摸到他說夠了啦'],
+  ['battle_turns','一場戰鬥平均打幾回合','含逃跑率'],
+  ['horde_survival','屍潮存活率','遇到屍潮活下來的比例'],
+  ['top_food','最常餵的食物','大家都餵什麼'],
+  ['cat_dispatch','哪隻貓最常被派遣','含派遣受驚率'],
+  ['city_reached','玩家都走到哪個縣市了','不爆雷未抵達地名'],
+  ['ball_miss_rate','丟球沒接中率','分角色'],
+  ['explore_halfway_home','探索走到一半就回家','趟數比例與最常見回家原因'],
+  ['rare_event_rate','稀有事件觸發率','只給百分比、不列名稱'],
+  ['shooting_accuracy','射擊命中率','命中／射擊'],
+  ['explore_depth','平均探索深度','平均一趟走幾格'],
+  ['loot_achievement','探索物資成就','累計件數分布與成就階'],
+  ['letters_unlocked','解鎖書信','平均解鎖封數'],
+  ['diary_count','角色日記篇數','分角色'],
+  ['sleep_duration','通常睡多久喚醒','入睡到喚醒的小時分布'],
+  ['rest_interrupted','休息被打斷','打斷／開始休息的比例']
+];
+function render(byId, metaText) {
+  document.getElementById('meta').textContent = metaText;
+  var grid = document.getElementById('cards');
+  grid.textContent = '';
+  CARDS.forEach(function (def) {
+    var c = byId[def[0]];
+    var card = document.createElement('article'); card.className = 'card';
+    var h = document.createElement('h2'); h.textContent = def[1];
+    var v = document.createElement('p'); v.className = 'value';
+    var d = document.createElement('p'); d.className = 'detail';
+    if (c && c.visible && c.value !== undefined && c.value !== null) {
+      v.textContent = String(c.value) + (c.unit ? ' ' + c.unit : '');
+      d.textContent = c.detail || def[2];
+    } else {
+      v.textContent = '資料累積中';
+      d.textContent = def[2];
+    }
+    card.appendChild(h); card.appendChild(v); card.appendChild(d);
+    grid.appendChild(card);
+  });
+}
+render({}, '資料累積中');
+fetch('stats.json', { cache: 'no-store' }).then(function (r) {
+  if (!r.ok) throw new Error('no stats');
+  return r.json();
+}).then(function (data) {
+  var byId = {};
+  (data.cards || []).forEach(function (c) { if (c && c.id) byId[c.id] = c; });
+  var meta = data.meta || {};
+  render(byId, meta.generated_at
+    ? '更新於 ' + meta.generated_at + (meta.period ? '・' + meta.period : '')
+    : '資料累積中');
+}).catch(function () { /* stats.json 尚未產生：維持累積中佔位 */ });
+</script>
+</body>
+</html>
