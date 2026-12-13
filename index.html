@@ -13,7 +13,7 @@
      XSS 本體靠 esc()+migrate 白名單+匯入清理三層。frame-ancestors 在
      meta 無效故不寫（擋 iframe 嵌入要自有網域+標頭）。WebAudio 合成
      不受 media-src 影響；blob: 給備份檔下載與圖片預覽。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://api.github.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://api.github.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2e2118">
 <meta name="description" content="你的步數，就是他的活路。帶著手機走路，少波就跟著你往南走。">
@@ -1650,10 +1650,10 @@ function noteConversation(s, now){ // NoteConversation：睡覺時段算睡前�
 }
 
 // ---------- 任務（quests.cc 照搬；種子決定性生成）----------
-function seededRng(seed){ // rng.h Rng 逐字等價：xorshift32、Range=Next()%n、Chance=(Next>>8)/2^24
+function seededRng(seed){ // rng.h Rng 逐字等價：xorshift32、Range=Next()%n、Chance=(uint32 Next>>8)/2^24
   let x = (seed >>> 0) || 0x9E3779B9;
   const next = () => { x ^= x << 13; x >>>= 0; x ^= x >> 17; x ^= x << 5; x >>>= 0; return x; };
-  const f = function(){ return (next() >> 8) / 16777216; }; // Float01
+  const f = function(){ return (next() >>> 8) / 16777216; }; // Float01：JS 須 >>>（>> 有號，next>=2^31 回負）
   f.isSeededRng = true; f.next = next; f.float01 = f;
   f.range = (lo,hi) => hi <= lo ? lo : lo + (next() % (hi - lo + 1));
   f.chance = (p) => f() < p;
@@ -3051,6 +3051,33 @@ const FLAVOR_LINES = [ // 橋接 kFlavorLines 15句（flavor_index 對位）
   '廟口的石獅子淋過雨，腳邊積著一小灘香灰水。','騎樓天花板滴著水，正好落在便利商店的傘架旁。',
   '河堤邊的芒草晃著，遠處橋墩下有人生過火的痕跡。','老公寓樓梯間堆著回收紙箱，牆上日曆停在很久以前。',
   '菜市場遮雨棚下還滴水，攤位鐵架上掛著一把秤。'];
+// 探查環境句（6.17.87 同步實機 explore_ambient.h）：方向×天氣×
+// 縣市×深度帶四維子句組一句，seed 同日同格同方向穩定。池與
+// hash 與正典逐字一致（由正典程式化產生，勿手改分叉）。
+const AMBIENT_DIR_LINES = [["往北的騎樓下堆著倒下的機車", "北邊巷口的招牌斜斜掛著", "往北看，公車站牌被藤蔓爬滿", "北邊的早餐店鐵捲門拉到一半"], ["往東的騎樓滴著水", "東邊巷子裡停著一排沒氣的腳踏車", "往東看，檳榔攤的玻璃櫃空著", "東邊的廟口石獅子淋得濕亮"], ["往南的路邊芒草長得比人高", "南邊騎樓下塑膠椅排得整整齊齊", "往南看，夜市的攤車還停在原地", "南邊的柑仔店招牌歪了一邊"], ["往西的巷子堆著回收紙箱", "西邊的河堤邊有人生過火", "往西看，老公寓的窗戶全黑著", "西邊菜市場的遮雨棚還滴著水"]];
+const AMBIENT_WEATHER_LINES = [["日頭曬得路面發亮", "陽光落在空街道上，影子很短", "天很藍，遠處的山看得很清楚"], ["天陰陰的，風裡有潮濕的味道", "雲壓得很低，街道暗了一截", "陰天沒風，連招牌都不晃"], ["梅雨下個不停，騎樓邊全是水痕", "雨絲斜斜的，鞋底早就濕了", "水溝邊的水流得很慢，帶著落葉"], ["雷陣雨說來就來，雨點打得鐵皮直響", "雷聲在遠處滾，雨把街尾遮住了", "雨下得又急又大，排水孔的水打著轉"], ["颱風的風推著人走，招牌晃個不停", "風雨打在臉上，眼睛都睜不開", "路邊的樹被吹彎了腰，落葉滿天飛"], ["霧把街尾吞了，只看得見近處", "霧氣貼著地面，腳步聲變得很悶", "能見度很低，招牌只剩一個影子"]];
+const AMBIENT_COUNTY_LINES = [["桃園的埤塘邊水鳥驚起又落下", "桃園的風帶著機場那邊的味道", "這一帶的豆干店招牌還亮著一半"], ["新竹的風大得推人，米粉攤的帆布直抖", "這一帶的貢丸湯招牌褪了色", "新竹的巷子裡還飄著淡淡的米香"], ["苗栗的山就在路邊，霧氣繞著山頭", "這一帶的粄條店門口停著舊機車", "苗栗的田邊水溝映著天光"], ["台中騎樓寬得能躲雨，太陽餅招牌還在", "這一帶的夜市攤位排到巷子底", "台中的街道很寬，空得聽得見回音"], ["彰化的肉圓攤鐵鍋冷了，招牌還很新", "這一帶的田野一望無際，風吹過整片田", "彰化的老街騎樓下掛著紅燈籠"], ["雲林的田邊種滿花生，土裡有雨的味道", "這一帶的布袋戲台還搭在廟口", "雲林的風帶著海邊的鹹味"], ["嘉義的火雞肉飯招牌一間接一間", "這一帶的小火車軌道長滿了草", "嘉義的午後悶熱，樹影下才涼快一點"], ["台南巷子彎來彎去，老屋牆曬得發燙", "牛肉湯招牌還掛著，鍋早就冷了", "台南的廟口香灰積了厚厚一層"]];
+const AMBIENT_DEPTH_LINES = [["少波說這一帶他熟，腳步放得很輕", "離安全屋不遠，少波走得還算放鬆", "少波邊走邊看，說先摸清這一帶", "這一帶還算安靜，少波偶爾回頭確認"], ["少波壓低聲音，說越往裡越要小心", "街道越來越空，少波把手放在槍邊", "少波走走停停，耳朵一直聽著動靜", "痕跡變多了，少波停下腳步看"], ["少波的呼吸放得很慢，說這裡不對勁", "深處安靜得過分，少波連話都不說了", "少波握緊了槍，示意放輕腳步", "抓痕又深又新，少波臉色沉了下來"]];
+function exploreDepthBand(depth){ return depth <= 3 ? 0 : (depth <= 9 ? 1 : 2); }
+function ambientHash(day, depth, dir, node, weather, salt){
+  let x = (salt ^ Math.imul(day, 2654435761) ^
+    Math.imul(depth + 64, 2246822519) ^ Math.imul(dir + 8, 3266489917) ^
+    Math.imul(node + 16, 668265263) ^ Math.imul(weather + 4, 374761393)) >>> 0;
+  x ^= x >>> 16; x = Math.imul(x, 0x7feb352d);
+  x ^= x >>> 15; x = Math.imul(x, 0x846ca68b);
+  x ^= x >>> 16; return x >>> 0; }
+function composeExploreAmbient(day, depth, dir, weather, node){
+  const clampIdx = (v, n) => v < 0 ? 0 : (v >= n ? n - 1 : v);
+  const d = clampIdx(dir | 0, 4), nd = clampIdx(node | 0, 8);
+  const w = clampIdx(weather | 0, 6), band = exploreDepthBand(depth);
+  const pick = (salt, n) => ambientHash(day >>> 0, depth, d, nd, w, salt) % n;
+  return AMBIENT_DIR_LINES[d][pick(0x9e3779b9, AMBIENT_DIR_LINES[d].length)] + '，' +
+    AMBIENT_WEATHER_LINES[w][pick(0x85ebca6b, AMBIENT_WEATHER_LINES[w].length)] + '；' +
+    AMBIENT_COUNTY_LINES[nd][pick(0xc2b2ae35, AMBIENT_COUNTY_LINES[nd].length)] + '，' +
+    AMBIENT_DEPTH_LINES[band][pick(0x27d4eb2f, AMBIENT_DEPTH_LINES[band].length)] + '。'; }
+function exploreAmbientForState(s, dir){
+  return composeExploreAmbient(s.day, s.depth, dir,
+    clamp(Math.floor(s.weather.type) || 0, 0, 5), cityIndex(s)); }
 function handleCell(s, cell, rng){
   if (cell.kind === 'horde'){ s.pendingHorde = true;
     return { kind:'horde', msg:'屍潮逼近！迎擊還是逃跑？' }; }
@@ -3069,7 +3096,7 @@ function handleCell(s, cell, rng){
   if (cell.kind === 'zombie') return zombieEncounter(s, cell.zombieType, rng);
   if (cell.kind === 'flavor') return { kind:'flavor', flavorIndex:cell.flavorIndex,
     msg:FLAVOR_LINES[clamp(cell.flavorIndex || 0, 0, FLAVOR_LINES.length - 1)] };
-  return { kind:'calm', msg:'平安前進一格' };
+  return { kind:'calm', msg:exploreAmbientForState(s, s.depth & 3) };
 }
 function feedExploreSteps(s, n, rng){ // FeedSteps 探索段：chunk 餵入即記探索帳（含 remainder）
   rng = rng || Math.random;
@@ -3182,7 +3209,7 @@ function spotKindPrefix(def){
     default: return '';
   }
 }
-function spotRand01(rng){ const v = rng(); // seededRng float01 可為負，夾值防越界
+function spotRand01(rng){ const v = rng(); // 夾值防禦：注入 rng 越界不讓索引爆（seededRng 已保證 [0,1)）
   return v < 0 ? 0 : v >= 1 ? 0.999999 : v; }
 function spotPick(rng, arr){
   return arr[Math.floor(spotRand01(rng) * arr.length)]; }
@@ -4493,6 +4520,8 @@ const PetEngine = {
   fireAffectionStageEvent, lettersView, markLetterRead, eventEligible,
   pendingHumanView, resolveHuman,
   goOut, goHome, advance, feedExploreSteps, searchSpot, spotLoot, tiltPeek, ensureSpots, spotCellKeyOf,
+  AMBIENT_DIR_LINES, AMBIENT_WEATHER_LINES, AMBIENT_COUNTY_LINES,
+  AMBIENT_DEPTH_LINES, composeExploreAmbient, exploreAmbientForState,
   feedSteps, chargeHordeSteps, exploreNextCellSteps, loot, rollLoot, rollBiasedLoot,
   discoverCodex, codexList, codexEnemies,
   startBattle, battleStepAttack, battleAttack, battleAbility, battleUseItem,
@@ -5091,6 +5120,7 @@ global.AI_PET_FIREBASE_CONFIG = {
   var queue = [];        // 初始化完成前的事件先排隊（上限 100）
   var logEventFn = null; // 就緒後指向 gtag('event', ...)
   var failed = false;
+  var state = { mid: '', script: 'pending', sent: [] }; // debug 診斷用
   var context = { day: 0, level: 0, app_version: '', logged_in: 0 };
   var debug = /[?&]debug_analytics=1/.test(location.search);
 
@@ -5114,7 +5144,26 @@ global.AI_PET_FIREBASE_CONFIG = {
     return out;
   }
   function send(name, params) {
-    try { logEventFn(name, params); } catch (e) { /* no-op */ }
+    try { logEventFn(name, params); state.sent.push(name); renderDebug(); }
+    catch (e) { /* no-op */ }
+  }
+  // ?debug_analytics=1 診斷條：直接在頁面顯示 tid、gtag 載入狀態、已送事件，
+  // 不必開 DevTools 就能分辨「沒送出／被擋／送到別的資源」。一般玩家不顯示。
+  function renderDebug() {
+    if (!debug || !document.body) return;
+    try {
+      var el = document.getElementById('ga-debug-bar');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'ga-debug-bar';
+        el.setAttribute('style', 'position:fixed;left:0;right:0;bottom:0;z-index:99999;' +
+          'background:#111;color:#0f0;font:12px monospace;padding:6px 8px;' +
+          'white-space:pre-wrap;word-break:break-all');
+        document.body.appendChild(el);
+      }
+      el.textContent = 'GA debug tid=' + state.mid + ' gtag=' + state.script +
+        ' sent=[' + state.sent.join(',') + ']';
+    } catch (e) { /* no-op */ }
   }
 
   // 主程式在狀態變化時呼叫：PetAnalytics.setContext({day, level, app_version, logged_in})
@@ -5150,27 +5199,34 @@ global.AI_PET_FIREBASE_CONFIG = {
     try {
       var cfg = window.AI_PET_FIREBASE_CONFIG;
       var mid = (cfg && cfg.measurementId) || MEASUREMENT_ID;
+      state.mid = mid;
       // dataLayer 佇列：gtag.js 載入前推的指令會依序被消化，
       // 所以先接上 logEventFn 沖掉排隊事件，不必等 script onload。
       window.dataLayer = window.dataLayer || [];
       function gtag() { window.dataLayer.push(arguments); }
       window.gtag = window.gtag || gtag;
       gtag('js', new Date());
+      if (debug) gtag('set', { debug_mode: true });
       var config = { send_page_view: true };
       if (debug) config.debug_mode = true; // ?debug_analytics=1 -> DebugView
       gtag('config', mid, config);
+      state.sent.push('page_view(config)');
       logEventFn = function (name, params) { gtag('event', name, params); };
       queue.splice(0).forEach(function (ev) { send(ev[0], ev[1]); });
       var s = document.createElement('script');
       s.async = true;
       s.src = GTAG_SRC + encodeURIComponent(mid);
+      s.onload = function () { state.script = 'loaded'; renderDebug(); };
       s.onerror = function () {
         // 被擋/離線：之後的事件直接丟棄，不在 dataLayer 無限累積
         failed = true; logEventFn = null; queue = [];
+        state.script = 'blocked'; renderDebug();
       };
       (document.head || document.documentElement).appendChild(s);
+      renderDebug();
     } catch (e) {
       failed = true; logEventFn = null; queue = []; // 靜默 no-op
+      state.script = 'error'; renderDebug();
     }
   }
 
@@ -5181,10 +5237,13 @@ global.AI_PET_FIREBASE_CONFIG = {
 
   window.PetAnalytics = { track: track, setContext: setContext, stepsBucket: stepsBucket,
     // 測試 seam：讀初始化前排隊中的事件（唯讀副本），驗白名單/參數組裝
-    _pending: function () { return queue.slice(); } };
-  // 延後初始化，不擋首屏；requestIdleCallback 不支援時退回 setTimeout
-  if (window.requestIdleCallback) requestIdleCallback(init, { timeout: 3000 });
-  else setTimeout(init, 1000);
+    _pending: function () { return queue.slice(); },
+    _state: function () { return { mid: state.mid, script: state.script,
+      sent: state.sent.slice() }; } };
+  // 立即初始化（2026-12-13 DebugView 空排查：拿掉 idle 延後這個變數，
+  // script 本來就 async 不擋首屏；init 同步推 js/config/page_view 進
+  // dataLayer，gtag.js 載入後依序消化並送 collect）。
+  init();
 })();
 
 </script>
@@ -8694,7 +8753,7 @@ document.addEventListener('click',e=>{
         :s.stamina<=2?'體力見底了，翻不動東西':s.satiety<=0?'餓得眼前發黑，得先吃點東西':'';
       const def=E.spotDef(sp.id);
       openCard({title:sp.name,img:A('assets/spots/'+sp.id+'.png'),
-        body:'往'+DIRS[curSpot]+'：'+(def?def.intro:sp.name),
+        body:'往'+DIRS[curSpot]+'：'+(def?def.intro:sp.name)+'\n'+E.exploreAmbientForState(s,curSpot),
         actionsHtml:'<button class="main-btn'+(why?' grey':'')+'" data-act="spot-search"'
           +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')
           +'>'+esc(def?def.act:'搜查')+(why?'<small>'+esc(why)+'</small>':'')+'</button>'}); break; }
