@@ -67,7 +67,10 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 #home-cat3{right:26%;bottom:2%;height:76px}
 #bubble{position:absolute;top:12px;left:14px;max-width:74%;background:#fffaf0;border:2px solid #2b2118;z-index:3;border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.45;pointer-events:none}
 #steps-line{padding:6px 12px;font-size:14px;text-align:center}
-#dock{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 12px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+#dock{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 12px 10px}
+/* 畫面底部版權小字：in-flow 佔一小條、不覆蓋按鈕，pointer-events:none 不擋操作；
+   safe-area/--bottom-padding 由它承接，dock/actions 不再重複留白 */
+#copyright{flex:none;text-align:center;font-size:11px;line-height:1.4;color:#7a6a52;padding:1px 8px calc(4px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));pointer-events:none;-webkit-user-select:none;user-select:none}
 .dock-btn{background:#fffaf0;border:2px solid #2b2118;border-radius:14px;padding:12px 3px;font-size:17px;font-weight:600}
 .dock-btn.amber{background:#f0a832}.dock-btn:active{transform:translateY(1px)}
 .darkview{background:#1d1712;color:#f3e7cf}
@@ -87,10 +90,10 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 #narrative{margin:10px 12px;background:rgba(0,0,0,.45);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.6;min-height:74px;white-space:pre-wrap}
 .ex-sub-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 12px}
 .ex-sub-actions button{border:2px solid #8a7a63;border-radius:12px;padding:9px 4px;font-size:15px;font-weight:600;background:#2e2118;color:#f3e7cf}
-.actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:auto;padding:10px 12px calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:auto;padding:10px 12px 12px}
 .actions button,.grid2 button{border:2px solid #2b2118;border-radius:14px;padding:14px 6px;font-size:17px;font-weight:700;background:#fffaf0}
 .actions .amber,.grid2 .amber{background:#f0a832}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto;padding:10px 12px calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto;padding:10px 12px 12px}
 #bt-head{padding:12px 14px 4px;display:flex;justify-content:space-between;font-size:17px;font-weight:700}
 .bar{margin:4px 14px;height:10px;background:#4a3a2c;border-radius:5px;overflow:hidden}
 .bar i{display:block;height:100%;background:#c94f42;transition:width .3s}
@@ -488,6 +491,8 @@ img.thumb.silhouette{filter:brightness(0);opacity:.32}
     <button id="btn-drive-end" class="amber">抵達／結束開車</button>
   </div>
 </main>
+
+<footer id="copyright">© 2026 鹿丸子，保留所有權利。禁止未授權複製、轉載、改作。</footer>
 
 <div class="overlay" id="overlay-card"><div class="card">
   <h3 id="card-title"></h3><button class="close" id="card-close">關閉</button>
