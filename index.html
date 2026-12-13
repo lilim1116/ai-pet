@@ -2640,6 +2640,7 @@ function pendingEventView(s){
   if (s.pendingEventId < 0) return null;
   const def = EVENT_DEFS[s.pendingEventId];
   return { id:def.id, name:def.name, line:eventLine(def), scene:s.pendingEventScene,
+    rarity:def.rarity || 'kCommon',
     choices:choiceViews(s, def), stallId: stallForEvent(def) };
 }
 function consumeRequirement(s, choice){
@@ -5084,7 +5085,7 @@ global.AI_PET_FIREBASE_CONFIG = {
 </script>
 <script>
 // analytics.js — AI 寵物網頁版 GA4 事件追蹤（gtag.js 直連）
-// 作者：非公司小幫手。對應事件字典 v1（31 事件）。
+// 作者：非公司小幫手。對應事件字典 v2（32 事件，2026-12-13 趣味統計拍板：步數細區間不送數值）。
 // 不走 Firebase Analytics：專案 apiKey 已收緊只准 Identity Toolkit／
 // Firestore／Token Service，Firebase Analytics 需要的 installations 等
 // API 不在名單內，logEvent 會被擋、DebugView 全空。gtag.js 直連
@@ -5105,23 +5106,25 @@ global.AI_PET_FIREBASE_CONFIG = {
    'scene_band event_id event_category choice_index result enemy_type turns context ' +
    'hits_bucket wave_level duration_bucket food_id play_type recipe_id trade_type ' +
    'item_category cat_id dispatch_type upgrade_id upgrade_level new_level tasks_done ' +
-   'method direction permission_type source error_code moves_count debug_mode'
+   'method direction permission_type source error_code moves_count debug_mode ' +
+   'character_id balls_thrown balls_caught balls_perfect best_streak attacks_count ' +
+   'event_rarity max_depth return_reason reached_city kills downs shots hits'
   ).split(' ').forEach(function (k) { ALLOWED[k] = 1; });
-  // 事件名白名單：只送字典 v1 的 31 個事件，其餘丟棄（防誤埋/拼錯送出未知事件）
+  // 事件名白名單：只送字典 v2 的 32 個事件，其餘丟棄（防誤埋/拼錯送出未知事件）
   var ALLOWED_EVENTS = {};
   ('game_start explore_move event_triggered event_choice battle_start battle_end ' +
    'shooting_start shooting_end zombie_wave_start zombie_wave_end pet_feed pet_pet ' +
    'pet_play pet_rest cooking_done market_trade cat_recruited cat_dispatched ' +
    'cat_returned safehouse_upgrade level_up sleep_start sleep_settlement wake_up ' +
    'cloud_login cloud_sync save_export save_import permission_result step_source ' +
-   'error_occurred'
+   'error_occurred explore_end'
   ).split(' ').forEach(function (k) { ALLOWED_EVENTS[k] = 1; });
 
   var queue = [];        // 初始化完成前的事件先排隊（上限 100）
   var logEventFn = null; // 就緒後指向 gtag('event', ...)
   var failed = false;
   var state = { mid: '', script: 'pending', sent: [] }; // debug 診斷用
-  var context = { day: 0, level: 0, app_version: '', logged_in: 0 };
+  var context = { day: 0, level: 0, app_version: '', logged_in: 0, character_id: 'shaobo' };
   var debug = /[?&]debug_analytics=1/.test(location.search);
 
   function platform() {
@@ -5178,21 +5181,21 @@ global.AI_PET_FIREBASE_CONFIG = {
       var p = clean(params);
       p.day = context.day; p.level = context.level;
       p.app_version = context.app_version; p.logged_in = context.logged_in;
-      p.platform = platform();
+      p.platform = platform(); p.character_id = context.character_id || 'shaobo';
       if (debug) p.debug_mode = true;
       if (logEventFn) send(name, p);
       else if (!failed && queue.length < 100) queue.push([name, p]);
     } catch (e) { /* 追蹤絕不影響遊戲 */ }
   }
 
+  // 步數拍板 B：每 1000 一格細區間、只送區間不送數值（不宣稱平均，秀分布）
   function stepsBucket(n) {
     n = Number(n) || 0;
     if (n <= 0) return '0';
     if (n < 1000) return '1_999';
-    if (n < 3000) return '1000_2999';
-    if (n < 6000) return '3000_5999';
-    if (n < 10000) return '6000_9999';
-    return '10000_plus';
+    if (n >= 15000) return '15000_plus';
+    var lo = Math.floor(n / 1000) * 1000;
+    return lo + '_' + (lo + 999);
   }
 
   function init() {
@@ -5916,16 +5919,17 @@ const cloud=window.CloudSync.createCloudSync({
   getMeta:()=>store.meta(), setMeta:patch=>store.setMeta(patch),
   migrate:st=>E.migrate(st,new Date())});
 if(IS_LOCAL_DEV) window.PetSave={store:store,cloud:cloud}; /* 診斷/測試 seam，僅 localhost */
-/* ===== GA4 匿名統計（analytics.js，事件字典 v1 共 31 事件）=====
+/* ===== GA4 匿名統計（analytics.js，事件字典 v2 共 32 事件）=====
    只在 UI 結果處埋點、參數只放遊戲狀態（不放個資/GPS/健康原始資料，步數只送區間）；
    PetAnalytics 不存在或被擋一律 no-op。每次 track 前先 setContext 同步
    day/level/app_version/logged_in，狀態變化自動跟上。 */
-let analyticsGameStarted=false, battleTurns=0, battleEnemyType='', hordeStartedAt=0;
+let analyticsGameStarted=false, battleTurns=0, battleAttacks=0, battleEnemyType='', hordeStartedAt=0;
+let exploreTrip=null; // 一趟探索起訖（explore_end 用）：maxDepth/moves/startedAt
 let lastStepSource='', lastPermissionResult={};
 function syncAnalyticsContext(){ try{ if(window.PetAnalytics) PetAnalytics.setContext({
   day:s.day, level:s.level,
   app_version:(window.NativeBridge&&NativeBridge.SYNC_FIRMWARE)||'6.17.77',
-  logged_in:cloud.user()?1:0 }); }catch(e){} }
+  logged_in:cloud.user()?1:0, character_id:'shaobo' }); }catch(e){} }
 function track(name,params){ try{ if(!window.PetAnalytics) return;
   syncAnalyticsContext(); PetAnalytics.track(name,params||{}); }catch(e){} }
 function stepsBucketOf(n){ return window.PetAnalytics?PetAnalytics.stepsBucket(n):'0'; }
@@ -5936,6 +5940,16 @@ function trackPermission(type,result){ if(lastPermissionResult[type]!==result){
   track('permission_result',{permission_type:type,result:result}); } }
 function hordeDurationBucket(){ const sec=hordeStartedAt?(Date.now()-hordeStartedAt)/1000:0;
   return sec<10?'lt_10s':sec<30?'10_30s':'30s_plus'; }
+function exploreTripStart(){ exploreTrip={maxDepth:s.depth||0,moves:0,startedAt:Date.now()}; }
+function exploreTripMove(){ if(!exploreTrip) exploreTripStart();
+  exploreTrip.moves++; exploreTrip.maxDepth=Math.max(exploreTrip.maxDepth,s.depth||0); }
+function exploreTripEnd(result,reason){ const t=exploreTrip||{maxDepth:s.depth||0,moves:0,startedAt:0};
+  exploreTrip=null;
+  track('explore_end',{result:result,return_reason:reason||'unknown',
+    max_depth:t.maxDepth,moves_count:t.moves,
+    duration_bucket:!t.startedAt?'unknown':(Date.now()-t.startedAt)<60000?'lt_1m':
+      (Date.now()-t.startedAt)<300000?'1_5m':'5m_plus',
+    reached_city:'band'+bandInfo()[0]}); }
 function save(){ const r=store.save(s,new Date());
   if(r.ok) saveErrorMsg=''; return r; }
 const CITIES=['taoyuan','hsinchu','miaoli','taichung','changhua','yunlin','chiayi','tainan'];
@@ -6762,6 +6776,7 @@ function menuPanel(){ // 實機正典四分類：照顧/出門/背包/日常，�
         diaryCount?'':'還沒寫下第一篇')
      +cell('open-quests','任務','')
      +cell('open-codex','圖鑑','')
+     +cell('open-stats','趣味統計','你的紀錄')
      +cell('open-settings','設定','')
      +cell('open-saves','存檔',saveMenuSub())
      +cell('sleep','睡覺','',sleepWhy))
@@ -6770,6 +6785,27 @@ function menuPanel(){ // 實機正典四分類：照顧/出門/背包/日常，�
    +(!isStandalone()&&!store.meta().a2hsDismissed
      ?'<p class="note">把遊戲加到主畫面，紀錄比較不會被瀏覽器清掉（iPhone Safari 沒加的話，7 天沒開可能清掉紀錄）。在「存檔」裡有步驟。</p>':'')
    +'<p class="note" style="text-align:center;margin-top:12px">同步至實機 6.17.77</p>');
+}
+function statsPanel(){ // 趣味統計（遊戲內選單）：個人先行讀本機存檔；全體等 GA 資料達門檻
+  const row=(t,v)=>'<div class="row"><div class="grow"><b>'+esc(t)+'</b></div><div>'+esc(v)+'</div></div>';
+  const codex=E.codexList(s).filter(x=>x.found).length;
+  openPanel('stats','趣味統計',
+    '<h3 class="menu-group">你的紀錄</h3>'
+   +row('一起走過的日子','第 '+s.day+' 天')
+   +row('累計步數',String(s.totalSteps||0)+' 步')
+   +row('今天步數',String(s.todaySteps||0)+' 步')
+   +row('最深探索','深度 '+(s.bestDepth||0))
+   +row('目前所在',E.routeInfo(s).county)
+   +row('少波等級','Lv'+s.level)
+   +row('好感',String(s.affection||0))
+   +row('今天摸他',String(s.petCountToday||0)+' 次')
+   +row('今天打倒喪屍',String(s.today?s.today.kills:0)+' 隻')
+   +row('今天被打倒',String(s.today?s.today.battlesLost:0)+' 次')
+   +row('發現圖鑑',codex+' / 24')
+   +row('入隊的貓',joinedCats().length?joinedCats().map(c=>c.name).join('、'):'還沒有')
+   +row('日記',E.diaryList(s).length+' 篇')
+   +'<h3 class="menu-group">大家的紀錄</h3>'
+   +'<p class="note">資料累積中——等更多人一起玩（至少 30 人、100 次事件）才會亮出大家的統計，樣本太小就不顯示，免得看得出是誰。</p>');
 }
 function settingsPanel(){
   openPanel('settings','設定','<div id="menu-settings"></div>');
@@ -7365,8 +7401,8 @@ function renderExplore(){
 function dropsText(drops){ return drops&&drops.length?drops.map(d=>d.name+(d.count>1?' x'+d.count:'')).join('、'):''; }
 function handleAdvanceResult(r){
   if(!r) return;
-  if(r.kind!=='home') track('explore_move',{depth:s.depth,scene_band:'band'+bandInfo()[0]});
-  if(r.kind==='home'){ feedback('home'); fxVignette('warm',0.8,800); celebrate(false); showView('home'); say('走回安全屋了。','idle'); render(); return; }
+  if(r.kind!=='home'){ exploreTripMove(); track('explore_move',{depth:s.depth,scene_band:'band'+bandInfo()[0]}); }
+  if(r.kind==='home'){ exploreTripEnd('home_walked','player'); feedback('home'); fxVignette('warm',0.8,800); celebrate(false); showView('home'); say('走回安全屋了。','idle'); render(); return; }
   if(r.event){ showEventResult(r.event); renderExplore(); render(); return; }
   if(r.kind==='battle'&&r.battle){ startBattleView(r.battle,r.msg); return; }
   if(r.kind==='human'){ feedback('event'); narrate(r.msg); showHuman(); renderExplore(); render(); return; }
@@ -7402,7 +7438,8 @@ function showEventResult(ev){
 }
 function showPendingEvent(){
   const v=E.pendingEventView(s); if(!v) return;
-  track('event_triggered',{event_id:String(v.id),event_category:v.scene||'unknown'});
+  track('event_triggered',{event_id:String(v.id),event_category:v.scene||'unknown',
+    event_rarity:v.rarity==='kUltraRare'?'ultra_rare':v.rarity==='kRare'?'rare':'common'});
   openCard({title:v.name,body:v.line,
     actionsHtml:v.choices.map(c=>'<button class="choice-btn'+(c.available?'':' grey')
       +'" data-act="event-choice" data-arg="'+esc(c.index)+'"'
@@ -7477,7 +7514,7 @@ function showHordeChoice(kind){
 let battleLog='';
 function startBattleView(battle,msg){
   closePanel(); $('overlay-card').classList.remove('open');
-  battleTurns=0;
+  battleTurns=0; battleAttacks=0;
   battleEnemyType=s.battle?(s.battle.human?'human':'zombie_'+s.battle.type):'unknown';
   track('battle_start',{enemy_type:battleEnemyType,depth:s.depth});
   battleLog=msg||'喪屍擋路！';
@@ -7501,7 +7538,9 @@ function renderBattle(){
 }
 function battleEnd(r){
   if(r.win||r.lose||r.fled) track('battle_end',{enemy_type:battleEnemyType||'unknown',
-    result:r.win?'win':r.lose?'lose':'flee',turns:battleTurns});
+    result:r.win?'win':r.lose?'lose':'flee',turns:battleTurns,attacks_count:battleAttacks,
+    kills:(r.win&&battleEnemyType!=='human')?1:0,downs:r.lose?1:0});
+  if(r.lose&&exploreTrip) exploreTripEnd('forced_down','injury');
   if(r.win&&r.settlement){
     const st=r.settlement; feedback('victory');
     let body='打贏了 '+st.enemyName+'，經驗 +'+st.xp
@@ -7770,7 +7809,8 @@ function settleShoot(){
   const g=shootGame; shootGame=null; cancelAnimationFrame(shootRaf);
   const out=E.settleShooting(s,g,Math.random);
   track('shooting_end',{result:out.victory?'win':out.battle?'out_of_ammo':'retreat',
-    hits_bucket:g.hits<=0?'0':g.hits<=3?'1_3':g.hits<=7?'4_7':'8_plus'});
+    hits_bucket:g.hits<=0?'0':g.hits<=3?'1_3':g.hits<=7?'4_7':'8_plus',
+    shots:g.shots||0,hits:g.hits||0,kills:g.kills||0});
   if(g.kind==='horde') track('zombie_wave_end',
     {result:out.victory?'survived':'retreat',duration_bucket:hordeDurationBucket()});
   if(out.victory){ s.battle=null; feedback('victory'); celebrate(g.bestCombo>=5);
@@ -8152,7 +8192,8 @@ function startCatchBall(){ // 丟接球：玩家拋出弧線→少波手邊，�
         msg.textContent='點一下，把球拋給少波！'; } }
     hud();
     if(game.done){ cancelAnimationFrame(raf);
-      const r=E.play(s); if(r.ok) track('pet_play',{play_type:'catch_ball'}); feedback('play');
+      const r=E.play(s); if(r.ok) track('pet_play',{play_type:'catch_ball',balls_thrown:game.thrown,
+        balls_caught:game.caught,balls_perfect:game.perfect,best_streak:game.bestStreak}); feedback('play');
       openPanel('menu','陪玩結束','<p style="font-size:17px;line-height:1.75">'
         +'接住 <b>'+game.caught+' / '+game.thrown+'</b> 球（完美 '+game.perfect
         +'・最高連續 '+game.bestStreak+'）<br>'
@@ -8526,12 +8567,14 @@ function doRest(){ const r=E.rest(s,new Date());
     say(r.ok?r.msg:(r.reason||''),'idle'); if(!r.ok) toast(r.reason); closePanel(); }
   render(); }
 function doSleep(){ const stepsBefore=s.todaySteps,
-    tasksBefore=s.today?s.today.questsCompleted:0;
+    tasksBefore=s.today?s.today.questsCompleted:0,
+    killsBefore=s.today?s.today.kills:0, downsBefore=s.today?s.today.battlesLost:0;
   const r=E.sleep(s,new Date(),Math.random);
   feedback(r.ok?'sleep':'deny');
   if(!r.ok){ toast(r.reason); say(r.reason); render(); return; }
   track('sleep_start',{});
-  track('sleep_settlement',{steps_bucket:stepsBucketOf(stepsBefore),tasks_done:tasksBefore});
+  track('sleep_settlement',{steps_bucket:stepsBucketOf(stepsBefore),tasks_done:tasksBefore,
+    kills:killsBefore,downs:downsBefore});
   closePanel(); showView('home'); say('晚安。明天見。','sleep'); render(); scheduleCloudSync('sleep'); }
 $('btn-wake').onclick=()=>{
   const r=E.wake(s,new Date(),Math.random);
@@ -8552,6 +8595,7 @@ $('btn-out').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.rea
   const r=E.goOut(s,Math.random);
   feedback(r.ok?'step':'deny');
   if(!r.ok){ toast(r.reason); say(r.reason); render(); return; }
+  exploreTripStart();
   const w=E.weatherInfo(s);
   const env=E.PET_DATA.envLines.filter(l=>l.situation===(w.isRain?'kDepartRain':'kDepartCold'));
   say(w.isRain&&env.length?env[Math.floor(Math.random()*env.length)].text:'出門。跟緊我。','walk');
@@ -8560,6 +8604,7 @@ $('btn-out').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.rea
   render(); };
 $('btn-home').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny'); return; }
   const r=E.goHome(s,Math.random);
+  if(r.ok) exploreTripEnd('home_manual','player');
   feedback(r.ok?'home':'deny');
   if(!r.ok){ toast(r.reason); narrate(r.reason); return; }
   showView('home'); say('回家了。今天就到這裡。','idle'); render();
@@ -8593,7 +8638,7 @@ $('btn-atk').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.rea
     feedback('deny'); battleLog=this.dataset.reason; renderBattle(); return; }
   const r=E.battleAttack(s,Math.random); // =步數攻擊唯一路徑
   if(!r.ok){ toast(r.reason); feedback('deny'); battleLog=r.reason; renderBattle(); return; }
-  battleTurns++; battleEnd(r); };
+  battleTurns++; battleAttacks++; battleEnd(r); };
 $('bt-enemy').onclick=()=>{ if(s.battle) $('btn-atk').click(); };
 $('btn-ability').onclick=function(){ if(this.dataset.reason&&s.battle&&s.battle.abilityUsed){
     toast(this.dataset.reason); feedback('deny'); return; }
@@ -8645,6 +8690,7 @@ document.addEventListener('click',e=>{
     case 'open-market': feedback('tap',btn); stopGame(); marketPanel(); break;
     case 'open-quests': feedback('tap',btn); questPanel(); break;
     case 'open-codex': feedback('tap',btn); codexPanel(); break;
+    case 'open-stats': feedback('tap',btn); statsPanel(); break;
     case 'open-map': feedback('tap',btn); mapPanel(); break;
     case 'open-car': feedback('tap',btn); carPanel(); break;
     case 'open-house': feedback('tap',btn); housePanel(); break;
