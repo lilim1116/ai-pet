@@ -6720,7 +6720,7 @@ function renderNow(){
   const now=new Date(), ci=E.cityIndex(s), city=E.ROUTE[ci], w=E.weatherInfo(s);
   $('day-pill').textContent='Day '+s.day;
   $('clock').textContent=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-  $('weather-pill').textContent=w.name+'・'+w.tempName+(w.real?'（真實）':'');
+  $('weather-pill').textContent=w.name+'・'+w.tempName;
   $('top-steps').textContent=s.todaySteps+' 步';
   $('aff-stage').textContent=E.AFFECTION_STAGES[E.affectionStage(s)]+'・Lv'+s.level;
   const stats=[['飽',s.satiety,100],['心',s.mood,100],['力',s.stamina,E.maxStamina(s)],['血',s.hp,E.maxHp(s)]];
