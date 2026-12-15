@@ -381,6 +381,54 @@ img.thumb.silhouette{filter:brightness(0);opacity:.32}
 #home-cat{height:25cqw;bottom:3.7cqw}
 #home-cat2{height:22cqw;bottom:3.7cqw}
 #home-cat3{height:18.5cqw;bottom:2.4cqw}
+
+/* ===== 一屏版面：每頁高度一致、免下滑（頂狀態欄/底版權不動） =====
+   body 鎖 100dvh 不捲；main.view 吃剩餘高度；場景圖區彈性縮放吸收高度差，
+   按鈕/間距微調。長列表面板(sheet/card)維持區內捲動，頁面本身不捲。 */
+html,body{height:100dvh;overflow:hidden}
+body{min-height:0}
+#topbar,#subbar,#routebar,#copyright{flex:none}
+main.view{min-height:0;overflow:hidden}
+#stage{min-height:0}
+#view-explore .ex-head{padding:7px 14px 3px}
+#ex-scene{flex:1 1 auto;min-height:124px;height:auto}
+#ex-walker{height:min(172px,92%)}
+#ex-cat{height:min(76px,44%)}
+#ex-caption{padding:5px 12px 0}
+#chips{padding:7px 12px 2px}
+.chip{padding:4px 2px}
+.chip img{width:38px;height:38px}
+#narrative{margin:7px 12px;padding:9px 12px;min-height:0;max-height:23dvh;flex:0 1 auto;overflow:auto}
+.ex-sub-actions button{padding:8px 4px}
+.actions,.grid2{padding:8px 12px 10px}
+.actions button,.grid2 button{padding:12px 6px}
+#bt-head{padding:8px 14px 2px}
+#bt-scene{flex:1 1 auto;min-height:120px;height:auto}
+#bt-enemy{height:min(226px,96%)}
+#bt-card{margin:8px 12px;padding:8px 12px}
+#shoot-wrap{min-height:0}
+#ex-scene-horde{flex:1 1 auto;min-height:110px;height:auto!important}
+#drive-scene{flex:1 1 auto;min-height:130px;height:auto}
+#narrative-drive{flex:0 1 auto;overflow:auto}
+#walk{gap:10px;padding:18px}
+#walk img{height:min(32dvh,240px)}
+@media (max-height:780px){
+  #subbar{padding-top:4px}#routebar{padding-bottom:5px}
+  .dock-btn{padding:9px 3px;font-size:16px}
+  #quickbar{padding-top:5px}#quickbar button{padding:5px 2px}
+  #dock{padding:6px 12px 8px}
+  .chip img{width:30px;height:30px}
+  .chip .dir{font-size:14px}.chip .nm{font-size:11px}
+  #narrative{font-size:14px;line-height:1.5}
+  .ex-sub-actions button{padding:7px 4px;font-size:14px}
+  .actions button,.grid2 button{padding:10px 6px;font-size:16px}
+  #bt-card{font-size:14px}
+  #btn-wake{padding:13px 44px;font-size:18px}
+  #sleep-panel{gap:8px;padding:10px 22px calc(12px + env(safe-area-inset-bottom))}
+  #walk-steps{font-size:36px}
+  #start-card{padding:14px;padding-right:32%}
+  #btn-start{padding:12px}
+}
 </style></head><body>
 
 <div id="walk"><div class="dim">
