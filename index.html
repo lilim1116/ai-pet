@@ -7427,19 +7427,14 @@ const HOUSE_STAGES=[
  {name:"工作台裝備牆",bg:"house_exquisite_stage2",warmth:120,bright:150,narr:"牆補好了，風不再從縫裡灌進來。"},
  {name:"雙層豪華基地",bg:"house_exquisite_stage3",warmth:225,bright:240,narr:"門關上的聲音，聽起來像家。"}];
 const HOUSE_ROUTE_NODES=[["桃園",282,208],["新竹",278,224],["苗栗",274,240],["台中",270,256],["彰化",267,270],["雲林",265,284],["嘉義",263,298],["台南",261,314]];
-const HOUSE_ANCHORS={50:[18,318,150,104,40],51:[250,360,110,92,30],52:[300,170,100,100,20],
-53:[300,300,70,92,25],54:[36,344,76,92,28],44:[150,104,112,112,10],55:[150,104,112,112,10]};
+/* T-018 逐段擺位：overlay 才疊；suppress=背景已有等價物不另疊（Leo 21:20 定）；redraw 未改圖前不疊 */
+const HOUSE_PLACEMENTS={"0":{"44":[248,138,60,60,10],"51":[262,366,76,76,32],"52":[238,248,74,80,20],"53":[320,260,68,68,26],"54":[326,408,80,84,36],"55":[148,146,80,80,11]},"2":{"51":[330,420,74,74,32]}};
 const HOUSE_FURN_IMG={44:"furniture_44_spring_couplet",50:"furniture_50_bed_mat",
 51:"furniture_51_tool_box",52:"furniture_52_can_shelf",53:"furniture_53_lamp",
 54:"furniture_54_plant",55:"furniture_55_poster"};
 const houseRoomImgs={};
 function houseStageOf(lv){return lv<=1?0:lv===2?1:2;}
-function houseDrawRect(id){let[x,y,w,h,z]=HOUSE_ANCHORS[id];
- if(id===44||id===55){const nw=w*0.72|0,nh=h*0.72|0;x+=(w-nw)/2|0;y+=(h-nh)/2|0;w=nw;h=nh;}
- else if(id===50){const nw=w*0.58|0,nh=h*0.58|0;x+=w-nw-15;y+=h-nh;w=nw;h=nh;}
- else if(id===51){const nw=w*0.70|0,nh=h*0.70|0;x+=(w-nw)/2|0;y+=h-nh;w=nw;h=nh;}
- else if(id===54){y+=16;}
- return[x,y,w,h,z];}
+function houseDrawRect(id,si){const r=(HOUSE_PLACEMENTS[si]||{})[id];return r?r.slice():null;}
 /* T-009 背景解析：同一狀態機供網頁主畫面/面板預覽，實機 LVGL 照同一對應表（見設計說明）。
    裝飾變體整圖未產出前 HOUSE_BG_VARIANTS 為空，自動降級為「段圖＋裝飾疊畫＋光影」。 */
 const HOUSE_BG_VARIANTS={}; /* 未來：{'s2-d0.51.0.53.0.0':'house_bg_s2_lamp'} */
@@ -7469,7 +7464,7 @@ function drawHouseScene(cv,night){
  const BG_CAL={scale:1,ox:0,oy:0};
  const cal=([k,x,y,w,hh,z])=>[k,x*BG_CAL.scale+BG_CAL.ox,y*BG_CAL.scale+BG_CAL.oy,w*BG_CAL.scale,hh*BG_CAL.scale,z];
  const wideMode=!!(cv.parentNode&&cv.parentNode.clientWidth>cv.parentNode.clientHeight*0.95); const list=[cal([wideMode?st.bg.replace('house_exquisite','house_wide'):st.bg,0,0,410,502,0])];
- placed.forEach(id=>{const[x,y,w,hh,z]=houseDrawRect(id);list.push(cal([HOUSE_FURN_IMG[id],x,y,w,hh,z]));});
+ placed.forEach(id=>{const r=houseDrawRect(id,si);if(r)list.push(cal([HOUSE_FURN_IMG[id],r[0],r[1],r[2],r[3],r[4]]));});
  list.sort((a,b)=>a[5]-b[5]);
  const paint=()=>{ if(!cv.isConnected) return; /* T-009 v2: 主畫面 house-bg 不依賴安全屋面板 house-room */
   if(wideMode){if(cv.width!==1200){cv.width=1200;cv.height=900;}cv.classList.add('wide');}else{if(cv.width!==820){cv.width=820;cv.height=1004;}cv.classList.remove('wide');} const ctx=cv.getContext('2d'); ctx.setTransform(cv.width/410,0,0,cv.height/502,0,0); ctx.clearRect(0,0,410,502);
@@ -7671,7 +7666,7 @@ function renderExplore(){
   const cost=E.cellCost(s), avail=E.exploreAvail(s);
   const block=E.pendingBlockReason(s);
   const why=advancing?'正在前進…':s.battle?'戰鬥中':block?E.BLOCK_REASON_TEXT[block]
-    :avail<cost?'步數不足，再走走':'';
+    :avail<E.exploreNextCellSteps(s)?'步數不足，再走走':'';
   setGrey($('btn-advance'),'前進',why);
   const peekWhy=E.tiltPeekDepth===s.depth?'這一格已經窺探過了':'';
   setGrey($('btn-peek'),'窺探前方',peekWhy);
