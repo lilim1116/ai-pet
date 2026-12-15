@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "generated_at": "2026-12-15T09:32:51.497998+00:00",
+    "period": "開服以來累計"
+  },
+  "cards": [
+    {
+      "id": "steps_distribution",
+      "visible": false,
+      "value": null,
+      "unit": "步區間",
+      "detail": "0：29、1_999：23、1000_1999：14、9000_9999：3"
+    },
+    {
+      "id": "top_recipes",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": "料理 Top 3：6：8、2：4、3：4"
+    },
+    {
+      "id": "pets_per_day",
+      "visible": false,
+      "value": null,
+      "unit": "次/天",
+      "detail": "累計摸 126 次／3 天有紀錄"
+    },
+    {
+      "id": "battle_turns",
+      "visible": false,
+      "value": null,
+      "unit": "回合",
+      "detail": "59 場戰鬥，逃跑率 0.0%"
+    },
+    {
+      "id": "horde_survival",
+      "visible": false,
+      "value": null,
+      "unit": "%",
+      "detail": "屍潮 5 次，存活 4 次"
+    },
+    {
+      "id": "top_food",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": "餵食 Top 3：3：16、8：16、5：3"
+    },
+    {
+      "id": "cat_dispatch",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": "派遣 Top 3：qq：4；受驚率 0.0%"
+    },
+    {
+      "id": "city_reached",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": ""
+    },
+    {
+      "id": "ball_miss_rate",
+      "visible": false,
+      "value": null,
+      "unit": "%",
+      "detail": "丟 16 球、接中 16、完美 14（角色：少波）"
+    },
+    {
+      "id": "explore_halfway_home",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": "回家原因分布：player：110、injury：1（共 111 趟）"
+    },
+    {
+      "id": "rare_event_rate",
+      "visible": false,
+      "value": null,
+      "unit": "%",
+      "detail": "事件 30 次，稀有 5 次"
+    },
+    {
+      "id": "shooting_accuracy",
+      "visible": false,
+      "value": null,
+      "unit": "%",
+      "detail": "命中 85／射擊 100"
+    },
+    {
+      "id": "explore_depth",
+      "visible": false,
+      "value": null,
+      "unit": "格",
+      "detail": "111 趟探索，平均移動 1.1 步"
+    },
+    {
+      "id": "loot_achievement",
+      "visible": false,
+      "value": null,
+      "unit": "件區間",
+      "detail": "累計件數分布：10_49：3、1_9：1、50_99：1"
+    },
+    {
+      "id": "letters_unlocked",
+      "visible": false,
+      "value": null,
+      "unit": "封",
+      "detail": "平均解鎖（5 次結算回報，總封數回報均值 0.0）"
+    },
+    {
+      "id": "diary_count",
+      "visible": false,
+      "value": null,
+      "unit": "篇",
+      "detail": "平均篇數（5 次結算回報，角色：少波）"
+    },
+    {
+      "id": "sleep_duration",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": "睡眠時長分布：12h_plus：2、5_6h：1、7_8h：1、8_9h：1"
+    },
+    {
+      "id": "rest_interrupted",
+      "visible": false,
+      "value": null,
+      "unit": "%",
+      "detail": "開始休息 75 次、被打斷 0 次、完成 0 次"
+    }
+  ]
+}
