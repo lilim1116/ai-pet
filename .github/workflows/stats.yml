@@ -1,0 +1,18 @@
+name: stats
+on:
+  schedule: [{cron: "0 18 * * *"}]  # UTC 18:00 = 台北 02:00
+  workflow_dispatch:
+permissions: {contents: write}
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install google-analytics-data
+      - run: python generate_stats.py
+        env: {GA4_SA_KEY_JSON: "${{ secrets.GA4_SA_KEY_JSON }}"}
+      - run: |
+          git config user.name stats-bot; git config user.email stats-bot@users.noreply.github.com
+          git add stats.json && git diff --cached --quiet || git commit -m "stats.json 每日更新" && git push
