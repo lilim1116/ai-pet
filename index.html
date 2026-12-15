@@ -71,7 +71,7 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 .home-cat-extra{position:absolute;object-fit:contain;cursor:pointer;display:none;z-index:2;filter:drop-shadow(0 5px 8px rgba(43,33,24,.35));touch-action:manipulation}
 #home-cat2{left:6%;bottom:3%;height:92px}
 #home-cat3{right:26%;bottom:2%;height:76px}
-#bubble{position:absolute;top:12px;left:14px;max-width:74%;background:rgba(255,250,240,.70);border:2px solid #2b2118;z-index:3;border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.45;pointer-events:none}
+#bubble{position:absolute;top:12px;left:14px;max-width:74%;background:rgba(255,250,240,.55);border:2px solid #2b2118;z-index:3;border-radius:12px;padding:8px 12px;font-size:15px;line-height:1.45;pointer-events:none}
 #steps-line{display:none}
 #dock{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 12px 10px}
 /* 畫面底部版權小字：in-flow 佔一小條、不覆蓋按鈕，pointer-events:none 不擋操作；
@@ -162,9 +162,9 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 #start-scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;opacity:.92;pointer-events:none}
 #start-shaobo{position:absolute;right:14px;bottom:calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));height:min(30dvh,240px);z-index:2;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(43,33,24,.45))}
 #start-card{position:relative;margin:auto 18px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:#fffaf0;border:2px solid #2b2118;border-radius:18px;padding:18px;text-align:center;width:calc(100% - 36px);max-height:62dvh;text-align:left;padding-right:32%;overflow:auto}
-#start-card h1{margin:0 0 4px;font-size:24px}
+#start-card h1{margin:0 0 2px;font-size:21px}
 #start-card .tag{color:#b97a1a;font-weight:700;margin:0 0 10px}
-#start-card p{font-size:14.5px;line-height:1.65;margin:6px 0}
+#start-card p{font-size:13.5px;line-height:1.5;margin:4px 0}
 #btn-start{width:100%;background:#f0a832;border:2px solid #2b2118;border-radius:14px;padding:15px;font-size:19px;font-weight:800;margin-top:10px}
 #start-denied{display:none}#start-diag{text-align:left}
 .sub-btn{width:100%;background:#fffaf0;border:2px solid #2b2118;border-radius:14px;padding:12px;font-size:16px;font-weight:600;margin-top:8px}
