@@ -8,8 +8,10 @@
 - 門檻（>=30 人、>=100 事件）前端不驗算、只認 visible，判斷在產生端。
 
 需環境變數 GA4_SA_KEY_JSON（service account 金鑰，僅放 Actions secret）。
-前置未齊（自訂維度/指標註冊、BigQuery、SA）前，各卡 value 維持 null、
-visible=false；查詢邏輯待前置核對完成後逐卡補上。
+逐卡查詢（2026-12-15 補上）：只用後台實際註冊的 18 維度／21 指標
+（實際註冊清單-20261215.md；先前轉述 19 維度有誤，實為 18）。
+每卡獨立 try：查不到／未註冊／無資料的卡維持 null，不拖垮整份產出。
+--metadata：用 SA 印 Data API 欄位清單（customEvent:*），供核對註冊狀態。
 離線驗證輸出形狀：python3 generate_stats.py --sample
 """
 import json, sys
@@ -64,14 +66,214 @@ def build_output(users, events, card_values=None):
     }
 
 
-def run_report(client, dimensions, metrics):
+def run_report(client, dimensions, metrics, event=None):
     from google.analytics.data_v1beta.types import (DateRange, Dimension,
-        Metric, RunReportRequest)
+        Filter, FilterExpression, Metric, RunReportRequest)
     req = RunReportRequest(property=PROPERTY,
         dimensions=[Dimension(name=d) for d in dimensions],
         metrics=[Metric(name=m) for m in metrics],
         date_ranges=[DateRange(**DATE_RANGE)])
+    if event:
+        req.dimension_filter = FilterExpression(filter=Filter(
+            field_name="eventName",
+            string_filter=Filter.StringFilter(value=event)))
     return client.run_report(req)
+
+
+def rows_of(resp):
+    """-> [([dim...], [float metric...]), ...]"""
+    return [([d.value for d in r.dimension_values],
+             [float(m.value or 0) for m in r.metric_values])
+            for r in resp.rows]
+
+
+def dim_counts(client, dim, event=None):
+    """自訂維度分布 -> [(值, eventCount)] 依量降冪，濾 (not set)。"""
+    resp = run_report(client, [f"customEvent:{dim}"], ["eventCount"], event)
+    out = [(d[0], int(m[0])) for d, m in rows_of(resp)
+           if d[0] not in ("(not set)", "", "(other)")]
+    return sorted(out, key=lambda x: -x[1])
+
+
+def metric_sums(client, metrics, event=None):
+    """自訂指標總和 -> (eventCount, {metric: sum})"""
+    resp = run_report(client, [], ["eventCount"] +
+                      [f"customEvent:{m}" for m in metrics], event)
+    if not resp.rows:
+        return 0, {m: 0.0 for m in metrics}
+    vals = rows_of(resp)[0][1]
+    return int(vals[0]), dict(zip(metrics, vals[1:]))
+
+
+def pct(part, whole):
+    return round(100.0 * part / whole, 1) if whole else None
+
+
+def top_detail(counts, n=3):
+    return "、".join(f"{k}：{v}" for k, v in counts[:n])
+
+
+def card_values(client):
+    """逐卡查詢 -> {card_id: (value, unit, detail)}；查不到的卡不放。"""
+    out = {}
+
+    def put(cid, fn):
+        try:
+            v = fn()
+            if v is not None and v[0] is not None:
+                out[cid] = v
+        except Exception as e:  # 未註冊維度/無資料只跳過該卡
+            print(f"card {cid} skipped: {e}", file=sys.stderr)
+
+    def steps():
+        c = dim_counts(client, "steps_bucket")
+        return (c[0][0], "步區間", top_detail(c, 4)) if c else None
+    put("steps_distribution", steps)
+
+    def recipes():
+        c = dim_counts(client, "recipe_id", "cooking_done")
+        return (c[0][0], "", f"料理 Top 3：{top_detail(c)}") if c else None
+    put("top_recipes", recipes)
+
+    def pets():
+        resp = run_report(client, ["date"], ["eventCount"], "pet_pet")
+        days = [(d[0], int(m[0])) for d, m in rows_of(resp)]
+        total = sum(v for _, v in days)
+        if not days or not total:
+            return None
+        return (round(total / len(days), 1), "次/天",
+                f"累計摸 {total} 次／{len(days)} 天有紀錄")
+    put("pets_per_day", pets)
+
+    def battle():
+        n, s = metric_sums(client, ["turns"], "battle_end")
+        if not n:
+            return None
+        res = dict(dim_counts(client, "result", "battle_end"))
+        flee = pct(res.get("flee", 0), sum(res.values()))
+        return (round(s["turns"] / n, 1), "回合",
+                f"{n} 場戰鬥，逃跑率 {flee}%")
+    put("battle_turns", battle)
+
+    def horde():
+        res = dict(dim_counts(client, "result", "zombie_wave_end"))
+        total = sum(res.values())
+        if not total:
+            return None
+        return (pct(res.get("survived", 0), total), "%",
+                f"屍潮 {total} 次，存活 {res.get('survived', 0)} 次")
+    put("horde_survival", horde)
+
+    def food():
+        c = dim_counts(client, "food_id", "pet_feed")
+        return (c[0][0], "", f"餵食 Top 3：{top_detail(c)}") if c else None
+    put("top_food", food)
+
+    def dispatch():
+        c = dim_counts(client, "cat_id", "cat_dispatched")
+        if not c:
+            return None
+        res = dict(dim_counts(client, "result", "cat_returned"))
+        total = sum(res.values())
+        rate = pct(res.get("startled", 0), total) if total else 0
+        return (c[0][0], "", f"派遣 Top 3：{top_detail(c)}；受驚率 {rate}%")
+    put("cat_dispatch", dispatch)
+
+    def city():
+        c = dict(dim_counts(client, "reached_city", "explore_end"))
+        got = filter_city_rows(list(c.items()))
+        if not got:
+            return None
+        return (got[-1][0], "",
+                "、".join(f"{k}：{v}" for k, v in got))
+    put("city_reached", city)
+
+    def ball():
+        n, s = metric_sums(client,
+            ["balls_thrown", "balls_caught", "balls_perfect"], "pet_play")
+        if not s["balls_thrown"]:
+            return None
+        miss = pct(s["balls_thrown"] - s["balls_caught"], s["balls_thrown"])
+        return (miss, "%",
+                f"丟 {int(s['balls_thrown'])} 球、接中 {int(s['balls_caught'])}"
+                f"、完美 {int(s['balls_perfect'])}（角色：少波）")
+    put("ball_miss_rate", ball)
+
+    def halfway():
+        c = dim_counts(client, "return_reason", "explore_end")
+        total = sum(v for _, v in c)
+        if not c or not total:
+            return None
+        return (c[0][0], "",
+                f"回家原因分布：{top_detail(c, 4)}（共 {total} 趟）")
+    put("explore_halfway_home", halfway)
+
+    def rare():
+        c = dict(dim_counts(client, "event_rarity", "event_triggered"))
+        total = sum(c.values())
+        if not total:
+            return None
+        rare_n = c.get("rare", 0) + c.get("ultra_rare", 0)
+        return (pct(rare_n, total), "%", f"事件 {total} 次，稀有 {rare_n} 次")
+    put("rare_event_rate", rare)
+
+    def shooting():
+        n, s = metric_sums(client, ["shots", "hits"], "shooting_end")
+        if not s["shots"]:
+            return None
+        return (pct(s["hits"], s["shots"]), "%",
+                f"命中 {int(s['hits'])}／射擊 {int(s['shots'])}")
+    put("shooting_accuracy", shooting)
+
+    def depth():
+        n, s = metric_sums(client, ["max_depth", "moves_count"], "explore_end")
+        if not n:
+            return None
+        return (round(s["max_depth"] / n, 1), "格",
+                f"{n} 趟探索，平均移動 {round(s['moves_count'] / n, 1)} 步")
+    put("explore_depth", depth)
+
+    def loot():
+        c = dim_counts(client, "loot_total_bucket", "sleep_settlement")
+        return (c[0][0], "件區間", f"累計件數分布：{top_detail(c, 4)}") if c else None
+    put("loot_achievement", loot)
+
+    def letters():
+        n, s = metric_sums(client, ["letters_unlocked", "letters_total"],
+                           "sleep_settlement")
+        if not n:
+            return None
+        return (round(s["letters_unlocked"] / n, 1), "封",
+                f"平均解鎖（{n} 次結算回報，總封數回報均值 "
+                f"{round(s['letters_total'] / n, 1)}）")
+    put("letters_unlocked", letters)
+
+    def diary():
+        n, s = metric_sums(client, ["diary_count"], "sleep_settlement")
+        if not n:
+            return None
+        return (round(s["diary_count"] / n, 1), "篇",
+                f"平均篇數（{n} 次結算回報，角色：少波）")
+    put("diary_count", diary)
+
+    def sleep():
+        c = dim_counts(client, "sleep_duration_bucket", "wake_up")
+        return (c[0][0], "", f"睡眠時長分布：{top_detail(c, 4)}") if c else None
+    put("sleep_duration", sleep)
+
+    def rest():
+        res = dict(dim_counts(client, "result", "pet_rest"))
+        started = res.get("started", 0)
+        interrupted = res.get("interrupted", 0)
+        base = started or sum(res.values())
+        if not base:
+            return None
+        return (pct(interrupted, base), "%",
+                f"開始休息 {started} 次、被打斷 {interrupted} 次、"
+                f"完成 {res.get('completed', 0)} 次")
+    put("rest_interrupted", rest)
+
+    return out
 
 
 def main():
@@ -97,11 +299,22 @@ def main():
     from google.oauth2 import service_account
     creds = service_account.Credentials.from_service_account_info(json.loads(key))
     client = BetaAnalyticsDataClient(credentials=creds)
+    if "--metadata" in sys.argv:
+        from google.analytics.data_v1beta.types import GetMetadataRequest
+        md = client.get_metadata(GetMetadataRequest(
+            name=f"{PROPERTY}/metadata"))
+        dims = sorted(d.api_name for d in md.dimensions
+                      if d.api_name.startswith("custom"))
+        mets = sorted(m.api_name for m in md.metrics
+                      if m.api_name.startswith("custom"))
+        print(json.dumps({"custom_dimensions": dims,
+                          "custom_metrics": mets},
+                         ensure_ascii=False, indent=2))
+        return 0
     totals = run_report(client, [], ["totalUsers", "eventCount"])
     users = int(totals.rows[0].metric_values[0].value)
     events = int(totals.rows[0].metric_values[1].value)
-    # TODO: 前置四項齊後，依註冊清單逐卡查詢填 card_values
-    out = build_output(users, events)
+    out = build_output(users, events, card_values(client))
     with open("stats.json", "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     print(f"users={users} events={events} gate="
