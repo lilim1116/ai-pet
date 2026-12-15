@@ -6,6 +6,8 @@
 - cards 為清單，每卡只讀 id / visible / value / unit / detail；
   visible=true 且 value 非 null 才顯示 value+unit，detail 缺省用預設文案。
 - 門檻（>=30 人、>=100 事件）前端不驗算、只認 visible，判斷在產生端。
+- visible=false 的卡 value=null、detail/unit 清空（detail 缺省用預設文案），
+  不公開小樣本數字，否則 detail 會繞過門檻（2026-12-15 外包退回 T-002）。
 
 需環境變數 GA4_SA_KEY_JSON（service account 金鑰，僅放 Actions secret）。
 逐卡查詢（2026-12-15 補上）：只用後台實際註冊的 18 維度／21 指標
@@ -50,12 +52,15 @@ def build_output(users, events, card_values=None):
     cards = []
     for cid in CARD_IDS:
         value, unit, detail = card_values.get(cid, (None, "", ""))
+        visible = bool(gate_open and value is not None)
         cards.append({
             "id": cid,
-            "visible": bool(gate_open and value is not None),
-            "value": value if gate_open else None,
-            "unit": unit,
-            "detail": detail,
+            "visible": visible,
+            # visible=false 一律不公開小樣本數字：value=null，
+            # detail（含各卡計數）與 unit 清空，前端 detail 缺省用預設文案。
+            "value": value if visible else None,
+            "unit": unit if visible else "",
+            "detail": detail if visible else "",
         })
     return {
         "meta": {
@@ -285,6 +290,17 @@ def main():
                    for c in out["cards"])
         assert all(c["visible"] is False and c["value"] is None
                    for c in out["cards"])
+        # T-002：門檻未過時 detail 不得洩漏小樣本數字；門檻過了照常顯示
+        sample_values = {"pets_per_day": (3.0, "次/天", "累計摸 7 次／2 天有紀錄")}
+        masked = build_output(users=5, events=10, card_values=sample_values)
+        card = next(c for c in masked["cards"] if c["id"] == "pets_per_day")
+        assert card == {"id": "pets_per_day", "visible": False,
+                        "value": None, "unit": "", "detail": ""}, card
+        shown = build_output(users=MIN_USERS, events=MIN_EVENTS,
+                             card_values=sample_values)
+        card = next(c for c in shown["cards"] if c["id"] == "pets_per_day")
+        assert card["visible"] is True and card["value"] == 3.0
+        assert card["unit"] == "次/天" and "7" in card["detail"], card
         # 舊 band 資料必須被過濾，只留真縣市且照路線順序
         assert filter_city_rows(
             [("band0", 9), ("台南", 2), ("band3", 4), ("桃園", 7),
