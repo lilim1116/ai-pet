@@ -7624,7 +7624,7 @@ function handleAdvanceResult(r){
   else narrate(r.msg||'平安前進一格');
   renderExplore(); render();
 }
-function showEventResult(ev){
+function showEventResult(ev,extra){
   if(!ev||!ev.fired) return;
   feedback('event'); fxRing(document.querySelector('main.view.open'),'#f0a832');
   if(ev.effect){ const good=(ev.effect.grants||[]).some(g=>g.actual>0)||(ev.effect.hpDelta||0)>0;
@@ -7634,6 +7634,7 @@ function showEventResult(ev){
       document.querySelector('main.view.open')),420); }
   if(ev.pending){ showPendingEvent(); return; }
   let body=ev.line||'';
+  if(extra) body+='\n'+extra;
   if(ev.effect&&ev.effect.grants&&ev.effect.grants.length)
     body+='\n得到：'+ev.effect.grants.filter(g=>g.actual>0).map(g=>g.name+' x'+g.actual).join('、');
   if(ev.letter) body+='\n收到一封信。';
@@ -9028,12 +9029,13 @@ document.addEventListener('click',e=>{
       if(!r.ok){ toast(r.reason); feedback('deny',btn); break; }
       feedback(r.outcome==='battle'?'encounter':r.outcome==='event'?'event':'search',btn);
       $('overlay-card').classList.remove('open'); cardOnClose=null;
-      narrate(r.msg);
-      if(r.event) setTimeout(()=>showEventResult(r.event),300);
-      else if(r.battle) startBattleView(r.battle,r.msg);
-      else if(r.codex) openCard({title:r.codex.newFind?'發現新收藏！':'收藏',
+      if(r.event){ const extra=(r.msg||'').split('\n').filter(l=>l&&l!=='翻找時有動靜…').join('\n');
+        setTimeout(()=>showEventResult(r.event,extra),300); }
+      else if(r.battle){ narrate(r.msg); startBattleView(r.battle,r.msg); }
+      else if(r.codex){ narrate(r.msg); openCard({title:r.codex.newFind?'發現新收藏！':'收藏',
         img:A('assets/codex/codex_'+String(r.codex.index+1).padStart(2,'0')+'.png'),
-        body:r.codex.name+'（'+r.codex.foundCount+'/24）\n'+r.codex.lore});
+        body:r.codex.name+'（'+r.codex.foundCount+'/24）\n'+r.codex.lore}); }
+      else narrate(r.msg);
       renderExplore(); render(); break; }
     case 'event-choice': { fxPickChoice(btn,()=>{
         const r=E.resolveEventChoice(s,+arg,Math.random);
