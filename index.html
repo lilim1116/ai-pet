@@ -7320,10 +7320,11 @@ function mapPanel(){ // 底圖不重畫：疊縣市標籤＋路線，未抵達�
       act:'map-node',arg:n.index,label:'未抵達',
       reason:'未抵達'})).join(''));
 }
+const CAR_FILTERS=['none','hue-rotate(-172deg) saturate(1.15) brightness(.92)','hue-rotate(28deg) saturate(1.2) brightness(.8)','hue-rotate(-148deg) saturate(1.05) brightness(1.05)','saturate(.12) brightness(.85)'];
 function carPanel(){
   const car=E.carInfo(s);
   openPanel('car','車庫／開車',
-    '<img src="'+esc(A('assets/drive/car_side.png'))+'" alt="車子" style="width:100%;height:110px;object-fit:cover;object-position:left center;border-radius:12px;background:#cfe0ea">'
+    '<div role="img" aria-label="車子" style="width:100%;height:150px;border-radius:12px;background-color:#cfe0ea;background-image:url(&quot;'+esc(A('assets/drive/car_side.png'))+'&quot;);background-repeat:no-repeat;background-size:800% 100%;background-position:0 0;filter:'+(CAR_FILTERS[s.car.color]||'none')+'"></div>'
    +rowBtn({title:'開車出遊',sub:'',act:'drive-start',
       label:'出發',reason:restingNow()?'休息中':s.sleeping?'睡著了':s.exploring?'回家才能開車':''})
    +'<h3 style="margin:16px 0 4px">車色（目前：'+esc(car.colorName)+'）</h3>'
@@ -8082,9 +8083,7 @@ function startDriveView(destNode,arrival){
   $('drive-sub').textContent=E.carInfo(s).colorName+'・往南的路還很長';
   $('drive-bg').style.backgroundImage='url("'+A('assets/drive/drive_bg_band'+(destNode%4+1)+'.png')+'")';
   $('drive-car').style.backgroundImage='url("'+A('assets/drive/car_side.png')+'")';
-  const hues=[0,0,80,-30,180];
-  $('drive-car').style.filter='hue-rotate('+(hues[s.car.color]||0)+'deg)'
-    +(s.car.color===1?' brightness(.45)':'');
+  $('drive-car').style.filter=CAR_FILTERS[s.car.color]||'none';
   $('drive-sign').src=A('assets/drive/sign_'+CITIES[destNode]+'.png');
   $('narrative-drive').textContent=arrival
     ?'路牌出現了：'+county+'。少波把車停好，深吸一口氣。'
