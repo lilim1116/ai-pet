@@ -7326,7 +7326,7 @@ function mapPanel(){ // 底圖不重畫：疊縣市標籤＋路線，未抵達�
       reason:'未抵達'})).join(''));
 }
 const CAR_FILTERS=['none','hue-rotate(-172deg) saturate(1.15) brightness(.92)','hue-rotate(28deg) saturate(1.2) brightness(.8)','hue-rotate(-148deg) saturate(1.05) brightness(1.05)','saturate(.12) brightness(.85)'];
-const CAR_DECO_POS=[[52,96,58],[62,150,26],[200,132,30],[168,150,14],[108,172,46],[24,128,36],[18,158,36]];
+const CAR_DECO_POS=[[90,72,76],[68,138,40],[198,146,46],[160,154,24],[120,180,46],[28,114,46],[12,150,36]];
 function carDecoOverlay(){ return E.carInfo(s).decos.map((d,i)=>d.unlocked
   ?'<img src="'+esc(A('assets/drive/car_deco_'+(i+1)+'.png'))+'" alt="'+esc(d.name)+'" style="position:absolute;left:'+(CAR_DECO_POS[i][0]/256*100)+'%;top:'+((CAR_DECO_POS[i][1]-80)/160*100)+'%;width:'+(CAR_DECO_POS[i][2]/256*100)+'%;pointer-events:none">':'').join(''); }
 function carPanel(){
