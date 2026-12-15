@@ -7394,7 +7394,7 @@ function drawHouseScene(cv,night){
  const list=[[st.bg,0,0,410,502,0]];
  placed.forEach(id=>{const[x,y,w,hh,z]=houseDrawRect(id);list.push([HOUSE_FURN_IMG[id],x,y,w,hh,z]);});
  list.sort((a,b)=>a[5]-b[5]);
- const paint=()=>{ if(!document.getElementById('house-room')) return;
+ const paint=()=>{ if(!cv.isConnected) return; /* T-009 v2: 主畫面 house-bg 不依賴安全屋面板 house-room */
   const ctx=cv.getContext('2d'); ctx.clearRect(0,0,410,502);
   list.forEach(([k,x,y,w,hh])=>{const im=houseRoomImgs[k]; if(im&&im.complete&&im.naturalWidth) ctx.drawImage(im,x,y,w,hh);});
   if(si===2){ // 第三段台灣南下路線：走過縣市亮起（visited 0..8）
