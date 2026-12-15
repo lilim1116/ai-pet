@@ -18,7 +18,7 @@ import json, sys
 from datetime import datetime, timezone
 
 PROPERTY = "properties/569384411"
-DATE_RANGE = {"startDate": "2025-01-01", "endDate": "today"}
+DATE_RANGE = {"start_date": "2025-01-01", "end_date": "today"}
 MIN_USERS, MIN_EVENTS = 30, 100
 PERIOD = "開服以來累計"
 
