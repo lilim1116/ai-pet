@@ -5207,6 +5207,34 @@ global.AI_PET_FIREBASE_CONFIG = {
   var queue = [];        // 初始化完成前的事件先排隊（上限 100）
   var logEventFn = null; // 就緒後指向 gtag('event', ...)
   var failed = false;
+  // 玩家可在「設定」關掉統計：讀同一份 prefs（ai-pet-web-prefs-v1 的 analytics 欄），
+  // false = 不送。analytics 比主程式 prefs 早載入，所以自己讀 localStorage。
+  var PREFS_KEY = 'ai-pet-web-prefs-v1';
+  var initialized = false;
+  function readEnabled() {
+    try { var p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+      return p.analytics !== false; } catch (e) { return true; }
+  }
+  var enabled = readEnabled();
+  function currentMid() {
+    var cfg = window.AI_PET_FIREBASE_CONFIG;
+    return (cfg && cfg.measurementId) || MEASUREMENT_ID;
+  }
+  // 關掉時刪 GA 的 _ga／_ga_* cookie（GitHub Pages 網域下）
+  function clearGaCookies() {
+    try {
+      var host = location.hostname, parts = host.split('.'), domains = ['', host];
+      for (var i = 1; i < parts.length - 1; i++) domains.push('.' + parts.slice(i).join('.'));
+      document.cookie.split(';').forEach(function (c) {
+        var name = c.split('=')[0].trim();
+        if (name !== '_ga' && name.indexOf('_ga_') !== 0) return;
+        domains.forEach(function (d) {
+          document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' +
+            (d ? '; domain=' + d : '');
+        });
+      });
+    } catch (e) { /* no-op */ }
+  }
   var state = { mid: '', script: 'pending', sent: [] }; // debug 診斷用
   var context = { day: 0, level: 0, app_version: '', logged_in: 0, character_id: 'shaobo' };
   var debug = /[?&]debug_analytics=1/.test(location.search);
@@ -5261,6 +5289,7 @@ global.AI_PET_FIREBASE_CONFIG = {
 
   function track(name, params) {
     try {
+      if (!enabled) return;
       if (!ALLOWED_EVENTS[name]) return;
       var p = clean(params);
       p.day = context.day; p.level = context.level;
@@ -5304,9 +5333,12 @@ global.AI_PET_FIREBASE_CONFIG = {
   }
 
   function init() {
+    if (!enabled || initialized) return;
+    initialized = true;
     try {
       var cfg = window.AI_PET_FIREBASE_CONFIG;
-      var mid = (cfg && cfg.measurementId) || MEASUREMENT_ID;
+      var mid = currentMid();
+      window['ga-disable-' + mid] = false;
       state.mid = mid;
       // dataLayer 佇列：gtag.js 載入前推的指令會依序被消化，
       // 所以先接上 logEventFn 沖掉排隊事件，不必等 script onload。
@@ -5353,7 +5385,32 @@ global.AI_PET_FIREBASE_CONFIG = {
     track('error_occurred', { error_code: 'window_error', context: 'global' });
   });
 
+  // 設定頁開關：關＝停送、擋 gtag、清 cookie；開＝恢復（沒初始化過就現在初始化）
+  function setEnabled(on) {
+    on = !!on;
+    var mid = currentMid();
+    enabled = on;
+    if (!on) {
+      window['ga-disable-' + mid] = true; // gtag 官方停用旗標：之後連 cookieless ping 也不送
+      try { if (window.gtag) window.gtag('consent', 'update', { analytics_storage: 'denied' }); }
+      catch (e) { /* no-op */ }
+      logEventFn = null; queue = [];
+      clearGaCookies();
+    } else {
+      window['ga-disable-' + mid] = false;
+      if (!initialized) { failed = false; init(); }
+      else if (!failed && window.gtag) {
+        try { window.gtag('consent', 'update', { analytics_storage: 'granted' }); }
+        catch (e) { /* no-op */ }
+        logEventFn = function (name, params) { window.gtag('event', name, params); };
+      }
+    }
+    renderDebug();
+  }
+  function isEnabled() { return enabled; }
+
   window.PetAnalytics = { track: track, setContext: setContext, stepsBucket: stepsBucket,
+    setEnabled: setEnabled, isEnabled: isEnabled,
     lootTotalBucket: lootTotalBucket, sleepDurationBucket: sleepDurationBucket,
     // 測試 seam：讀初始化前排隊中的事件（唯讀副本），驗白名單/參數組裝
     _pending: function () { return queue.slice(); },
@@ -5362,7 +5419,8 @@ global.AI_PET_FIREBASE_CONFIG = {
   // 立即初始化（2026-12-13 DebugView 空排查：拿掉 idle 延後這個變數，
   // script 本來就 async 不擋首屏；init 同步推 js/config/page_view 進
   // dataLayer，gtag.js 載入後依序消化並送 collect）。
-  init();
+  if (enabled) init();
+  else { window['ga-disable-' + currentMid()] = true; clearGaCookies(); }
 })();
 
 </script>
@@ -6077,7 +6135,7 @@ const BANDS=[['騎樓與站牌帶','騎樓下很安靜，只有風吹動招牌�
 const CAT_LABEL={food:'食物',catfood:'貓食',material:'材料',medical:'醫療',ammo:'彈藥',equipment:'裝備',decor:'裝飾'};
 let started=false, curView='home', curSpot=-1, advancing=false, panelKind='', bagFilter='all', codexTab='items';
 let weatherSource='模擬天氣', weatherBusy=false;
-const prefs={sound:true,vibrate:true,companionCat:false}; // 天氣無開關：預設直串真實天氣
+const prefs={sound:true,vibrate:true,companionCat:false,analytics:true}; // 天氣無開關：預設直串真實天氣
 try{ Object.assign(prefs,JSON.parse(localStorage.getItem('ai-pet-web-prefs-v1')||'{}')); }catch(e){}
 delete prefs.weather; // 舊存檔天氣開關遷移：忽略舊值，一律自動真實天氣
 function savePrefs(){ try{ localStorage.setItem('ai-pet-web-prefs-v1',JSON.stringify(prefs)); }catch(e){} }
@@ -6960,13 +7018,16 @@ function renderSettings(){
      act:'toggle-vibrate',label:prefs.vibrate?'開':'關'})
   +(joinedCats().length?rowBtn({title:'主畫面同伴貓',sub:'關掉只隱藏常駐貓',
      act:'toggle-cat',label:prefs.companionCat?'開':'關'}):'')
+  +rowBtn({title:'使用統計（GA）',sub:'關掉後不再送出任何統計',
+     act:'toggle-analytics',label:prefs.analytics!==false?'開':'關'})
   +'<p class="note">'+esc(diagText())+'</p>'
   +'<h3 style="margin:16px 0 4px">隱私說明</h3>'
   +'<p class="note">定位（GPS）只在這支手機上把走的距離換算成步數，不會上傳，也不會存進紀錄。</p>'
   +'<p class="note">步數存在這支手機；有開雲端同步時，步數會跟著遊戲紀錄一起同步，定位不會。</p>'
   +'<p class="note">雲端同步是選配，不開也能玩；開了也只同步遊戲紀錄，不含定位和健康原始資料。</p>'
   +'<p class="note">天氣查的是遊戲裡少波所在縣市的座標，不是你的位置。</p>'
-  +'<p class="note">遊戲會送匿名使用統計（GA），只記遊戲裡的行為（例如第幾天、探索到哪），不含個資、定位（GPS）和健康原始資料，步數只送區間。</p>'
+  +'<p class="note">遊戲預設會送使用統計（Google Analytics），記遊戲裡的行為（例如第幾天、探索到哪）和裝置類型；不送名字、Email、GPS 定位或健康原始資料，步數只送區間。</p>'
+  +'<p class="note">Google 收統計時會從連線的 IP 推出大概在哪個城市，也會在瀏覽器存一個隨機編號的 cookie。不想被統計，可以在上方「使用統計（GA）」關掉，關掉後就不再送出，cookie 也會清掉。</p>'
   +'<p class="note">想刪紀錄：本機紀錄在選單「存檔」裡，每格都有「刪除」；'
   +'雲端紀錄在「存檔」頁登入後，按「刪除雲端紀錄」。</p>'
   +'<h3 style="margin:16px 0 4px">版權</h3>'
@@ -9120,6 +9181,9 @@ document.addEventListener('click',e=>{
     case 'toggle-sound': prefs.sound=!prefs.sound; savePrefs();
       if(prefs.sound) feedback('pet',btn); refreshPanel(); break;
     case 'toggle-vibrate': prefs.vibrate=!prefs.vibrate; savePrefs();
+      feedback('tap',btn); refreshPanel(); break;
+    case 'toggle-analytics': prefs.analytics=prefs.analytics===false; savePrefs();
+      if(window.PetAnalytics&&PetAnalytics.setEnabled) PetAnalytics.setEnabled(prefs.analytics);
       feedback('tap',btn); refreshPanel(); break;
     case 'toggle-cat': prefs.companionCat=!prefs.companionCat; savePrefs();
       feedback('pet',btn); refreshPanel(); render(); break;
