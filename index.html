@@ -7358,8 +7358,8 @@ const HOUSE_STAGES=[
  {name:"工作台裝備牆",bg:"house_exquisite_stage2",warmth:120,bright:150,narr:"牆補好了，風不再從縫裡灌進來。"},
  {name:"雙層豪華基地",bg:"house_exquisite_stage3",warmth:225,bright:240,narr:"門關上的聲音，聽起來像家。"}];
 const HOUSE_ROUTE_NODES=[["桃園",282,208],["新竹",278,224],["苗栗",274,240],["台中",270,256],["彰化",267,270],["雲林",265,284],["嘉義",263,298],["台南",261,314]];
-const HOUSE_ANCHORS={50:[18,318,150,104,40],51:[262,252,132,110,30],52:[282,128,112,112,20],
-53:[22,150,84,112,25],54:[30,238,76,92,28],44:[150,104,112,112,10],55:[150,104,112,112,10]};
+const HOUSE_ANCHORS={50:[18,318,150,104,40],51:[250,360,110,92,30],52:[300,170,100,100,20],
+53:[300,300,70,92,25],54:[36,344,76,92,28],44:[150,104,112,112,10],55:[150,104,112,112,10]};
 const HOUSE_FURN_IMG={44:"furniture_44_spring_couplet",50:"furniture_50_bed_mat",
 51:"furniture_51_tool_box",52:"furniture_52_can_shelf",53:"furniture_53_lamp",
 54:"furniture_54_plant",55:"furniture_55_poster"};
@@ -7437,8 +7437,7 @@ function housePanel(){
   const decors=E.bagList(s).filter(i=>i.cat==='decor');
   const bgNow=resolveHouseBg(h);
   openPanel('house','安全屋',
-    '<p class="note">主畫面背景就是這間房：升級、放／取裝飾會即時換背景。下面是預覽。</p>'
-   +'<canvas id="house-room" width="410" height="502" style="width:100%;max-width:410px;aspect-ratio:410/502;display:block;margin:0 auto;border-radius:6px;background:#000"></canvas>'
+    '<p class="note">主畫面背景就是這間房：升級、放／取裝飾會即時疊畫到主畫面背景。</p>'
    +'<div class="row"><div class="grow"><b>Lv'+h.level+'・'+HOUSE_STAGES[houseStageOf(h.level)].name+'</b><br><span class="note">「'+HOUSE_STAGES[houseStageOf(h.level)].narr+'」</span></div></div>'
    +'<div class="stat-line"><span class="lb">清潔度</span><span class="bar green"><i style="width:'
     +h.cleanliness+'%"></i></span><b>'+Math.round(h.cleanliness)+'</b></div>'
@@ -7459,7 +7458,6 @@ function housePanel(){
    +(decors.length?'<h3 style="margin:16px 0 4px">背包裡的裝飾</h3>'
       +decors.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,act:'decor-place',
         arg:i.id,label:'放上去',reason:restingNow()?'休息中':s.exploring?'回家才能放裝飾':''})).join(''):''));
-  drawHouseRoom();
 }
 function lettersPanel(){ // 書信＝探索撿到的別人故事，與少波自己的日記分開
   const sets=['撿到的日記','情書','郵差的信'];
