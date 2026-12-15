@@ -1260,7 +1260,7 @@ function newState(now){
     partnerConfirmed:false, blessCount:0, injured:false, exhausted:false, weakened:false,
     bag:{5:2,1:2,3:2,10:3,20:1}, carried:{}, cats:defaultCats(), // 開局種子照實機
     exploring:false, depth:0, spots:[], spotCells:{}, spotCellKey:-1, noise:0, scouted:false, hordeMinDepth:0,
-    exploreRemainder:0, tiltPeekDepth:-1, bestDepth:0, walkingHome:null,
+    exploreRemainder:0, exploreStepBase:null, tiltPeekDepth:-1, bestDepth:0, walkingHome:null,
     hordeToday:false, homeEventToday:0, petCountToday:0, moodInteractToday:0, restUntil:0,
     searchDayKey:dateKey(now), searchByDepth:{}, searchDayNum:1, sleeping:false,
     lastTickAt: now.getTime(), hourOfDay: now.getHours(), log:[],
@@ -1647,7 +1647,15 @@ function mapInfo(s){ const node = cityIndex(s);
     nodes: DATA.routeNodes.map((n,i)=>({ index:i, county:n.county, atMeters:n.at_meters,
       localFood:n.local_food, recipeId:n.recipe_id, reached: i <= node,
       current: i === node, reason: i <= node ? '' : '未抵達' })) }; }
-function exploreAvail(s){ return Math.max(0, s.todaySteps - s.exploreSpent); }
+function ensureExploreBase(s){ // 里程碑基準遷移：舊存檔以 todaySteps-remainder 初始化
+  if (typeof s.exploreStepBase !== 'number' || !isFinite(s.exploreStepBase))
+    s.exploreStepBase = Math.max(0, (s.todaySteps||0) - (s.exploreRemainder||0));
+  if (s.exploreStepBase > s.todaySteps) s.exploreStepBase = s.todaySteps;
+  if (s.exploreStepBase < 0) s.exploreStepBase = 0;
+  return s.exploreStepBase; }
+function exploreProgress(s){ ensureExploreBase(s);
+  return Math.max(0, s.todaySteps - s.exploreStepBase); } // 自出門/上次前進起的新步數
+function exploreAvail(s){ return exploreProgress(s); }
 function battleAvail(s){ return Math.max(0, s.todaySteps - s.battleSpent); }
 function cellCost(s){ // CurrentExploreCellCost：體力<=20→100、飽食<=25→75、料理折扣封頂30%最低20
   let cost = 50;
@@ -1948,7 +1956,7 @@ function noteDate(s, now){ // 真實日期向前跳才歸零，倒退不歸零�
   const k = dateKey(now);
   if (k <= s.dateKey){ if (k < s.dateKey) s.dateKey = k; return false; }
   const prev = s.dateKey; s.dateKey = k;
-  s.todaySteps = 0; s.exploreSpent = 0; s.battleSpent = 0;
+  s.todaySteps = 0; s.exploreSpent = 0; s.battleSpent = 0; s.exploreStepBase = 0;
   s.today = { steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 };
   resetDailyCapsOnce(s, true, prev);
   s.quests.forEach(q => { if (!q.completed) q.progress = 0; });
@@ -3025,7 +3033,7 @@ function goOut(s, rng){
   if (block) return { ok:false, reason:BLOCK_REASON_TEXT[block] };
   s.exploring = true; s.depth = 0; s.noise = 0; s.scouted = false;
   ensureDayLog(s).wentOut++;
-  s.hordeMinDepth = 0; s.exploreRemainder = 0; s.tiltPeekDepth = -1;
+  s.hordeMinDepth = 0; s.exploreRemainder = 0; s.exploreStepBase = s.todaySteps; s.tiltPeekDepth = -1;
   s.carried = {}; ensureSpots(s, rng);
   return { ok:true, msg:'出門探索' };
 }
@@ -3084,8 +3092,8 @@ function rollCell(s, rng){ // Exploration::RollCell（順序照正本）
   }
   return { kind:'calm' };
 }
-function exploreNextCellSteps(s){ // explore_next_cell_steps：只補 remainder 差額
-  const missing = cellCost(s) - (s.exploreRemainder || 0);
+function exploreNextCellSteps(s){ // 里程碑：還差幾步新步數滿一格
+  const missing = cellCost(s) - exploreProgress(s);
   return missing > 0 ? missing : 0; }
 function advance(s, rng){ // AdvanceExploreOneCell：前進鈕只補差額、恰一格
   const rb = restBlock(s); if (rb) return rb;
@@ -3100,10 +3108,10 @@ function advance(s, rng){ // AdvanceExploreOneCell：前進鈕只補差額、恰
   if (s.weather.type === 4 && s.depth >= 4)
     return { ok:false, reason:'颱風太強，深入不了（先回家或等天氣）' };
   const cost = cellCost(s), needed = exploreNextCellSteps(s);
-  if (exploreAvail(s) < needed)
-    return { ok:false, reason:'步數不足，再走走',
-      missing:needed - exploreAvail(s), cost, needed };
-  s.exploreSpent += needed; s.exploreRemainder = 0; // remainder 已在餵入時記帳
+  if (needed > 0)
+    return { ok:false, reason:'步數不足，再走走', missing:needed, cost, needed };
+  ensureExploreBase(s); s.exploreStepBase += cost; // 基準前移一格，超出部分累積下一格
+  s.exploreSpent += cost; s.exploreRemainder = exploreProgress(s); // 相容欄位同步
   return advanceCell(s, rng, cost);
 }
 function advanceCell(s, rng, cost){ // 已付清一格成本後推進（深度+1 再擲格）
@@ -3194,16 +3202,12 @@ function feedExploreSteps(s, n, rng){ // FeedSteps 探索段：chunk 餵入即�
   }
   if (!s.exploring || s.battle || pendingBlockReason(s)) return results;
   if (s.weather.type === 4 && s.depth >= 4) return results; // 颱風擋步不記帳
-  let left = n;
+  ensureExploreBase(s);
   while (s.exploring && !pendingBlockReason(s) && !s.battle && !s.walkingHome){
     const cost = cellCost(s);
-    if (s.exploreRemainder < cost){
-      if (left <= 0) break;
-      const chunk = Math.min(left, cost - s.exploreRemainder);
-      left -= chunk; s.exploreSpent += chunk; s.exploreRemainder += chunk;
-      if (s.exploreRemainder < cost) break; // 未滿一格：remainder 已記帳保留
-    }
-    s.exploreRemainder -= cost;
+    if (exploreProgress(s) < cost){ s.exploreRemainder = exploreProgress(s); break; }
+    s.exploreStepBase += cost; s.exploreSpent += cost;
+    s.exploreRemainder = exploreProgress(s);
     results.push(advanceCell(s, rng, cost));
     if (s.weather.type === 4 && s.depth >= 4) break;
   }
@@ -4045,7 +4049,7 @@ function nightSettlement(s, now, rng){
   s.weather.type = weatherFor(s.day, cityIndex(s));
   s.weather.tempBand = temperatureFor(s.day, s.weather.type);
   if (s.weather.type === 4) s.weather.typhoonSeen = true;
-  s.todaySteps = 0; s.exploreSpent = 0; s.battleSpent = 0;
+  s.todaySteps = 0; s.exploreSpent = 0; s.battleSpent = 0; s.exploreStepBase = 0;
   s.today = { steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 };
   s.searchDayNum = s.day; s.searchByDepth = {}; s.spotCells = {}; s.spotCellKey = -1; s.spots = [];
   generateQuestsForDay(s, s.day);
@@ -7666,7 +7670,7 @@ function renderExplore(){
   const cost=E.cellCost(s), avail=E.exploreAvail(s);
   const block=E.pendingBlockReason(s);
   const why=advancing?'正在前進…':s.battle?'戰鬥中':block?E.BLOCK_REASON_TEXT[block]
-    :avail<E.exploreNextCellSteps(s)?'步數不足，再走走':'';
+    :E.exploreNextCellSteps(s)>0?'步數不足，再走走':'';
   setGrey($('btn-advance'),'前進',why);
   const peekWhy=E.tiltPeekDepth===s.depth?'這一格已經窺探過了':'';
   setGrey($('btn-peek'),'窺探前方',peekWhy);
