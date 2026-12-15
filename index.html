@@ -181,7 +181,7 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 #drive-scene{position:relative;height:300px;overflow:hidden;flex:none;background:#cfe0ea}
 #drive-bg{position:absolute;inset:0;background-repeat:repeat-x;background-size:auto 100%;animation:driveBg 1.1s linear infinite}
 @keyframes driveBg{from{background-position-x:0}to{background-position-x:-410px}}
-#drive-car{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:250px;height:125px}#drive-car-bg{position:absolute;inset:0;background-repeat:no-repeat;background-size:800% 100%;animation:carFrames .8s steps(7) infinite}#drive-decos{position:absolute;inset:0;pointer-events:none}
+#drive-car{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:260px;height:161px}#drive-car-bg{position:absolute;inset:0;background-repeat:no-repeat;background-size:800% 161.3%;background-position-y:82%;animation:carFrames .8s steps(7) infinite}#drive-decos{position:absolute;inset:0;pointer-events:none}
 @keyframes carFrames{from{background-position-x:0%}to{background-position-x:100%}}
 #drive-sign{position:absolute;right:16px;top:18px;height:118px;object-fit:contain}
 .game-stage{background:#f7efdb;border:2px solid #2b2118;border-radius:14px;padding:16px;margin:10px 0;text-align:center;min-height:150px;position:relative;overflow:hidden;touch-action:none}
@@ -7323,11 +7323,11 @@ function mapPanel(){ // 底圖不重畫：疊縣市標籤＋路線，未抵達�
 const CAR_FILTERS=['none','hue-rotate(-172deg) saturate(1.15) brightness(.92)','hue-rotate(28deg) saturate(1.2) brightness(.8)','hue-rotate(-148deg) saturate(1.05) brightness(1.05)','saturate(.12) brightness(.85)'];
 const CAR_DECO_POS=[[52,96,58],[62,150,26],[200,132,30],[168,150,14],[108,172,46],[24,128,36],[18,158,36]];
 function carDecoOverlay(){ return E.carInfo(s).decos.map((d,i)=>d.unlocked
-  ?'<img src="'+esc(A('assets/drive/car_deco_'+(i+1)+'.png'))+'" alt="'+esc(d.name)+'" style="position:absolute;left:'+(CAR_DECO_POS[i][0]/256*100)+'%;top:'+(CAR_DECO_POS[i][1]/256*100)+'%;width:'+(CAR_DECO_POS[i][2]/256*100)+'%;pointer-events:none">':'').join(''); }
+  ?'<img src="'+esc(A('assets/drive/car_deco_'+(i+1)+'.png'))+'" alt="'+esc(d.name)+'" style="position:absolute;left:'+(CAR_DECO_POS[i][0]/256*100)+'%;top:'+((CAR_DECO_POS[i][1]-80)/160*100)+'%;width:'+(CAR_DECO_POS[i][2]/256*100)+'%;pointer-events:none">':'').join(''); }
 function carPanel(){
   const car=E.carInfo(s);
   openPanel('car','車庫／開車',
-    '<div role="img" aria-label="車子" style="position:relative;width:100%;height:150px;border-radius:12px;background-color:#cfe0ea;overflow:hidden"><div style="position:absolute;inset:0;background-image:url(&quot;'+esc(A('assets/drive/car_side.png'))+'&quot;);background-repeat:no-repeat;background-size:800% 100%;background-position:0 0;filter:'+(CAR_FILTERS[s.car.color]||'none')+'"></div>'+carDecoOverlay()+'</div>'
+    '<div style="border-radius:12px;background-color:#cfe0ea;padding:6px 0"><div role="img" aria-label="車子" style="position:relative;width:min(440px,94%);aspect-ratio:1.613;margin:0 auto;overflow:hidden"><div style="position:absolute;inset:0;background-image:url(&quot;'+esc(A('assets/drive/car_side.png'))+'&quot;);background-repeat:no-repeat;background-size:800% 161.3%;background-position:0% 82%;filter:'+(CAR_FILTERS[s.car.color]||'none')+'"></div>'+carDecoOverlay()+'</div></div>'
    +rowBtn({title:'開車出遊',sub:'',act:'drive-start',
       label:'出發',reason:restingNow()?'休息中':s.sleeping?'睡著了':s.exploring?'回家才能開車':''})
    +'<h3 style="margin:16px 0 4px">車色（目前：'+esc(car.colorName)+'）</h3>'
