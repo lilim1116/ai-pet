@@ -7152,6 +7152,16 @@ function renderSettings(){
 }
 /* ===== 存檔與備份面板（多格/備份/主畫面引導/雲端選配） ===== */
 let pendingConfirm=null, pendingImport=null, rescueCodeShown='', cloudMsg='';
+let cloudSyncState={phase:'idle',msg:'',at:0}; // idle|syncing|done|fail|conflict，存檔面板頂部與 toast 共用
+function cloudSyncStateText(){
+  if(cloudSyncState.phase==='syncing') return '同步中…';
+  if(cloudSyncState.phase==='done') return '同步完成'
+    +(cloudSyncState.at?'（'+new Date(cloudSyncState.at).toLocaleString('zh-TW')+'）':'')
+    +(cloudSyncState.msg?'・'+cloudSyncState.msg:'');
+  if(cloudSyncState.phase==='conflict') return '同步待處理：'+(cloudSyncState.msg||'兩邊都有新進度，請選保留哪一份。');
+  if(cloudSyncState.phase==='fail') return '同步失敗：'+(cloudSyncState.msg||'紀錄先存在手機，之後會再試。');
+  return '';
+}
 let deferredInstall=null;
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredInstall=e;
   if(panelKind==='saves') savesPanel(); });
@@ -7190,7 +7200,8 @@ function cloudHtml(){
   const st=cloud.status(), conf=cloud.getConflict();
   let html='<h3 style="margin:16px 0 4px">雲端同步（選配）</h3>'
     +'<p class="note">'+esc(st.text)+'雲端只跟目前這一格同步，其他格切過去才會同步。</p>'
-    +(cloudMsg?'<p class="note"><b>'+esc(cloudMsg)+'</b></p>':'');
+    +(cloudSyncStateText()?'<p class="note"><b>'+esc(cloudSyncStateText())+'</b></p>':'')
+    +(cloudMsg&&cloudMsg!==cloudSyncState.msg?'<p class="note"><b>'+esc(cloudMsg)+'</b></p>':'');
   if(conf){
     html+='<p class="note"><b>兩邊都有新進度，請選保留哪一份：</b><br>'
       +'這台手機：'+esc(SM.summaryText(SM.summarize(conf.localState)))+'<br>'
@@ -7227,6 +7238,9 @@ function savesPanel(){
   if(loadedSave.notice) html+='<p class="note"><b>'+esc(loadedSave.notice)+'</b></p>';
   if(saveErrorMsg) html+='<p class="note"><b>'+esc(saveErrorMsg)+'</b></p>';
   html+='<p class="note">紀錄自動存在這支手機，共 3 格。切換、覆蓋、刪除前都會先讓你確認。</p>';
+  { const cst=cloud.status();
+    html+='<p class="note"><b>雲端同步：</b>'+esc(cst.text)
+      +(cloudSyncStateText()?'<br><b>'+esc(cloudSyncStateText())+'</b>':'')+'</p>'; }
   slots.forEach(sl=>{
     const n=sl.index+1;
     html+='<div class="row"><div class="grow"><b>第 '+n+' 格'+(sl.active?'（使用中）':'')+'</b><br>'
@@ -7315,9 +7329,14 @@ function doCloudSync(reason,manual){
     if(manual){ cloudMsg=cloud.status().text; savesPanel(); }
     return Promise.resolve(null);
   }
+  cloudSyncState={phase:'syncing',msg:'',at:Date.now()};
+  if(panelKind==='saves') savesPanel();
+  const notify=manual||reason==='open'||reason==='sign-in'||reason==='rescue';
   return cloud.syncNow(store.activeIndex(),s,reason).then(r=>{
     if(!r) return r;
     cloudMsg=r.msg||'';
+    cloudSyncState={phase:r.conflict?'conflict':r.ok?'done':'fail',msg:cloudMsg,at:Date.now()};
+    if(notify||r.conflict) toast(cloudSyncStateText());
     track('cloud_sync',{result:r.ok?'success':'fail',
       direction:r.action==='pull'?'download':r.action==='push'?'upload':'none'});
     if(r.action==='pull'&&r.state){ applyState(r.state,r.msg); store.markBackup(new Date()); }
@@ -7328,6 +7347,8 @@ function doCloudSync(reason,manual){
     return r;
   }).catch(()=>{ track('cloud_sync',{result:'fail',direction:'none'});
     cloudMsg='同步失敗，紀錄先存在手機，之後會再試。';
+    cloudSyncState={phase:'fail',msg:cloudMsg,at:Date.now()};
+    if(notify) toast(cloudSyncStateText());
     if(panelKind==='saves') savesPanel(); });
 }
 
@@ -9482,8 +9503,17 @@ if(window.NativeBridge&&NativeBridge.isNative()){
   if(loadedSave.notice) setTimeout(()=>toast(loadedSave.notice),600);
   if(saveErrorMsg) setTimeout(()=>toast(saveErrorMsg),1200);
   cloud.initExisting().then(()=>{ syncAnalyticsContext();
-    if(cloud.enabled()&&cloud.user()) doCloudSync('open',false); })
-    .catch(()=>{});
+    if(cloud.enabled()&&cloud.user()) doCloudSync('open',false);
+    else if(cloud.enabled()&&!cloud.user()){
+      cloudMsg='雲端同步已開啟但還沒登入，請到選單「存檔與備份」下方用 Google 登入。';
+      cloudSyncState={phase:'fail',msg:cloudMsg,at:Date.now()};
+      setTimeout(()=>toast(cloudMsg),800);
+    } })
+    .catch(()=>{ if(cloud.enabled()){
+      cloudMsg='雲端登入狀態恢復失敗，紀錄先存在手機，請到選單「存檔與備份」重新登入。';
+      cloudSyncState={phase:'fail',msg:cloudMsg,at:Date.now()};
+      setTimeout(()=>toast(cloudMsg),800);
+    } });
   setInterval(()=>{ render();
     if(s.exploring&&started&&curView==='explore'&&!advancing) renderExplore();
     if(s.battle&&curView==='battle') renderBattle();
