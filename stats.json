@@ -1,57 +1,57 @@
 {
   "meta": {
-    "generated_at": "2026-12-15T11:07:01.372550+00:00",
+    "generated_at": "2026-12-16T08:20:53.566436+00:00",
     "period": "開服以來累計"
   },
   "cards": [
     {
       "id": "steps_distribution",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": "0",
+      "unit": "步區間",
+      "detail": "0：155、1_999：89、1000_1999：22、6000_6999：11"
     },
     {
       "id": "top_recipes",
-      "visible": false,
-      "value": null,
+      "visible": true,
+      "value": "6",
       "unit": "",
-      "detail": ""
+      "detail": "料理 Top 3：6：14、2：9、3：7"
     },
     {
       "id": "pets_per_day",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": 69.0,
+      "unit": "次/天",
+      "detail": "累計摸 276 次／4 天有紀錄"
     },
     {
       "id": "battle_turns",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": 1.6,
+      "unit": "回合",
+      "detail": "193 場戰鬥，逃跑率 0.0%"
     },
     {
       "id": "horde_survival",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": 87.5,
+      "unit": "%",
+      "detail": "屍潮 8 次，存活 7 次"
     },
     {
       "id": "top_food",
-      "visible": false,
-      "value": null,
+      "visible": true,
+      "value": "3",
       "unit": "",
-      "detail": ""
+      "detail": "餵食 Top 3：3：20、8：19、5：5"
     },
     {
       "id": "cat_dispatch",
-      "visible": false,
-      "value": null,
+      "visible": true,
+      "value": "qq",
       "unit": "",
-      "detail": ""
+      "detail": "派遣 Top 3：qq：9、dora：6；受驚率 40.0%"
     },
     {
       "id": "city_reached",
@@ -62,73 +62,73 @@
     },
     {
       "id": "ball_miss_rate",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": 4.4,
+      "unit": "%",
+      "detail": "丟 160 球、接中 153、完美 131（角色：少波）"
     },
     {
       "id": "explore_halfway_home",
-      "visible": false,
-      "value": null,
+      "visible": true,
+      "value": "player",
       "unit": "",
-      "detail": ""
+      "detail": "回家原因分布：player：120、injury：1（共 121 趟）"
     },
     {
       "id": "rare_event_rate",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": 22.1,
+      "unit": "%",
+      "detail": "事件 86 次，稀有 19 次"
     },
     {
       "id": "shooting_accuracy",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": 71.8,
+      "unit": "%",
+      "detail": "命中 603／射擊 840"
     },
     {
       "id": "explore_depth",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": 1.2,
+      "unit": "格",
+      "detail": "121 趟探索，平均移動 1.2 步"
     },
     {
       "id": "loot_achievement",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": "10_49",
+      "unit": "件區間",
+      "detail": "累計件數分布：10_49：4、1_9：4、0：2、100_299：1"
     },
     {
       "id": "letters_unlocked",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": 1.6,
+      "unit": "封",
+      "detail": "平均解鎖（13 次結算回報，總封數回報均值 11.1）"
     },
     {
       "id": "diary_count",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": 1.2,
+      "unit": "篇",
+      "detail": "平均篇數（13 次結算回報，角色：少波）"
     },
     {
       "id": "sleep_duration",
-      "visible": false,
-      "value": null,
+      "visible": true,
+      "value": "12h_plus",
       "unit": "",
-      "detail": ""
+      "detail": "睡眠時長分布：12h_plus：5、8_9h：5、7_8h：3、10_11h：1"
     },
     {
       "id": "rest_interrupted",
-      "visible": false,
-      "value": null,
-      "unit": "",
-      "detail": ""
+      "visible": true,
+      "value": 0.7,
+      "unit": "%",
+      "detail": "開始休息 143 次、被打斷 1 次、完成 0 次"
     }
   ]
 }
