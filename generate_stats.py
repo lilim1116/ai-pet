@@ -42,6 +42,9 @@ CARD_IDS = [
     "ball_miss_rate", "explore_halfway_home", "rare_event_rate",
     "shooting_accuracy", "explore_depth", "loot_achievement",
     "letters_unlocked", "diary_count", "sleep_duration", "rest_interrupted",
+    # 2026-12-16 成就牆 v2 新增：只用遊戲已送、腳本已在查的參數（result、cat_id）
+    # 與 GA 內建維度 hour，不需要新增任何自訂定義。
+    "choice_luck", "ammo_out", "cat_collector", "bedtime_hour",
 ]
 
 
@@ -277,6 +280,51 @@ def card_values(client):
                 f"開始休息 {started} 次、被打斷 {interrupted} 次、"
                 f"完成 {res.get('completed', 0)} 次")
     put("rest_interrupted", rest)
+
+    def choice_luck():
+        # event_choice.result：success 撈到好處／neutral 沒事／fail 偷溜失敗
+        res = dict(dim_counts(client, "result", "event_choice"))
+        total = sum(res.values())
+        if not total:
+            return None
+        keys = ["success", "neutral", "fail"]
+        return (pct(res.get("success", 0), total), "%",
+                "、".join(f"{k}：{res.get(k, 0)}" for k in keys) +
+                f"；共 {total} 次選擇")
+    put("choice_luck", choice_luck)
+
+    def ammo_out():
+        # shooting_end.result：win／out_of_ammo（子彈打光被貼身）／retreat
+        res = dict(dim_counts(client, "result", "shooting_end"))
+        total = sum(res.values())
+        if not total:
+            return None
+        keys = ["win", "out_of_ammo", "retreat"]
+        return (pct(res.get("out_of_ammo", 0), total), "%",
+                "、".join(f"{k}：{res.get(k, 0)}" for k in keys) +
+                f"；共 {total} 場")
+    put("ammo_out", ammo_out)
+
+    def cat_collector():
+        c = dim_counts(client, "cat_id", "cat_recruited")
+        if not c:
+            return None
+        return (len(c), "種", top_detail(c, 3))
+    put("cat_collector", cat_collector)
+
+    def bedtime_hour():
+        # sleep_start 依 GA 內建維度 hour（資源設定的時區）；0–4 點算熬夜
+        resp = run_report(client, ["hour"], ["eventCount"], "sleep_start")
+        hours = sorted(((d[0], int(m[0])) for d, m in rows_of(resp)
+                        if d[0].isdigit()), key=lambda x: -x[1])
+        total = sum(v for _, v in hours)
+        if not total:
+            return None
+        late = sum(v for h, v in hours if int(h) < 5)
+        return (pct(late, total), "%",
+                "、".join(f"{int(h)}：{v}" for h, v in hours[:5]) +
+                f"；共 {total} 次")
+    put("bedtime_hour", bedtime_hour)
 
     return out
 
