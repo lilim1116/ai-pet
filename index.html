@@ -1709,7 +1709,8 @@ function ensureExploreBase(s){ // 里程碑基準遷移：舊存檔以 todayStep
   if (s.exploreStepBase > s.todaySteps) s.exploreStepBase = s.todaySteps;
   if (s.exploreStepBase < 0) s.exploreStepBase = 0;
   return s.exploreStepBase; }
-function exploreProgress(s){ return Math.max(0, s.todaySteps - s.exploreSpent); } // 探索池：今日步數入池、只扣探索
+function exploreProgress(s){ ensureExploreBase(s);
+  return Math.max(0, s.todaySteps - s.exploreStepBase); } // 自出門/上次前進起的新步數
 function exploreAvail(s){ return exploreProgress(s); }
 function battleAvail(s){ return Math.max(0, s.todaySteps - s.battleSpent); }
 function cellCost(s){ // CurrentExploreCellCost：體力<=20→100、飽食<=25→75、料理折扣封頂30%最低20
@@ -3088,7 +3089,7 @@ function goOut(s, rng){
   if (block) return { ok:false, reason:BLOCK_REASON_TEXT[block] };
   s.exploring = true; s.depth = 0; s.noise = 0; s.scouted = false;
   ensureDayLog(s).wentOut++;
-  s.hordeMinDepth = 0; s.exploreRemainder = exploreProgress(s) % 50; s.tiltPeekDepth = -1; // 出門不清空探索池
+  s.hordeMinDepth = 0; s.exploreRemainder = 0; s.exploreStepBase = s.todaySteps; s.tiltPeekDepth = -1;
   s.carried = {}; ensureSpots(s, rng);
   return { ok:true, msg:'出門探索' };
 }
@@ -3165,7 +3166,8 @@ function advance(s, rng){ // AdvanceExploreOneCell：前進鈕只補差額、恰
   const cost = cellCost(s), needed = exploreNextCellSteps(s);
   if (needed > 0)
     return { ok:false, reason:'步數不足，再走走', missing:needed, cost, needed };
-  s.exploreSpent += cost; s.exploreRemainder = exploreProgress(s) % 50; // 只扣探索池
+  ensureExploreBase(s); s.exploreStepBase += cost; // 基準前移一格，超出部分累積下一格
+  s.exploreSpent += cost; s.exploreRemainder = exploreProgress(s); // 相容欄位同步
   return advanceCell(s, rng, cost);
 }
 function advanceCell(s, rng, cost){ // 已付清一格成本後推進（深度+1 再擲格）
@@ -3256,11 +3258,12 @@ function feedExploreSteps(s, n, rng){ // FeedSteps 探索段：chunk 餵入即�
   }
   if (!s.exploring || s.battle || pendingBlockReason(s)) return results;
   if (s.weather.type === 4 && s.depth >= 4) return results; // 颱風擋步不記帳
+  ensureExploreBase(s);
   while (s.exploring && !pendingBlockReason(s) && !s.battle && !s.walkingHome){
     const cost = cellCost(s);
-    if (exploreProgress(s) < cost){ s.exploreRemainder = exploreProgress(s) % 50; break; }
-    s.exploreSpent += cost; // 只扣探索池，攻擊池不受影響
-    s.exploreRemainder = exploreProgress(s) % 50;
+    if (exploreProgress(s) < cost){ s.exploreRemainder = exploreProgress(s); break; }
+    s.exploreStepBase += cost; s.exploreSpent += cost;
+    s.exploreRemainder = exploreProgress(s);
     results.push(advanceCell(s, rng, cost));
     if (s.weather.type === 4 && s.depth >= 4) break;
   }
