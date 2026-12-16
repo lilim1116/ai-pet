@@ -413,6 +413,15 @@ main.view{min-height:0;overflow:hidden}
 #narrative-drive{flex:0 1 auto;overflow:auto}
 #walk{gap:10px;padding:18px}
 #walk img{height:min(32dvh,240px)}
+@media (max-height:620px){ /* T-036：短螢幕敘事框保底兩行，場景與方向卡讓高 */
+  #ex-scene{min-height:40px}
+  .chip img{width:22px;height:22px}
+  .chip .dir{font-size:13px}.chip .nm{font-size:10px}.chip .st{font-size:10px}
+  #chips{padding:4px 12px 0}
+  #narrative{min-height:44px;max-height:74px;flex:0 0 auto}
+  .ex-sub-actions button{padding:5px 4px}
+  .actions{padding:5px 12px 6px}.actions button{padding:8px 6px}
+}
 @media (max-height:780px){
   #subbar{padding-top:4px}#routebar{padding-bottom:5px}
   .dock-btn{padding:9px 3px;font-size:16px}
@@ -7781,6 +7790,7 @@ function showEventResult(ev,extra){
   if(ev.effect&&ev.effect.grants&&ev.effect.grants.length)
     body+='\n得到：'+ev.effect.grants.filter(g=>g.actual>0).map(g=>g.name+' x'+g.actual).join('、');
   if(ev.letter) body+='\n收到一封信。';
+  if(s.exploring&&body) narrate(body); // T-036：探索結果文字寫回敘事框，關卡後不消失（出門→方向→結果三段描述）
   const stallId=ev.stallId;
   openCard({title:ev.name||'事件',body,
     actionsHtml:stallId!=null&&stallId>=0
@@ -7823,6 +7833,7 @@ function afterEventResolved(out){
       document.querySelector('main.view.open')),380);
     if(out.cat&&out.cat.joined){ sfx('meow'); celebrate(true); } }
   const stallId=out.stallId, battle=out.battle;
+  if(s.exploring&&body) narrate(body); // T-036：抉擇結果同樣留探索敘事框
   openCard({title:'結果',body:body||'……',
     actionsHtml:stallId!=null
       ?'<button class="main-btn" data-act="stall-open" data-arg="'+esc(stallId)+'">開始小遊戲</button>'
