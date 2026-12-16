@@ -1707,12 +1707,12 @@ function mapInfo(s){ const node = cityIndex(s);
 function ensureExploreBase(s){ // 里程碑基準遷移：舊存檔以 todaySteps-remainder 初始化
   if (typeof s.exploreStepBase !== 'number' || !isFinite(s.exploreStepBase))
     s.exploreStepBase = Math.max(0, (s.todaySteps||0) - (s.exploreRemainder||0));
-  if (s.exploreStepBase > s.todaySteps) s.exploreStepBase = s.todaySteps;
+  // T-034 基準可高於今日步數（手動先花存量），新步數先補基準再自動推格，不 clamp
   if (s.exploreStepBase < 0) s.exploreStepBase = 0;
   return s.exploreStepBase; }
 function exploreProgress(s){ ensureExploreBase(s);
   return Math.max(0, s.todaySteps - s.exploreStepBase); } // 自出門/上次前進起的新步數
-function exploreAvail(s){ return exploreProgress(s); }
+function exploreAvail(s){ return Math.max(0, (s.todaySteps||0) - (s.exploreSpent||0)); } // T-034 探索池=今日步數-探索已扣，出門前存量可用（攻擊池分開）
 function battleAvail(s){ return Math.max(0, s.todaySteps - s.battleSpent); }
 function cellCost(s){ // CurrentExploreCellCost：體力<=20→100、飽食<=25→75、料理折扣封頂30%最低20
   let cost = 50;
@@ -3149,8 +3149,8 @@ function rollCell(s, rng){ // Exploration::RollCell（順序照正本）
   }
   return { kind:'calm' };
 }
-function exploreNextCellSteps(s){ // 里程碑：還差幾步新步數滿一格
-  const missing = cellCost(s) - exploreProgress(s);
+function exploreNextCellSteps(s){ // T-034 還差幾步滿一格（以探索池存量計）
+  const missing = cellCost(s) - exploreAvail(s);
   return missing > 0 ? missing : 0; }
 function advance(s, rng){ // AdvanceExploreOneCell：前進鈕只補差額、恰一格
   const rb = restBlock(s); if (rb) return rb;
@@ -3167,8 +3167,8 @@ function advance(s, rng){ // AdvanceExploreOneCell：前進鈕只補差額、恰
   const cost = cellCost(s), needed = exploreNextCellSteps(s);
   if (needed > 0)
     return { ok:false, reason:'步數不足，再走走', missing:needed, cost, needed };
-  ensureExploreBase(s); s.exploreStepBase += cost; // 基準前移一格，超出部分累積下一格
-  s.exploreSpent += cost; s.exploreRemainder = exploreProgress(s); // 相容欄位同步
+  ensureExploreBase(s); // T-034 手動前進花探索池存量，不動自動推格基準（走路每滿一格仍自動推）
+  s.exploreSpent += cost; s.exploreRemainder = Math.min(99, exploreAvail(s)); // 相容欄位同步
   return advanceCell(s, rng, cost);
 }
 function advanceCell(s, rng, cost){ // 已付清一格成本後推進（深度+1 再擲格）
