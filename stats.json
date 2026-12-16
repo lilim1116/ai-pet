@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-12-16T08:20:53.566436+00:00",
+    "generated_at": "2026-12-16T23:44:30.270160+00:00",
     "period": "開服以來累計"
   },
   "cards": [
@@ -9,49 +9,49 @@
       "visible": true,
       "value": "0",
       "unit": "步區間",
-      "detail": "0：155、1_999：89、1000_1999：22、6000_6999：11"
+      "detail": "0：190、1_999：113、1000_1999：40、5000_5999：14"
     },
     {
       "id": "top_recipes",
       "visible": true,
       "value": "6",
       "unit": "",
-      "detail": "料理 Top 3：6：14、2：9、3：7"
+      "detail": "料理 Top 3：6：21、4：14、2：12"
     },
     {
       "id": "pets_per_day",
       "visible": true,
-      "value": 69.0,
+      "value": 68.0,
       "unit": "次/天",
-      "detail": "累計摸 276 次／4 天有紀錄"
+      "detail": "累計摸 340 次／5 天有紀錄"
     },
     {
       "id": "battle_turns",
       "visible": true,
-      "value": 1.6,
+      "value": 1.7,
       "unit": "回合",
-      "detail": "193 場戰鬥，逃跑率 0.0%"
+      "detail": "292 場戰鬥，逃跑率 0.0%"
     },
     {
       "id": "horde_survival",
       "visible": true,
-      "value": 87.5,
+      "value": 90.9,
       "unit": "%",
-      "detail": "屍潮 8 次，存活 7 次"
+      "detail": "屍潮 11 次，存活 10 次"
     },
     {
       "id": "top_food",
       "visible": true,
-      "value": "3",
+      "value": "8",
       "unit": "",
-      "detail": "餵食 Top 3：3：20、8：19、5：5"
+      "detail": "餵食 Top 3：8：23、3：21、5：10"
     },
     {
       "id": "cat_dispatch",
       "visible": true,
       "value": "qq",
       "unit": "",
-      "detail": "派遣 Top 3：qq：9、dora：6；受驚率 40.0%"
+      "detail": "派遣 Top 3：qq：12、dora：8；受驚率 40.0%"
     },
     {
       "id": "city_reached",
@@ -63,72 +63,100 @@
     {
       "id": "ball_miss_rate",
       "visible": true,
-      "value": 4.4,
+      "value": 2.2,
       "unit": "%",
-      "detail": "丟 160 球、接中 153、完美 131（角色：少波）"
+      "detail": "丟 320 球、接中 313、完美 282（角色：少波）"
     },
     {
       "id": "explore_halfway_home",
       "visible": true,
       "value": "player",
       "unit": "",
-      "detail": "回家原因分布：player：120、injury：1（共 121 趟）"
+      "detail": "回家原因分布：player：121、injury：1（共 122 趟）"
     },
     {
       "id": "rare_event_rate",
       "visible": true,
-      "value": 22.1,
+      "value": 23.5,
       "unit": "%",
-      "detail": "事件 86 次，稀有 19 次"
+      "detail": "事件 115 次，稀有 27 次"
     },
     {
       "id": "shooting_accuracy",
       "visible": true,
-      "value": 71.8,
+      "value": 78.4,
       "unit": "%",
-      "detail": "命中 603／射擊 840"
+      "detail": "命中 1240／射擊 1581"
     },
     {
       "id": "explore_depth",
       "visible": true,
       "value": 1.2,
       "unit": "格",
-      "detail": "121 趟探索，平均移動 1.2 步"
+      "detail": "122 趟探索，平均移動 1.2 步"
     },
     {
       "id": "loot_achievement",
       "visible": true,
-      "value": "10_49",
+      "value": "1_9",
       "unit": "件區間",
-      "detail": "累計件數分布：10_49：4、1_9：4、0：2、100_299：1"
+      "detail": "累計件數分布：1_9：5、50_99：5、0：4、10_49：4"
     },
     {
       "id": "letters_unlocked",
       "visible": true,
-      "value": 1.6,
+      "value": 2.4,
       "unit": "封",
-      "detail": "平均解鎖（13 次結算回報，總封數回報均值 11.1）"
+      "detail": "平均解鎖（23 次結算回報，總封數回報均值 14.1）"
     },
     {
       "id": "diary_count",
       "visible": true,
-      "value": 1.2,
+      "value": 1.4,
       "unit": "篇",
-      "detail": "平均篇數（13 次結算回報，角色：少波）"
+      "detail": "平均篇數（23 次結算回報，角色：少波）"
     },
     {
       "id": "sleep_duration",
       "visible": true,
       "value": "12h_plus",
       "unit": "",
-      "detail": "睡眠時長分布：12h_plus：5、8_9h：5、7_8h：3、10_11h：1"
+      "detail": "睡眠時長分布：12h_plus：6、8_9h：5、7_8h：3、10_11h：1"
     },
     {
       "id": "rest_interrupted",
       "visible": true,
-      "value": 0.7,
+      "value": 2.3,
       "unit": "%",
-      "detail": "開始休息 143 次、被打斷 1 次、完成 0 次"
+      "detail": "開始休息 219 次、被打斷 5 次、完成 0 次"
+    },
+    {
+      "id": "choice_luck",
+      "visible": true,
+      "value": 40.0,
+      "unit": "%",
+      "detail": "success：46、neutral：69、fail：0；共 115 次選擇"
+    },
+    {
+      "id": "ammo_out",
+      "visible": true,
+      "value": 1.7,
+      "unit": "%",
+      "detail": "win：116、out_of_ammo：2、retreat：0；共 118 場"
+    },
+    {
+      "id": "cat_collector",
+      "visible": true,
+      "value": 2,
+      "unit": "種",
+      "detail": "qq：3、dora：1"
+    },
+    {
+      "id": "bedtime_hour",
+      "visible": true,
+      "value": 43.5,
+      "unit": "%",
+      "detail": "23：13、0：5、1：2、3：2、2：1；共 23 次"
     }
   ]
 }
