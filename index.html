@@ -124,11 +124,14 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 .main-btn{width:100%;background:#f0a832;border:2px solid #2b2118;border-radius:14px;padding:14px 6px;font-size:17px;font-weight:700;margin-top:8px}
 .plain-wide{width:100%;background:#fffaf0;border:2px solid #2b2118;border-radius:14px;padding:12px;font-size:16px;font-weight:600;margin-top:10px}
 .choice-btn{width:100%;text-align:left;background:#fff;border:2px solid #2b2118;border-radius:14px;padding:13px 14px;font-size:16px;font-weight:600;margin-top:9px;line-height:1.45}
-.sheet{position:fixed;inset:auto 0 0 0;max-width:480px;margin:0 auto;background:#fffaf0;color:#2b2118;border-top:2px solid #2b2118;border-radius:18px 18px 0 0;z-index:25;display:none;padding:14px 16px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));max-height:84dvh;overflow:auto;box-shadow:0 -8px 30px rgba(0,0,0,.3)}
+.sheet{position:fixed;inset:auto 0 0 0;width:100%;max-width:480px;margin:0 auto;overflow-x:hidden;background:#fffaf0;color:#2b2118;border-top:2px solid #2b2118;border-radius:18px 18px 0 0;z-index:25;display:none;padding:14px 16px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));max-height:84dvh;overflow:auto;box-shadow:0 -8px 30px rgba(0,0,0,.3)}
 .sheet.open{display:block}
 .sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .sheet-head h3{margin:0;font-size:19px;flex:1}
 .sheet-head .close{background:#fffaf0;border:2px solid #2b2118;border-radius:999px;padding:5px 14px;font-size:14px}
+#panel-body{min-width:0;overflow-x:hidden}
+#panel[data-kind="saves"] .row{flex-wrap:wrap}
+#panel[data-kind="saves"] .row button{flex:1 1 30%;min-width:0;max-width:none;white-space:normal;word-break:break-word}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #e0d2b2;font-size:15.5px;line-height:1.45}
 .row .grow{flex:1;min-width:0}
 .row img.thumb{width:52px;height:52px;object-fit:contain;flex:none;background:#f7efdb;border-radius:10px}
@@ -1818,20 +1821,22 @@ function daySeed(s, day){ const sd = (((s.baseSeed>>>0) || 0) ^ Math.imul(day, 2
   return sd === 0 ? 1 : sd; }
 function makeQuest(typeIdx, rng){
   const Q = DATA.quests;
+  // T-043 v2（Leo 裁示）：每日任務獎勵＝稀有食物或安全屋升級特殊材料，
+  // 兩端同表（實機 quests.cc 同步掛 T-004）。特殊材料＝電子零件13（Lv4+）／
+  // 乾電池14（Lv6+）；稀有食物＝軍用口糧5（飽50）／薑母鴨36（飽45）／泡麵15（飽40）。
   if (typeIdx === 0){ const target = range(rng,0,2), tc = range(rng,2,4);
-    const reward = chance(rng,0.5) ? 30 : 1;
     return { type:'kSlay', target, targetCount:tc, progress:0,
-      rewardItem:reward, rewardCount: reward === 30 ? 6 : 2, completed:false, claimed:false, variant:0 }; }
+      rewardItem: chance(rng,0.5) ? 13 : 5, rewardCount:1, completed:false, claimed:false, variant:0 }; }
   if (typeIdx === 1){ const target = Q.collectPool[range(rng,0,4)], tc = range(rng,3,5);
     return { type:'kCollect', target, targetCount:tc, progress:0,
-      rewardItem: chance(rng,0.5) ? 21 : 5, rewardCount:1, completed:false, claimed:false, variant:0 }; }
+      rewardItem: chance(rng,0.5) ? 14 : 36, rewardCount:1, completed:false, claimed:false, variant:0 }; }
   if (typeIdx === 2){ let tc = Q.stepTiers[range(rng,0,2)];
     if (chance(rng,0.10)) tc = 8000;
     return { type:'kSteps', target:0, targetCount:tc, progress:0,
-      rewardItem: chance(rng,0.5) ? 11 : 4, rewardCount: tc >= 8000 ? 3 : 2,
+      rewardItem: chance(rng,0.5) ? 13 : 14, rewardCount: tc >= 8000 ? 2 : 1,
       completed:false, claimed:false, variant:0 }; }
   return { type:'kCare', target:0, targetCount:3600, progress:0,
-    rewardItem:20, rewardCount:2, completed:false, claimed:false, variant:0 };
+    rewardItem: chance(rng,0.5) ? 5 : 15, rewardCount:1, completed:false, claimed:false, variant:0 };
 }
 function generateQuests(rng){
   const first = range(rng,0,3), out = [makeQuest(first, rng)];
@@ -3020,7 +3025,10 @@ function rollLoot(s, depth, rng, bonus){ // 回 {id,count}（未入包）
   const w = foodLootWeight(foodStock(s));
   let total = 0;
   const weights = pool.map(id => { const d = ITEM_DEFS[id];
-    const x = d && d.cat === 'kFood' ? w : 1; total += x; return x; });
+    // T-043 v2：安全屋升級特殊材料掉落權重下調（電子零件13 x0.5、乾電池14 x0.7），
+    // 每日任務改為穩定來源，延長升級壽命；兩端同表（實機掛 T-004）。
+    const x = (d && d.cat === 'kFood' ? w : 1) * (id === 13 ? 0.5 : id === 14 ? 0.7 : 1);
+    total += x; return x; });
   let x = rng() * total, id = pool[pool.length - 1];
   for (let i = 0; i < pool.length; i++){ x -= weights[i]; if (x < 0){ id = pool[i]; break; } }
   return { id, count:countFor(s, id, rng, bonus) };
@@ -3038,13 +3046,19 @@ function loot(s, rng){ // 舊 API：深度層掉落並入包（戰利品格式�
 }
 function rollBiasedLoot(s, bias, rng){ // 回 {id,count}（未入包）
   const EX = DATA.exploration, f = foodProductionFactor(s);
-  const material = () => ({ id:pick(rng, EX.biasedLootPools.kMaterial), count:1 });
+  const wpick = pool => { // T-043 v2：特殊材料權重下調（13 x0.5、14 x0.7）
+    let total = 0; const ws = pool.map(id => { const x = id === 13 ? 0.5 : id === 14 ? 0.7 : 1;
+      total += x; return x; });
+    let x = rng() * total;
+    for (let i = 0; i < pool.length; i++){ x -= ws[i]; if (x < 0) return pool[i]; }
+    return pool[pool.length - 1]; };
+  const material = () => ({ id:wpick(EX.biasedLootPools.kMaterial), count:1 });
   if (bias === 'kMaterial') return material();
   if (bias === 'kStaple') return chance(rng, f)
     ? { id:pick(rng, EX.biasedLootPools.kStaple), count:1 } : material();
   if (bias === 'kLocalFood'){ if (!chance(rng, f)) return material();
     return { id:DATA.routeNodes[cityIndex(s)].local_food, count:1 }; }
-  if (bias === 'kElectric') return { id:pick(rng, EX.biasedLootPools.kElectric), count:1 };
+  if (bias === 'kElectric') return { id:wpick(EX.biasedLootPools.kElectric), count:1 };
   if (bias === 'kAmmo') return { id:30, count:3 };
   if (bias === 'kMedical') return { id:pick(rng, EX.biasedLootPools.kMedical), count:1 };
   return { id:0, count:0 };
@@ -5770,7 +5784,8 @@ function createFirebaseAdapter(config, importFn){
         user = { uid:r.user.uid, displayName:r.user.displayName || '', email:r.user.email || '' };
         return user;
       } catch (e) {
-        if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')){
+        if (e && ['auth/popup-blocked','auth/operation-not-supported-in-this-environment',
+            'auth/internal-error','auth/cancelled-popup-request'].includes(e.code)){
           await mods.authMod.signInWithRedirect(auth, provider); // 頁面會跳走，回來後 init 收尾
           return null;
         }
@@ -5861,9 +5876,15 @@ function createCloudSync(opts){
   }
   async function enableAndSignIn(){
     if (!configured()) return { ok:false, code:'not-configured', msg:status().text };
+    const wasEnabled = !!cloudMeta().enabled;
     saveCloudMeta({ enabled:true });
-    const u = await adapter.signIn();
-    return { ok:!!u, user:u, redirecting:!u };
+    try {
+      const u = await adapter.signIn();
+      return { ok:!!u, user:u, redirecting:!u };
+    } catch (e) {
+      if (!wasEnabled) saveCloudMeta({ enabled:false }); // 登入失敗不假裝已開啟
+      throw e;
+    }
   }
   async function disable(signOutToo){
     saveCloudMeta({ enabled:false });
@@ -6678,7 +6699,7 @@ function setGrey(btn,label,reason){ btn.classList.toggle('grey',!!reason);
   if(btn.dataset.greyLabel===label&&(btn.dataset.greyReason||'')===(reason||'')) return;
   btn.dataset.greyLabel=label; btn.dataset.greyReason=reason||'';
   btn.innerHTML=esc(label)+(reason?'<small>'+esc(reason)+'</small>':''); }
-function openPanel(kind,title,html){ const wasOpen=$('panel').classList.contains('open');
+function openPanel(kind,title,html){ $('panel').dataset.kind=kind; const wasOpen=$('panel').classList.contains('open');
   const sameKind=wasOpen&&panelKind===kind; panelKind=kind;
   $('panel-title').textContent=title; $('panel-body').innerHTML=html;
   $('panel').classList.add('open'); if(!sameKind) $('panel').scrollTop=0; }
@@ -6856,8 +6877,21 @@ if(IS_LOCAL_DEV){ window.__flushRender=flushRender; window.__petState=()=>s; } /
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) flushRender(); });
 window.addEventListener('pagehide',flushRender);
 let lastDotsHtml='';
+let questNotified=null;
+function notifyQuestRewards(){
+  const claimed=s.quests.map((q,i)=>q.claimed?s.questDay+':'+i+':'+q.rewardItem+'x'+q.rewardCount:null).filter(Boolean);
+  if(questNotified===null){ questNotified=new Set(claimed); return; }
+  const fresh=s.quests.filter((q,i)=>q.claimed&&!questNotified.has(s.questDay+':'+i+':'+q.rewardItem+'x'+q.rewardCount));
+  claimed.forEach(k=>questNotified.add(k));
+  if(fresh.length){
+    const q=fresh[0], name=(E.questList(s).find(x=>x.rewardItem===q.rewardItem)||{}).rewardName||'獎勵';
+    toast('每日任務完成！獎勵 '+name+' x'+q.rewardCount+' 已放進背包');
+    feedback('victory');
+  }
+}
 function renderNow(){
   E.tick(s,new Date());
+  notifyQuestRewards();
   if(started&&curView==='explore'&&!s.exploring&&!s.battle) showView('home'); // T-011：畫面跟狀態同步，不卡探索界面
   const now=new Date(), ci=E.cityIndex(s), city=E.ROUTE[ci], w=E.weatherInfo(s);
   $('day-pill').textContent='Day '+s.day;
@@ -7143,6 +7177,15 @@ function a2hsHtml(){
     +(deferredInstall?'<div class="row"><button data-act="a2hs-install">加到主畫面</button></div>':'')
     +'<div class="row"><button class="plain" data-act="a2hs-dismiss">知道了，不用再提醒</button></div>';
 }
+function cloudErrText(e){
+  const code=e&&e.code?e.code:'';
+  if(code==='auth/unauthorized-domain') return '這個網址還沒被 Firebase 授權（auth/unauthorized-domain），要請管理者在 Firebase Console 的 Authentication 設定把本站網域加入授權網域。紀錄先存在手機，備份檔照常可用。';
+  if(code==='auth/operation-not-allowed') return 'Firebase 還沒啟用 Google 登入（auth/operation-not-allowed），要請管理者在 Console 啟用。紀錄先存在手機。';
+  if(code==='auth/internal-error') return 'Firebase 登入服務回報內部錯誤（auth/internal-error），多半是 Console 的授權網域或 Google 登入設定未完成。紀錄先存在手機，備份檔照常可用。';
+  if(code==='auth/popup-closed-by-user') return '登入視窗被關掉了，再按一次就能重試。';
+  if(code==='auth/network-request-failed') return '網路連不上，檢查連線後再試。紀錄先存在手機。';
+  return (e&&e.message?e.message:String(e))+(code?'（'+code+'）':'');
+}
 function cloudHtml(){
   const st=cloud.status(), conf=cloud.getConflict();
   let html='<h3 style="margin:16px 0 4px">雲端同步（選配）</h3>'
@@ -7422,7 +7465,8 @@ function marketPanel(){
 function questPanel(){
   const q=E.questList(s);
   const row=x=>'<div class="row"><div class="grow"><b>'+esc(x.title)+'</b><br><span class="note">進度 '
-    +esc(x.progress)+(x.completed?'・已完成':'')+'</span></div>'
+    +esc(x.progress)+(x.completed?'・已完成':'')+'<br>獎勵：'+esc(x.rewardName)+' x'+x.rewardCount
+    +(x.claimed?'（已放進背包）':'')+'</span></div>'
     +(x.completed?'<b>完成</b>':'')+'</div>';
   openPanel('quests','每日任務','<h3 style="margin:4px 0">今天</h3>'+q.map(row).join('')
     +'<h3 style="margin:16px 0 4px">明天</h3>'
@@ -9373,7 +9417,7 @@ document.addEventListener('click',e=>{
         cloudMsg=r.redirecting?'正在跳去 Google 登入…':'登入成功，開始第一次同步。';
         savesPanel(); if(r.ok) doCloudSync('sign-in',true);
       }).catch(e=>{ track('cloud_login',{result:'fail',method:'google'});
-        cloudMsg='Google 登入失敗：'+(e&&e.message?e.message:e); savesPanel(); });
+        cloudMsg='Google 登入失敗：'+cloudErrText(e); savesPanel(); });
       break; }
     case 'cloud-sync-now': feedback('tap',btn); doCloudSync('manual',true); break;
     case 'cloud-disable': cloud.disable(true).then(()=>{ cloudMsg='雲端同步已關閉，紀錄只存在這支手機。'; savesPanel(); }); break;
