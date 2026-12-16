@@ -1,0 +1,17 @@
+{
+  "name": "AI 寵物｜顏少波",
+  "short_name": "顏少波",
+  "description": "你的步數，就是他的活路。帶著手機走路，少波就跟著你往南走。",
+  "lang": "zh-Hant",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#241a12",
+  "theme_color": "#2e2118",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}
