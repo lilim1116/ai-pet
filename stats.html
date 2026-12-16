@@ -5,91 +5,410 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" content="鹿丸子">
 <meta name="copyright" content="© 2026 鹿丸子，保留所有權利。禁止未授權複製、轉載、改作。">
-<title>趣味統計｜AI 寵物</title>
+<title>成就牆｜AI 寵物</title>
 <style>
+  /* 配色與元件沿用遊戲本體 index.html：奶油底 #f3e7cf、墨色 #2b2118、深棕頂欄 #2e2118、
+     琥珀 #f0a832、卡片 #fffaf0＋2px 墨色框、圓角 14px、圖鑑未解鎖灰 #9a958c、分頁圓鈕 .tabs */
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
-    background:#f3ead9;color:#2b2118}
-  main{max-width:880px;margin:0 auto;padding:24px 16px 48px}
-  h1{font-size:28px;margin:8px 0 4px}
-  .sub{color:#6b5a44;margin:0 0 8px;line-height:1.7}
-  .meta{color:#8a7a63;font-size:13px;margin:0 0 20px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-  .card{background:#fffaf0;border:2px solid #2b2118;border-radius:16px;padding:16px}
-  .card h2{font-size:16px;margin:0 0 8px}
-  .value{font-size:24px;font-weight:800;margin:0 0 6px}
-  .detail{color:#6b5a44;font-size:14px;line-height:1.6;margin:0}
-  a{color:#8a5a12;font-weight:700}
-  footer{margin-top:32px;color:#8a7a63;font-size:12px;line-height:1.6;text-align:center}
+  html{background:#241a12}
+  body{margin:0 auto;font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+    background:#f3e7cf;color:#2b2118;max-width:920px;min-height:100vh}
+  header{background:#2e2118;color:#f3e7cf;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 16px;border-bottom:2px solid #2b2118}
+  .back{display:inline-block;color:#f3e7cf;text-decoration:none;border:1px solid #8a7a63;border-radius:999px;padding:3px 12px;font-size:13px}
+  h1{font-size:26px;margin:12px 0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  h1 .pill{background:#f0a832;color:#2b2118;font-size:14px;font-weight:700;border-radius:8px;padding:2px 10px}
+  .sub{margin:0 0 4px;line-height:1.7;font-size:15px;opacity:.88}
+  .meta{font-size:13px;margin:0;color:#c9b48f}
+  main{padding:14px 14px 28px}
+  .overall{background:#fffaf0;border:2px solid #2b2118;border-radius:14px;padding:12px 14px;margin:0 0 6px}
+  .overall-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+  .overall-top b{font-size:17px}
+  .overall-top span{font-weight:800;color:#b97a1a}
+  .xp{position:relative;height:16px;border:2px solid #2b2118;border-radius:9px;background:#4a3a2c;overflow:hidden}
+  .xp>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7dc46a,#ffd24d)}
+  h2.sec{font-size:18px;margin:22px 0 10px;padding-bottom:6px;border-bottom:2px solid #2b2118;
+    display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  h2.sec small{font-size:13px;font-weight:400;opacity:.75}
+  .tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 10px}
+  .tab{font:inherit;color:#2b2118;background:#fff;border:2px solid #2b2118;border-radius:999px;padding:6px 13px;font-size:14px;font-weight:600;cursor:pointer}
+  .tab[aria-selected="true"]{background:#f0a832}
+  .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:10px}
+  @media (max-width:460px){.list{grid-template-columns:1fr}}
+  .ach{display:flex;gap:12px;background:#fffaf0;border:2px solid #2b2118;border-radius:14px;padding:12px;position:relative}
+  .icon{flex:0 0 60px;height:60px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-size:32px;background:#ffe1a8;border:2px solid #d98a1f;box-shadow:0 0 0 2px #ffb84d inset}
+  .body{flex:1;min-width:0}
+  .title{font-weight:800;font-size:17px;margin:0 0 2px;padding-right:58px}
+  .badge{position:absolute;top:10px;right:10px;background:#f0a832;border:2px solid #2b2118;border-radius:8px;font-size:12px;font-weight:700;padding:1px 7px}
+  .flavor{font-size:13.5px;opacity:.75;margin:0 0 8px;line-height:1.5}
+  .stat{font-weight:800;font-size:17px;margin:0 0 6px;line-height:1.4}
+  .stat em{font-style:normal;font-size:25px;color:#b97a1a}
+  .quip{font-size:14.5px;margin:8px 0 0;line-height:1.6}
+  .note{font-size:13px;opacity:.82;margin:6px 0 0}
+  .rows{margin:6px 0 0}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:14px;padding:5px 0;border-bottom:1px solid #e0d2b2}
+  .row .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+  .row .pc{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+  .bar{height:10px;background:#e0d2b2;border-radius:5px;overflow:hidden}
+  .row .bar{height:7px}
+  .bar>i{display:block;height:100%;width:0;background:#e8a33d;border-radius:5px}
+  .bar.green>i{background:#7a9a5b}.bar.red>i{background:#c94f42}
+  .ach.locked{background:#9a958c;color:#e8e2d4;border-color:#9a958c}
+  .ach.locked .icon{filter:grayscale(1) brightness(.75);opacity:.6;background:#8a857c;border-color:#7a756c;box-shadow:none}
+  .ach.locked .badge{background:#7a756c;border-color:#7a756c;color:#e8e2d4}
+  .ach.locked .flavor{opacity:1}
+  .lockline{font-size:14px;margin:4px 0 0}
+  footer{text-align:center;font-size:12px;line-height:1.7;color:#7a6a52;padding:0 14px calc(18px + env(safe-area-inset-bottom,0px))}
 </style>
 </head>
 <body>
-<main>
-  <p><a href="index.html">← 回遊戲</a></p>
-  <h1>大家的紀錄</h1>
-  <p class="sub">匿名彙總的趣味統計。樣本太小就不顯示數字（至少 30 人、100 次事件），免得看得出是誰。稀有事件只給百分比、不列名稱，不爆雷。</p>
+<header>
+  <a class="back" href="index.html">← 回遊戲</a>
+  <h1>末日成就牆 <span class="pill">全服紀錄</span></h1>
+  <p class="sub">全服倖存者一起刷出來的成就紀錄。全部是匿名彙總，看不出是誰做的；稀有事件只講機率、不劇透名字。</p>
   <p class="meta" id="meta">資料累積中</p>
-  <section class="grid" id="cards" aria-live="polite"></section>
-  <footer>© 2026 鹿丸子，保留所有權利。禁止未授權複製、轉載、改作。</footer>
+</header>
+<main>
+  <section class="overall" aria-label="成就解鎖進度">
+    <div class="overall-top"><b id="overall-text">已解鎖 0 / 18 個成就</b><span id="overall-pct">0%</span></div>
+    <div class="xp"><i id="overall-bar"></i></div>
+  </section>
+
+  <h2 class="sec">全隊成就 <small>大家一起寫下的末日日常</small></h2>
+  <section class="list" id="team" aria-live="polite"></section>
+
+  <h2 class="sec">角色成就 <small>跟夥伴之間的小事，一個角色一頁</small></h2>
+  <div class="tabs" id="char-tabs" role="tablist"></div>
+  <section class="list" id="char" aria-live="polite"></section>
+
 </main>
+<footer>數字是開服以來的匿名累計。人數太少時數字會先藏起來（全服至少 30 人、100 次事件），免得看得出是誰。<br>
+© 2026 鹿丸子，保留所有權利。禁止未授權複製、轉載、改作。</footer>
 <script>
 'use strict';
-// 全體卡片清單（累加不取代：第一批 8＋第二批 5＋新 5＝18）。
-// 資料來源：同 repo 的 stats.json（排程由 GA4 Data API 產生，見設計檔）；
-// 檔案還沒產生或卡片 visible=false 時顯示「資料累積中」，不顯示數字。
-var CARDS = [
-  ['steps_distribution','大家一天大概走多少步','步數每 1000 一格的分布'],
-  ['top_recipes','最常煮的料理','料理 Top 3'],
-  ['pets_per_day','一天平均摸少波幾次','摸到他說夠了啦'],
-  ['battle_turns','一場戰鬥平均打幾回合','含逃跑率'],
-  ['horde_survival','屍潮存活率','遇到屍潮活下來的比例'],
-  ['top_food','最常餵的食物','大家都餵什麼'],
-  ['cat_dispatch','哪隻貓最常被派遣','含派遣受驚率'],
-  ['city_reached','玩家都走到哪個縣市了','不爆雷未抵達地名'],
-  ['ball_miss_rate','丟球沒接中率','分角色'],
-  ['explore_halfway_home','探索走到一半就回家','趟數比例與最常見回家原因'],
-  ['rare_event_rate','稀有事件觸發率','只給百分比、不列名稱'],
-  ['shooting_accuracy','射擊命中率','命中／射擊'],
-  ['explore_depth','平均探索深度','平均一趟走幾格'],
-  ['loot_achievement','探索物資成就','累計件數分布與成就階'],
-  ['letters_unlocked','解鎖書信','平均解鎖封數'],
-  ['diary_count','角色日記篇數','分角色'],
-  ['sleep_duration','通常睡多久喚醒','入睡到喚醒的小時分布'],
-  ['rest_interrupted','休息被打斷','打斷／開始休息的比例']
+// 成就牆：讀同 repo 的 stats.json（GA4 排程產生，欄位契約見 generate_stats.py）。
+// 只讀 id / visible / value / unit / detail（角色卡另認選填的 character，預設 shaobo）。
+// stats.json 的值是遊戲內代碼（料理/物品 id、貓 id、區間代碼），這裡翻成玩家看得懂的名字；
+// 名稱表取自遊戲資料 PET_DATA（2026-12-16 版：料理 13、物品 69、貓 3），
+// 新增的 id 查不到時顯示「神秘料理 #id」之類，不會壞版。
+// 解析不了的卡會退回原本的 value/unit/detail，不會整卡消失。
+// 隱私：只呈現 stats.json 已公開的彙總；稀有事件只給比例、不列名稱；未抵達縣市不列。
+
+var RECIPES = {1:'滷肉飯',2:'牛肉湯麵',3:'米粉湯',4:'鮮魚湯',5:'口糧大鍋煮',6:'豆干滷味',7:'米粉大餐',
+  8:'粄條湯',9:'太陽餅茶點',10:'肉圓大餐',11:'花生湯',12:'火雞肉飯大餐',13:'牛肉湯大餐'};
+var ITEMS = {1:'罐頭',2:'肉乾',3:'飲用水',4:'鮮魚',5:'軍用口糧',6:'能量棒',7:'罐裝咖啡',8:'茶葉蛋',
+  9:'寶特瓶茶飲',10:'木材',11:'金屬零件',12:'布料',13:'電子零件',14:'乾電池',15:'泡麵',16:'糖果',
+  17:'烤地瓜',18:'熱湯',19:'熱茶',20:'繃帶',21:'藥品',22:'綜合維他命',23:'微波便當',24:'煎蛋',25:'豆漿',
+  26:'蘋果',27:'饅頭',28:'柚子',29:'橘子',30:'子彈',31:'零錢',32:'米',33:'鹽',34:'餅乾',35:'蘿蔔糕',
+  36:'薑母鴨',40:'簡易木棍',41:'鐵管',42:'皮甲',43:'防暴背心',44:'手寫春聯',45:'平安符',46:'夜市平面圖',
+  47:'玻璃彈珠',48:'手電筒',50:'舒適睡墊',51:'工具箱擺設',52:'罐頭收藏架',53:'暖光夜燈',54:'舊盆栽',
+  55:'末日海報',56:'大溪豆干',57:'新竹米粉',58:'客家粄條',59:'太陽餅',60:'彰化肉圓',61:'北港花生',
+  62:'嘉義火雞肉飯',63:'台南牛肉湯',64:'小餅乾',65:'魚乾',66:'肉泥',67:'湯罐',68:'貓薄荷',69:'木天蓼'};
+var DRINKS = {3:1,7:1,9:1,19:1,25:1};
+var CATS = {qq:['QQ','白金吉拉'],dora:['Dora','深色豹貓'],mina:['Mina','淺色豹貓']};
+var REASONS = {player:'自己走回家',injury:'受傷倒地，被扛回家',unknown:'原因不明'};
+// 角色分頁：之後有新角色就加一筆，角色卡會依 stats.json 卡片的 character 欄位分開統計
+var CHARACTERS = [{id:'shaobo', name:'顏少波', short:'少波'}];
+
+// ---------- 小工具 ----------
+function fmt(n, d) {
+  n = Number(n);
+  if (!isFinite(n)) return String(n);
+  var r = Math.round(n * Math.pow(10, d || 0)) / Math.pow(10, d || 0);
+  return r.toLocaleString('zh-TW', {maximumFractionDigits: d || 0});
+}
+function fmt1(n) { return fmt(n, Math.round(Number(n)) === Number(n) ? 0 : 1); }
+function pctOf(part, whole) { return whole ? 100 * part / whole : 0; }
+// 「前綴：k：v、k：v；其他」-> [[k, v], ...]；全形括號內的補充先去掉
+function pairs(detail) {
+  var body = String(detail || '').replace(/（[^）]*）/g, '').split('；')[0];
+  var out = [];
+  body.split('、').forEach(function (chunk) {
+    var p = chunk.split('：');
+    if (p.length < 2) return;
+    var k = p[p.length - 2].trim(), v = Number(p[p.length - 1]);
+    if (k && isFinite(v)) out.push([k, v]);
+  });
+  return out;
+}
+function grab(detail, re) { var m = String(detail || '').match(re); return m ? m.slice(1).map(Number) : null; }
+function rangeLabel(code, unit, under) {
+  code = String(code);
+  if (code === '0') return '0 ' + unit;
+  if (/_plus$/.test(code)) return fmt(code.split('_')[0]) + ' ' + unit + '以上';
+  var m = code.match(/^(\d+)_(\d+)$/);
+  if (m) return (m[1] === '1' && under) ? under : fmt(m[1]) + '–' + fmt(m[2]) + ' ' + unit;
+  return code;
+}
+function stepsLabel(c) { return c === '0' ? '0 步（整天沒出門）' : rangeLabel(c, '步', c === '1_999' ? '不到 1,000 步' : ''); }
+function lootLabel(c) { return rangeLabel(c, '件'); }
+function sleepLabel(c) {
+  if (c === 'under_4h') return '不到 4 小時';
+  if (c === '12h_plus') return '12 小時以上';
+  if (c === 'unknown') return '沒記到';
+  var m = String(c).match(/^(\d+)_(\d+)h$/);
+  return m ? m[1] + '–' + m[2] + ' 小時' : c;
+}
+function recipeName(id) { return RECIPES[id] || ('神秘料理 #' + id); }
+function itemName(id) { return ITEMS[id] || ('神秘物品 #' + id); }
+function catName(id, full) { var c = CATS[id]; return c ? (full ? c[0] + '（' + c[1] + '）' : c[0]) : id; }
+function reasonName(id) { return REASONS[id] || id; }
+function oneIn(p) { return p > 0 ? Math.max(1, Math.round(100 / p)) : 0; }
+
+// 卡片內容：{stat:[前,大字,後], bar:百分比, tone:'green'|'red'（預設琥珀）, rows:[[名稱,次數],...], quip, note}
+// 每個 make 收到 stats.json 的卡 c 與角色 ch，回傳 null 代表解析不了（退回原文）。
+var TEAM = [
+  {id:'steps_distribution', icon:'👣', title:'腳底板退休協會', flavor:'大家一天到底走多少步？',
+   make:function (c) {
+     var p = pairs(c.detail); if (!p.length) return null;
+     var top = p[0][0];
+     return {stat:['最常見：一天走 ', top === '0' ? '0 步' : stepsLabel(top), ''],
+       rows:p.map(function (x) { return [stepsLabel(x[0]), x[1]]; }),
+       quip: top === '0' ? '冠軍答案是：一步都沒走。末日嘛，宅在安全屋最安全。'
+                         : '看來大家都有乖乖出門找物資。'};
+   }},
+  {id:'top_recipes', icon:'🍳', title:'末日小當家', flavor:'安全屋爐火最常飄出的味道',
+   make:function (c) {
+     var p = pairs(c.detail); if (!p.length) return null;
+     return {stat:['人氣第一：', recipeName(p[0][0]), '（' + fmt(p[0][1]) + ' 次）'],
+       rows:p.map(function (x) { return [recipeName(x[0]), x[1]]; }),
+       quip:'世界都末日了，還是要吃點台灣味。'};
+   }},
+  {id:'battle_turns', icon:'⚔️', title:'速戰速決', flavor:'一場戰鬥平均打幾回合',
+   make:function (c) {
+     var n = grab(c.detail, /(\d+)\s*場戰鬥，逃跑率\s*([\d.]+)%/);
+     var flee = n ? n[1] : null;
+     return {stat:['平均 ', fmt1(c.value), ' 回合收工'],
+       quip: n ? '一共打了 ' + fmt(n[0]) + ' 場，逃跑率 ' + fmt1(flee) + '%。' +
+         (flee === 0 ? '這支隊伍的字典裡沒有「逃」這個字。' : flee < 10 ? '偶爾戰略性撤退，不丟臉。' : '打不贏就跑，活著才有下一餐。')
+         : '速度快到殭屍還沒反應過來。'};
+   }},
+  {id:'horde_survival', icon:'🧟', title:'屍潮衝浪手', flavor:'被屍潮追著跑，還活著回家的比例',
+   make:function (c) {
+     var n = grab(c.detail, /屍潮\s*(\d+)\s*次，存活\s*(\d+)\s*次/);
+     return {stat:['存活率 ', fmt1(c.value) + '%', ''], bar:c.value, tone:'green',
+       quip:(n ? '遇到屍潮 ' + fmt(n[0]) + ' 次，活著回來 ' + fmt(n[1]) + ' 次。' : '') +
+         (c.value >= 80 ? '屍潮？那是我們的晨跑夥伴。' : c.value >= 50 ? '一半以上能活著回家，算有練過。' : '屍潮真的不是開玩笑的……')};
+   }},
+  {id:'cat_dispatch', icon:'🐱', title:'貓咪派遣中心', flavor:'哪隻貓最常被派出去打工',
+   make:function (c) {
+     var p = pairs(c.detail); if (!p.length) return null;
+     var s = grab(c.detail, /受驚率\s*([\d.]+)%/), rate = s ? s[0] : null;
+     return {stat:['最常出任務：', catName(p[0][0]), '（' + fmt(p[0][1]) + ' 次）'],
+       rows:p.map(function (x) { return [catName(x[0], true), x[1]]; }),
+       quip: rate === null ? '' : rate === 0 ? '受驚率 0%，貓咪們膽子超大。'
+         : '受驚率 ' + fmt1(rate) + '%：' + (Math.round(rate / 10) ? '每 10 趟大約有 ' + Math.round(rate / 10) + ' 趟' : '偶爾會有一趟') + '被嚇到衝回家。'};
+   }},
+  {id:'city_reached', icon:'🗺️', title:'南下特快車', flavor:'倖存者們一路往南，走到哪了（沒人到過的地方不劇透）',
+   make:function (c) {
+     var p = pairs(c.detail);
+     return {stat:['走最遠的人已抵達：', String(c.value), ''],
+       rows:p.map(function (x) { return [x[0], x[1]]; }),
+       quip:'台南的牛肉湯在等你們。'};
+   }},
+  {id:'explore_halfway_home', icon:'🏠', title:'說好的探險呢', flavor:'出門探索，最後是怎麼回家的',
+   make:function (c) {
+     var p = pairs(c.detail); if (!p.length) return null;
+     var t = grab(c.detail, /共\s*(\d+)\s*趟/), total = t ? t[0] : p.reduce(function (a, x) { return a + x[1]; }, 0);
+     var self = 0; p.forEach(function (x) { if (x[0] === 'player') self = x[1]; });
+     return {stat:['最常見：', reasonName(p[0][0]), ''],
+       rows:p.map(function (x) { return [reasonName(x[0]), x[1]]; }),
+       quip: self && total ? fmt(total) + ' 趟裡有 ' + fmt(self) + ' 趟是自己說要回家的。外面再大，也沒有家裡香。' : ''};
+   }},
+  {id:'rare_event_rate', icon:'✨', title:'歐氣認證', flavor:'探索時撞見稀有事件的機率（名字保密，不爆雷）',
+   make:function (c) {
+     var n = grab(c.detail, /事件\s*(\d+)\s*次，稀有\s*(\d+)\s*次/);
+     return {stat:['稀有事件觸發率 ', fmt1(c.value) + '%', ''], bar:c.value,
+       quip:(c.value > 0 ? '大約每 ' + oneIn(c.value) + ' 次事件就有 1 次稀有。' : '') +
+         (c.value >= 15 ? '全服歐氣有點旺。' : '非洲人們，再撐一下。') +
+         (n ? '（目前累計 ' + fmt(n[0]) + ' 次事件）' : '')};
+   }},
+  {id:'shooting_accuracy', icon:'🎯', title:'神槍手養成中', flavor:'射擊小遊戲的命中率',
+   make:function (c) {
+     var n = grab(c.detail, /命中\s*(\d+)／射擊\s*(\d+)/);
+     return {stat:['命中率 ', fmt1(c.value) + '%', ''], bar:c.value,
+       quip:(n ? '開了 ' + fmt(n[1]) + ' 槍，打中 ' + fmt(n[0]) + ' 槍。' : '') +
+         '十發大概中 ' + Math.round(c.value / 10) + ' 發，' + (c.value >= 70 ? '殭屍看了會怕。' : '子彈省著點用。')};
+   }},
+  {id:'explore_depth', icon:'🔦', title:'家門口探險家', flavor:'平均一趟探索走多遠',
+   make:function (c) {
+     var n = grab(c.detail, /(\d+)\s*趟探索/);
+     return {stat:['平均一趟走 ', fmt1(c.value), ' 格'],
+       quip:(n ? '統計了 ' + fmt(n[0]) + ' 趟。' : '') +
+         (c.value < 2 ? '安全屋的引力實在太強，大家都在家門口晃一晃就回來。' : c.value < 5 ? '有在認真往外走了！' : '一出門就停不下來，探險魂上身。')};
+   }},
+  {id:'loot_achievement', icon:'🎒', title:'囤貨魂', flavor:'大家背包裡累積了多少物資',
+   make:function (c) {
+     var p = pairs(c.detail); if (!p.length) return null;
+     return {stat:['最常見：累積 ', lootLabel(p[0][0]), ''],
+       rows:p.map(function (x) { return [lootLabel(x[0]), x[1]]; }),
+       quip:'末日生存守則第一條：看到東西先撿再說。'};
+   }},
+  {id:'letters_unlocked', icon:'✉️', title:'撿到別人的信', flavor:'路上撿到、拆開來讀的陌生人書信',
+   make:function (c) {
+     var n = grab(c.detail, /均值\s*([\d.]+)/);
+     return {stat:['平均讀了 ', fmt1(c.value), ' 封'],
+       bar: n && n[0] ? Math.min(100, pctOf(c.value, n[0])) : undefined,
+       quip: n ? '能撿到的大約有 ' + fmt(n[0]) + ' 封，還有好多故事躺在路邊等你。' : '每一封都是別人沒說完的故事。'};
+   }}
 ];
-function render(byId, metaText) {
-  document.getElementById('meta').textContent = metaText;
-  var grid = document.getElementById('cards');
-  grid.textContent = '';
-  CARDS.forEach(function (def) {
-    var c = byId[def[0]];
-    var card = document.createElement('article'); card.className = 'card';
-    var h = document.createElement('h2'); h.textContent = def[1];
-    var v = document.createElement('p'); v.className = 'value';
-    var d = document.createElement('p'); d.className = 'detail';
-    if (c && c.visible && c.value !== undefined && c.value !== null) {
-      v.textContent = String(c.value) + (c.unit ? ' ' + c.unit : '');
-      d.textContent = c.detail || def[2];
-    } else {
-      v.textContent = '資料累積中';
-      d.textContent = def[2];
+
+var CHAR = [
+  {id:'pets_per_day', icon:'✋', title:'摸頭成癮症', flavor:function (ch) { return '一天平均摸' + ch.short + '幾次'; },
+   make:function (c, ch) {
+     return {stat:['平均每天 ', fmt1(c.value), ' 次'],
+       quip: c.value >= 30 ? ch.short + '：「頭毛要被摸禿了啦！」（但耳朵有點紅）' : ch.short + '：「……再摸一下也不是不行。」'};
+   }},
+  {id:'top_food', icon:'🍙', title:'投餵大隊', flavor:function (ch) { return '大家最常塞什麼給' + ch.short + '吃'; },
+   make:function (c, ch) {
+     var p = pairs(c.detail); if (!p.length) return null;
+     return {stat:['最常被餵：', itemName(p[0][0]), '（' + fmt(p[0][1]) + ' 次）'],
+       rows:p.map(function (x) { return [itemName(x[0]), x[1]]; }),
+       quip: DRINKS[p[0][0]] ? '第一名居然是喝的。' + ch.short + '：「所以我是盆栽嗎？」' : ch.short + '：「好吃！再來一份！」'};
+   }},
+  {id:'ball_miss_rate', icon:'⚾', title:'接球之神', flavor:function (ch) { return '陪' + ch.short + '玩丟球，他漏接的比例'; },
+   make:function (c, ch) {
+     var n = grab(c.detail, /丟\s*(\d+)\s*球、接中\s*(\d+)、完美\s*(\d+)/);
+     return {stat:['漏接率只有 ', fmt1(c.value) + '%', ''], bar:c.value, tone:'red',
+       quip:(n ? '丟了 ' + fmt(n[0]) + ' 球，接中 ' + fmt(n[1]) + ' 球，其中 ' + fmt(n[2]) + ' 球是完美接球。' : '') +
+         (c.value < 10 ? ch.short + '根本是接球之神。' : ch.short + '：「剛剛那球是你丟歪的。」')};
+   }},
+  {id:'diary_count', icon:'📔', title:'偷看日記', flavor:function (ch) { return ch.short + '自己寫的日記，平均每人看到幾篇'; },
+   make:function (c, ch) {
+     return {stat:['平均 ', fmt1(c.value), ' 篇'],
+       quip:'他寫的時候超認真，被看到會假裝沒這回事。'};
+   }},
+  {id:'sleep_duration', icon:'😴', title:'睡神降臨', flavor:function (ch) { return '哄' + ch.short + '睡著後，通常多久才叫醒他'; },
+   make:function (c, ch) {
+     var p = pairs(c.detail); if (!p.length) return null;
+     return {stat:['最常見：睡 ', sleepLabel(p[0][0]), ''],
+       rows:p.map(function (x) { return [sleepLabel(x[0]), x[1]]; }),
+       quip: p[0][0] === '12h_plus' ? '睡超過半天，這已經不是午睡，是冬眠了。' : '作息比人類還規律。'};
+   }},
+  {id:'rest_interrupted', icon:'🛏️', title:'讓他睡！', flavor:function (ch) { return ch.short + '躺下休息時被吵醒的比例'; },
+   make:function (c, ch) {
+     var n = grab(c.detail, /開始休息\s*(\d+)\s*次、被打斷\s*(\d+)\s*次/);
+     return {stat:['只有 ', fmt1(c.value) + '%', ' 被打斷'], bar:c.value, tone:'red',
+       quip:(n ? '休息 ' + fmt(n[0]) + ' 次，被吵醒 ' + fmt(n[1]) + ' 次。' : '') +
+         (c.value < 5 ? '大家都很有良心。' : '讓人家好好睡一下嘛！')};
+   }}
+];
+var TOTAL = TEAM.length + CHAR.length * CHARACTERS.length;
+
+// ---------- 畫面 ----------
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function bar(pct, tone) {
+  var b = el('div', 'bar' + (tone ? ' ' + tone : '')), i = el('i');
+  i.style.width = Math.max(0, Math.min(100, Number(pct) || 0)) + '%';
+  b.appendChild(i); return b;
+}
+function shown(c) { return !!(c && c.visible && c.value !== undefined && c.value !== null); }
+
+function achievement(def, c, ch) {
+  var box = el('article', 'ach'), icon = el('div', 'icon', def.icon), body = el('div', 'body');
+  var flavor = typeof def.flavor === 'function' ? def.flavor(ch) : def.flavor;
+  icon.setAttribute('aria-hidden', 'true');
+  body.appendChild(el('p', 'title', def.title));
+  box.appendChild(el('span', 'badge', shown(c) ? '已解鎖' : '未解鎖'));
+  body.appendChild(el('p', 'flavor', flavor));
+  var info = null;
+  if (shown(c)) { try { info = def.make(c, ch); } catch (e) { info = null; } }
+  if (!shown(c)) {
+    box.className += ' locked';
+    body.appendChild(el('p', 'lockline', '資料還在累積，再多幾位倖存者就解鎖。'));
+  } else if (!info) {
+    // 解析不了：退回原始數字，至少看得到
+    body.appendChild(el('p', 'stat', String(c.value) + (c.unit ? ' ' + c.unit : '')));
+    if (c.detail) body.appendChild(el('p', 'note', c.detail));
+  } else {
+    var st = el('p', 'stat');
+    st.appendChild(document.createTextNode(info.stat[0]));
+    st.appendChild(el('em', '', info.stat[1]));
+    st.appendChild(document.createTextNode(info.stat[2]));
+    body.appendChild(st);
+    if (info.bar !== undefined) body.appendChild(bar(info.bar, info.tone));
+    if (info.rows && info.rows.length) {
+      var rows = el('div', 'rows'), sum = 0;
+      info.rows.forEach(function (r) { sum += r[1]; });
+      info.rows.forEach(function (r) {
+        var row = el('div', 'row'), left = el('div');
+        left.appendChild(el('div', 'lab', r[0] + '・' + fmt(r[1]) + ' 次'));
+        left.appendChild(bar(pctOf(r[1], sum)));
+        row.appendChild(left);
+        row.appendChild(el('div', 'pc', fmt(pctOf(r[1], sum)) + '%'));
+        rows.appendChild(row);
+      });
+      body.appendChild(rows);
     }
-    card.appendChild(h); card.appendChild(v); card.appendChild(d);
-    grid.appendChild(card);
+    if (info.quip) body.appendChild(el('p', 'quip', info.quip));
+  }
+  box.appendChild(icon); box.appendChild(body);
+  return box;
+}
+
+var state = {cards: [], charId: CHARACTERS[0].id};
+function findCard(id, charId) {
+  for (var i = 0; i < state.cards.length; i++) {
+    var c = state.cards[i];
+    if (c && c.id === id && (charId === undefined || (c.character || 'shaobo') === charId)) return c;
+  }
+  return null;
+}
+function countUnlocked() {
+  var n = 0;
+  TEAM.forEach(function (d) { if (shown(findCard(d.id))) n++; });
+  CHARACTERS.forEach(function (ch) { CHAR.forEach(function (d) { if (shown(findCard(d.id, ch.id))) n++; }); });
+  return n;
+}
+function renderTabs() {
+  var tabs = document.getElementById('char-tabs'); tabs.textContent = '';
+  CHARACTERS.forEach(function (ch) {
+    var b = el('button', 'tab', ch.name);
+    b.type = 'button'; b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(ch.id === state.charId));
+    b.onclick = function () { state.charId = ch.id; render(); };
+    tabs.appendChild(b);
   });
 }
-render({}, '資料累積中');
-fetch('stats.json', { cache: 'no-store' }).then(function (r) {
+function render() {
+  var team = document.getElementById('team'), chList = document.getElementById('char');
+  team.textContent = ''; chList.textContent = '';
+  var ch = CHARACTERS.filter(function (x) { return x.id === state.charId; })[0] || CHARACTERS[0];
+  TEAM.forEach(function (d) { team.appendChild(achievement(d, findCard(d.id), ch)); });
+  CHAR.forEach(function (d) { chList.appendChild(achievement(d, findCard(d.id, ch.id), ch)); });
+  renderTabs();
+  var n = countUnlocked(), p = Math.round(pctOf(n, TOTAL));
+  document.getElementById('overall-text').textContent = '已解鎖 ' + n + ' / ' + TOTAL + ' 個成就';
+  document.getElementById('overall-pct').textContent = p + '%';
+  document.getElementById('overall-bar').style.width = p + '%';
+}
+function taipeiTime(iso) {
+  var d = new Date(iso);
+  if (isNaN(d)) return String(iso);
+  try {
+    return d.toLocaleString('zh-TW', {timeZone:'Asia/Taipei', year:'numeric', month:'2-digit', day:'2-digit',
+      hour:'2-digit', minute:'2-digit', hour12:false}) + '（台北時間）';
+  } catch (e) { return d.toISOString(); }
+}
+function load(data) {
+  state.cards = (data && data.cards) || [];
+  var meta = (data && data.meta) || {};
+  document.getElementById('meta').textContent = meta.generated_at
+    ? '更新於 ' + taipeiTime(meta.generated_at) + (meta.period ? '・' + meta.period : '')
+    : '資料累積中';
+  render();
+}
+render();
+if (window.__STATS_PREVIEW__) load(window.__STATS_PREVIEW__);
+else fetch('stats.json', { cache: 'no-store' }).then(function (r) {
   if (!r.ok) throw new Error('no stats');
   return r.json();
-}).then(function (data) {
-  var byId = {};
-  (data.cards || []).forEach(function (c) { if (c && c.id) byId[c.id] = c; });
-  var meta = data.meta || {};
-  render(byId, meta.generated_at
-    ? '更新於 ' + meta.generated_at + (meta.period ? '・' + meta.period : '')
-    : '資料累積中');
-}).catch(function () { /* stats.json 尚未產生：維持累積中佔位 */ });
+}).then(load).catch(function () { /* stats.json 尚未產生：全部維持未解鎖 */ });
 </script>
 </body>
 </html>
