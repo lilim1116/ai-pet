@@ -144,6 +144,46 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 .save-card>.row:last-child{border-bottom:none}
 .save-confirm{background:#fdeeda;border:1.5px dashed #c47b12;border-radius:12px;padding:8px 10px;margin:8px 0}
 .save-confirm .row{border-bottom:none;padding:4px 0}
+/* 存檔面板簡化版（12/17）：一行狀態、每格一列、次要操作收進「⋯」與「更多」 */
+.sheet{overscroll-behavior:contain}
+@supports (height:1svh){.sheet{max-height:84svh}}
+.sv-status{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:#eef4e6;font-size:14px;margin:2px 0 4px}
+.sv-status i{width:9px;height:9px;border-radius:50%;background:#5a9a52;flex:none}
+.sv-status.busy i{background:#e0a030}.sv-status.warn{background:#fbeed6}.sv-status.warn i{background:#d08a1c}
+.sv-status.bad{background:#f8e0d8}.sv-status.bad i{background:#c0492f}
+.sv-status span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-h{display:flex;align-items:baseline;gap:8px;margin:16px 0 6px;font-size:16px}
+.sv-h .sv-sub{font-weight:400}
+.sv-sub{display:block;font-size:13px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-sub.warn{color:#b0600c;opacity:1;font-weight:700}
+.sv-tip{font-size:13.5px;opacity:.85;line-height:1.55;margin:6px 0}
+.sv-slot{border:2px solid #e0d2b2;border-radius:14px;padding:10px 10px 10px 12px;margin:8px 0;background:#fffdf6}
+.sv-slot.active{border-color:#f0a832;background:#fff6e3}
+.sv-slot-top{display:flex;align-items:center;gap:8px}
+.sv-slot-top .grow{flex:1;min-width:0}.sv-slot-top b{font-size:16px}
+.sv-badge{flex:none;font-size:13px;font-weight:700;background:#f0a832;border:2px solid #2b2118;border-radius:999px;padding:5px 12px}
+.sv-acts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}
+.sv-acts button{flex:1 1 40%;min-width:0}
+.sv-main,.sv-plain{border:2px solid #2b2118;border-radius:12px;padding:10px 12px;font-size:15px;font-weight:700;min-height:44px;line-height:1.3}
+.sv-main{background:#f0a832}.sv-plain{background:#fffaf0}
+.sv-slot-top .sv-main{flex:none;min-width:84px}
+.sv-danger{color:#a3341c;border-color:#a3341c}
+.sv-dots{flex:none;width:44px;height:44px;border:2px solid #b8a67f;border-radius:12px;background:#fffaf0;font-size:20px;font-weight:700;line-height:1}
+.sv-dots.on{border-color:#2b2118;background:#f3e7cf}
+.sv-link{background:none;border:none;padding:0 0 0 6px;font-size:13.5px;font-weight:700;text-decoration:underline;color:#7a4a10}
+.sv-more{border-top:1px solid #e0d2b2;margin-top:12px;padding-top:2px}
+.sv-more summary{cursor:pointer;padding:10px 0;font-size:15px;font-weight:700;list-style:none;display:flex;justify-content:space-between}
+.sv-more summary::-webkit-details-marker{display:none}
+.sv-more summary::after{content:'＋';opacity:.6}.sv-more[open] summary::after{content:'－'}
+.sv-line{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:15px}
+.sv-line .sv-sub{flex:none}
+.sv-alert{background:#f8e0d8;border:2px solid #c0492f;border-radius:12px;padding:10px 12px;margin:6px 0}
+.sv-pick{display:flex;gap:6px;margin:6px 0}
+.sv-pick button{flex:1;min-width:0;border:2px solid #b8a67f;border-radius:10px;background:#fffaf0;padding:8px 4px;font-size:14px;font-weight:700}
+.sv-pick button.on{border-color:#2b2118;background:#f0a832}
+.sv-pick button small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel[data-kind="saves"] textarea{font-size:16px;height:72px}
+#panel[data-kind="saves"] button.grey small{display:block}
 .diary-body{font-size:17px;line-height:1.9;min-height:220px;padding:6px 2px}
 .diary-body p{margin:0 0 14px}
 .diary-nav{display:flex;gap:9px;margin-top:10px}
@@ -398,7 +438,7 @@ img.thumb.silhouette{filter:brightness(0);opacity:.32}
 /* ===== 一屏版面：每頁高度一致、免下滑（頂狀態欄/底版權不動） =====
    body 鎖 100dvh 不捲；main.view 吃剩餘高度；場景圖區彈性縮放吸收高度差，
    按鈕/間距微調。長列表面板(sheet/card)維持區內捲動，頁面本身不捲。 */
-html,body{height:100dvh;overflow:hidden}
+html,body{height:100dvh;overflow:hidden;overscroll-behavior:none}
 body{min-height:0}
 #topbar,#subbar,#routebar,#copyright{flex:none}
 main.view{min-height:0;overflow:hidden}
@@ -7388,109 +7428,122 @@ function cloudErrText(e){
   if(code==='auth/network-request-failed') return '網路連不上，檢查連線後再試。紀錄先存在手機。';
   return (e&&e.message?e.message:String(e))+(code?'（'+code+'）':'');
 }
-function cloudHtml(){
+function cloudHtml(){ // 存檔面板「雲端同步」區（簡化版 12/17：救援碼已停用，次要操作收進「更多」）
   const st=cloud.status(), conf=cloud.getConflict();
-  let html='<h3 style="margin:16px 0 4px">雲端同步（選配）</h3>'
-    +'<p class="note">'+esc(st.text)+'雲端只跟目前這一格同步，其他格切過去才會同步。</p>'
-    +(cloudSyncStateText()?'<p class="note"><b>'+esc(cloudSyncStateText())+'</b></p>':'')
-    +(cloudMsg&&cloudMsg!==cloudSyncState.msg?'<p class="note"><b>'+esc(cloudMsg)+'</b></p>':'');
+  let html='<h4 class="sv-h">雲端同步</h4>';
   if(conf){
-    html+='<p class="note"><b>兩邊都有新進度，請選保留哪一份：</b><br>'
-      +'這台手機：'+esc(SM.summaryText(SM.summarize(conf.localState)))+'<br>'
-      +'雲端：'+esc(SM.summaryText(SM.summarize(conf.remote.state)))
-      +'<br>日記兩邊都會留下來，不會不見。</p>'
-      +'<div class="row"><button data-act="conflict-local">保留這台</button>'
-      +'<button class="plain" data-act="conflict-remote">保留雲端</button></div>';
+    html+='<div class="sv-alert"><b>兩邊都有新進度，選一份留下</b>'
+      +'<div class="sv-sub">這台：'+esc(SM.summaryText(SM.summarize(conf.localState)))+'</div>'
+      +'<div class="sv-sub">雲端：'+esc(SM.summaryText(SM.summarize(conf.remote.state)))+'</div>'
+      +'<div class="sv-acts"><button class="sv-main" data-act="conflict-local">留這台</button>'
+      +'<button class="sv-plain" data-act="conflict-remote">留雲端</button></div>'
+      +'<div class="sv-sub">日記兩邊都會留著。</div></div>';
   }
   if(st.state==='not-configured'){
-    html+='<div class="row"><button class="grey" aria-disabled="true" data-act="cloud-enable" '
-      +'data-reason="雲端尚未接通，等設定完成後這裡會出現 Google 登入">用 Google 登入開啟雲端同步'
-      +'<small>雲端尚未接通</small></button></div>'
-      +'<p class="note">不用登入也能玩。先用上面的備份檔/備份碼，換手機一樣帶得走。</p>';
-    return html;
+    return html+'<div class="sv-acts"><button class="sv-main grey" aria-disabled="true" data-act="cloud-enable" '
+      +'data-reason="雲端還沒接通">用 Google 登入同步<small>還沒接通</small></button></div>'
+      +'<p class="sv-tip">先用上面的備份檔帶走紀錄。</p>';
   }
+  const msg=cloudMsg&&cloudMsg!==cloudSyncState.msg?'<p class="sv-tip"><b>'+esc(cloudMsg)+'</b></p>':'';
   if(!cloud.user()){
-    html+='<div class="row"><button data-act="cloud-enable">用 Google 登入開啟雲端同步</button></div>'
-      +'<p class="note">登入後只同步遊戲紀錄，不存定位和健康原始資料。本機優先，離線照玩。</p>'
-      +'<p class="note">換手機時，用同一個 Google 帳號登入就能帶回紀錄；也可以用上面的備份檔／備份碼匯入。</p>';
-    return html;
+    return html+'<div class="sv-acts"><button class="sv-main" data-act="cloud-enable">用 Google 登入同步</button></div>'
+      +'<p class="sv-tip">換手機時登入同一個帳號就能接著玩。只存遊戲紀錄。</p>'+msg;
   }
-  html+='<div class="row"><button data-act="cloud-sync-now">立即同步</button></div>'
-    +'<div class="row"><button class="plain" data-act="cloud-disable">關閉雲端同步</button>'
-    +'<button class="plain" data-act="cloud-delete">刪除雲端紀錄</button></div>';
+  const u=cloud.user();
+  html+='<div class="sv-line"><span>'+esc(u.displayName||u.email||'Google 帳號')+'</span>'
+    +'<span class="sv-sub">'+(st.lastSyncAt?'上次 '+esc(shortTime(st.lastSyncAt)):'還沒同步過')+'</span></div>'
+    +'<div class="sv-acts"><button class="sv-main" data-act="cloud-sync-now">立即同步</button></div>'+msg
+    +'<details class="sv-more" id="sv-cloud-more"'+svOpen('sv-cloud-more')+'><summary>更多</summary>'
+    +'<p class="sv-tip">只跟使用中的那格同步。</p>'
+    +'<div class="sv-acts"><button class="sv-plain" data-act="cloud-disable">關閉同步</button>'
+    +'<button class="sv-plain sv-danger" data-act="cloud-delete">刪除雲端紀錄</button></div></details>';
+  if(pendingConfirm&&pendingConfirm.kind==='cloud-delete') html+=svConfirmHtml();
   return html;
 }
+let saveSlotMore=-1, svKeepOpen={}, saveForceOpen='';
+function svOpen(id){ return svKeepOpen[id]?' open':''; }
+function shortTime(t){ const d=new Date(t), now=new Date();
+  const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  return d.toDateString()===now.toDateString()?hm:(d.getMonth()+1)+'/'+d.getDate()+' '+hm; }
+function svConfirmHtml(){
+  return '<div class="save-confirm"><p class="sv-tip"><b>'+esc(pendingConfirm.text)+'</b></p>'
+    +'<div class="sv-acts"><button class="sv-main" data-act="confirm-yes">確認</button>'
+    +'<button class="sv-plain" data-act="confirm-no">取消</button></div></div>';
+}
+function savesStatusHtml(){ // 頂部一行狀態：固定高度，同步中/完成只換字，不推動下面的內容
+  let cls='', t;
+  const conf=cloud.getConflict(), cst=cloud.status(), n=store.activeIndex()+1;
+  if(saveErrorMsg){ cls='bad'; t=saveErrorMsg; }
+  else if(conf||cloudSyncState.phase==='conflict'){ cls='bad'; t='雲端有兩份進度，到下方選一份'; }
+  else if(cloudSyncState.phase==='syncing'){ cls='busy'; t='自動存檔中・第 '+n+' 格・同步中…'; }
+  else if(cloudSyncState.phase==='fail'&&cst.state==='on'){ cls='warn'; t='第 '+n+' 格已存在手機・同步失敗，稍後再試'; }
+  else if(cst.state==='on') t='自動存檔中・第 '+n+' 格・'+(cst.lastSyncAt?'雲端 '+shortTime(cst.lastSyncAt):'雲端還沒同步');
+  else t='自動存檔中・第 '+n+' 格・只存在這支手機';
+  return '<div class="sv-status '+cls+'" id="sv-status"><i></i><span>'+esc(t)+'</span></div>';
+}
+function savesStatusUpdate(){ const el=$('sv-status');
+  if(panelKind==='saves'&&el) el.outerHTML=savesStatusHtml(); }
 function savesPanel(){
-  const slots=store.list();
-  let html='';
-  if(loadedSave.notice) html+='<p class="note"><b>'+esc(loadedSave.notice)+'</b></p>';
-  if(saveErrorMsg) html+='<p class="note"><b>'+esc(saveErrorMsg)+'</b></p>';
-  html+='<p class="note"><b>目前進度會自動存在「使用中」那一格，不用手動存檔。</b>'
-    +'下面 3 格是 3 份紀錄：切換＝換一份來玩；覆蓋＝把目前進度複製到別格；重新開始／刪除只動那一格。'
-    +'每個操作都會在該格下方就地確認。</p>';
-  { const cst=cloud.status();
-    html+='<p class="note"><b>雲端同步：</b>'+esc(cst.text)
-      +(cloudSyncStateText()?'<br><b>'+esc(cloudSyncStateText())+'</b>':'')+'</p>'; }
+  const slots=store.list(), panel=$('panel'), reopen=panelKind==='saves';
+  // 重繪前記下：捲動位置、展開的「更多」、貼到一半的備份碼（同步完成重繪也不會跳、不會清掉）
+  svKeepOpen={};
+  if(reopen) document.querySelectorAll('#panel-body details[open]').forEach(d=>{ svKeepOpen[d.id]=1; });
+  if(saveForceOpen){ svKeepOpen[saveForceOpen]=1; saveForceOpen=''; }
+  const keepTop=reopen?panel.scrollTop:0, oldTa=$('save-text'), keepText=reopen&&oldTa?oldTa.value:'';
+  let html=savesStatusHtml();
+  if(loadedSave.notice) html+='<p class="sv-tip"><b>'+esc(loadedSave.notice)+'</b></p>';
+  html+='<h4 class="sv-h">存檔格<span class="sv-sub">進度會自動存，不用手動</span></h4>';
   slots.forEach(sl=>{
-    const n=sl.index+1;
-    html+='<div class="save-card'+(sl.active?' active':'')+'">'
-      +'<div class="row"><div class="grow"><b>第 '+n+' 格'+(sl.active?'（使用中・自動存檔在這格）':'')+'</b><br>'
-      +'<span class="note">'+esc(SM.summaryText(sl.summary))+'</span></div>'
-      +(sl.active?'<button class="grey" aria-disabled="true" data-act="slot-switch" data-arg="'+sl.index
-          +'" data-reason="已經在這一格了">切換<small>使用中</small></button>'
-        :'<button data-act="slot-switch" data-arg="'+esc(sl.index)+'">切換到這格</button>')
-      +'</div>'
-      +'<div class="row">'
-      +(sl.active?'<button class="grey" aria-disabled="true" data-act="slot-overwrite" data-arg="'+sl.index
-          +'" data-reason="這一格就是目前進度，不用覆蓋自己">覆蓋到這格<small>已是目前進度</small></button>'
-        :'<button class="plain" data-act="slot-overwrite" data-arg="'+esc(sl.index)+'">把目前進度覆蓋到這格</button>')
-      +'</div><div class="row"><span class="note">其他：</span>'
-      +'<button class="plain" data-act="slot-new" data-arg="'+esc(sl.index)+'">這格重新開始</button>'
-      +(sl.summary.empty
-        ?'<button class="grey" aria-disabled="true" data-act="slot-delete" data-arg="'+sl.index
-          +'" data-reason="這一格本來就是空的">刪除<small>空的</small></button>'
-        :'<button class="plain" data-act="slot-delete" data-arg="'+esc(sl.index)+'">刪除這格</button>')
-      +'</div>';
-    if(pendingConfirm&&pendingConfirm.kind!=='cloud-delete'&&+pendingConfirm.arg===sl.index){
-      html+='<div class="save-confirm"><p class="note"><b>'+esc(pendingConfirm.text)+'</b></p>'
-        +'<div class="row"><button data-act="confirm-yes">確認</button>'
-        +'<button class="plain" data-act="confirm-no">取消</button></div></div>';
+    const i=sl.index, n=i+1, more=saveSlotMore===i, empty=sl.summary.empty;
+    html+='<div class="sv-slot'+(sl.active?' active':'')+'"><div class="sv-slot-top">'
+      +'<div class="grow"><b>第 '+n+' 格</b><span class="sv-sub">'+esc(empty?'空的':SM.summaryText(sl.summary))+'</span></div>'
+      +(sl.active?'<span class="sv-badge">使用中</span>'
+        :'<button class="sv-main" data-act="slot-switch" data-arg="'+i+'">'+(empty?'開新遊戲':'切換')+'</button>')
+      +'<button class="sv-dots'+(more?' on':'')+'" data-act="slot-more" data-arg="'+i+'" aria-label="第 '+n+' 格其他操作">⋯</button></div>';
+    if(more){
+      html+='<div class="sv-acts">'
+        +(sl.active?'':'<button class="sv-plain" data-act="slot-overwrite" data-arg="'+i+'">複製目前進度到這格</button>')
+        +'<button class="sv-plain" data-act="slot-new" data-arg="'+i+'">重新開始</button>'
+        +(empty?'':'<button class="sv-plain sv-danger" data-act="slot-delete" data-arg="'+i+'">刪除</button>')
+        +'</div>';
     }
+    if(pendingConfirm&&pendingConfirm.kind!=='cloud-delete'&&+pendingConfirm.arg===i) html+=svConfirmHtml();
     html+='</div>';
   });
-  if(pendingConfirm&&pendingConfirm.kind==='cloud-delete'){
-    html+='<div class="save-confirm"><p class="note"><b>'+esc(pendingConfirm.text)+'</b></p>'
-      +'<div class="row"><button data-act="confirm-yes">確認</button>'
-      +'<button class="plain" data-act="confirm-no">取消</button></div></div>';
-  }
-  html+='<h3 style="margin:16px 0 4px">備份（換手機靠這個）</h3>'
-    +'<p class="note">'+esc(lastBackupText())+'。匯出目前第 '+(store.activeIndex()+1)+' 格。</p>';
-  if(store.shouldRemindBackup(new Date()))
-    html+='<p class="note">已經一陣子沒備份了，匯一份存好比較安心。</p>'
-      +'<div class="row"><button class="plain" data-act="backup-snooze">7 天後再提醒</button></div>';
-  html+='<div class="row"><button data-act="export-file">匯出備份檔</button>'
-    +'<button class="plain" data-act="export-copy">複製備份碼</button></div>'
-    +'<textarea id="save-text" placeholder="備份碼會出現在這裡；匯入時把備份碼貼到這裡"></textarea>'
-    +'<div class="row"><button data-act="import-preview">貼上備份碼匯入</button>'
-    +'<button class="plain" data-act="import-file-btn">選備份檔匯入</button></div>';
+  const remind=store.shouldRemindBackup(new Date());
+  html+='<h4 class="sv-h">備份檔<span class="sv-sub'+(remind?' warn':'')+'">'+esc(lastBackupText())+'</span></h4>'
+    +'<div class="sv-acts"><button class="sv-main" data-act="export-file">匯出備份檔</button>'
+    +'<button class="sv-plain" data-act="import-file-btn">匯入備份檔</button></div>'
+    +(remind?'<p class="sv-tip">好一陣子沒備份了，匯一份比較安心。<button class="sv-link" data-act="backup-snooze">7 天後再提醒</button></p>':'');
   if(pendingImport){
     const d=pendingImport.decoded;
-    html+='<p class="note"><b>要匯入的紀錄：'+esc(SM.summaryText(d.summary))+'</b>'
-      +(d.legacy?'<br>（舊版備份格式，會自動升級相容）':'')
-      +'<br>選要覆蓋哪一格，選好再按確認匯入：</p>'
-      +'<div class="tabs">'+slots.map(sl=>'<button data-act="import-target" data-arg="'+esc(sl.index)+'"'
-        +(pendingImport.target===sl.index?' class="on"':'')+'>覆蓋第 '+(sl.index+1)+' 格（'
-        +esc(SM.summaryText(sl.summary))+'）</button>').join('')+'</div>'
-      +'<div class="row"><button data-act="import-confirm">確認匯入到第 '+(pendingImport.target+1)+' 格</button>'
-      +'<button class="plain" data-act="import-cancel">取消</button></div>';
+    html+='<div class="save-confirm"><p class="sv-tip"><b>要匯入：'+esc(SM.summaryText(d.summary))+'</b>'
+      +(d.legacy?'（舊版備份，會自動轉換）':'')+'<br>放到哪一格？那格原本的紀錄會被蓋掉。</p>'
+      +'<div class="sv-pick">'+slots.map(sl=>'<button data-act="import-target" data-arg="'+sl.index+'"'
+        +(pendingImport.target===sl.index?' class="on"':'')+'>第 '+(sl.index+1)+' 格'
+        +'<small>'+esc(sl.summary.empty?'空的':SM.summaryText(sl.summary))+'</small></button>').join('')+'</div>'
+      +'<div class="sv-acts"><button class="sv-main" data-act="import-confirm">匯入到第 '+(pendingImport.target+1)+' 格</button>'
+      +'<button class="sv-plain" data-act="import-cancel">取消</button></div></div>';
   }
-  html+='<h3 style="margin:16px 0 4px">加到主畫面</h3>'+a2hsHtml();
+  html+='<details class="sv-more" id="sv-code"'+svOpen('sv-code')+'><summary>用備份碼（文字）</summary>'
+    +'<div class="sv-acts"><button class="sv-plain" data-act="export-copy">複製備份碼</button>'
+    +'<button class="sv-plain" data-act="import-preview">貼上後匯入</button></div>'
+    +'<textarea id="save-text" placeholder="匯入時把備份碼貼在這裡"></textarea></details>';
+  if(!isStandalone()&&!store.meta().a2hsDismissed){
+    html+='<details class="sv-more" id="sv-a2hs"'+svOpen('sv-a2hs')+'><summary>加到主畫面，紀錄不易被清掉</summary>'
+      +'<p class="sv-tip">'+(isIOS()?'Safari 下方「分享」→「加入主畫面」。':'Chrome 右上「⋮」→「加入主畫面」。')
+      +'沒加的話，7 天沒開可能被瀏覽器清掉紀錄。</p>'
+      +'<div class="sv-acts">'+(deferredInstall?'<button class="sv-main" data-act="a2hs-install">加到主畫面</button>':'')
+      +'<button class="sv-plain" data-act="a2hs-dismiss">不用再提醒</button></div></details>';
+  }
   html+=cloudHtml();
-  openPanel('saves','存檔與備份',html);
+  openPanel('saves','存檔',html);
+  if(reopen){ if(panel.scrollTop!==keepTop) panel.scrollTop=keepTop;
+    const ta=$('save-text'); if(ta&&keepText&&!ta.value) ta.value=keepText; }
 }
 function askConfirm(kind,arg,text){ pendingConfirm={kind:kind,arg:arg,text:text}; savesPanel(); }
 function doConfirm(){
-  const c=pendingConfirm; pendingConfirm=null; if(!c) return;
+  const c=pendingConfirm; pendingConfirm=null; if(!c) return; saveSlotMore=-1;
   const i=+c.arg;
   if(c.kind==='switch'){
     const r=store.switchTo(i,s,new Date());
@@ -7531,7 +7584,7 @@ function doCloudSync(reason,manual){
     return Promise.resolve(null);
   }
   cloudSyncState={phase:'syncing',msg:'',at:Date.now()};
-  if(panelKind==='saves') savesPanel();
+  if(panelKind==='saves') savesStatusUpdate();
   const notify=manual||reason==='open'||reason==='sign-in'||reason==='rescue';
   return cloud.syncNow(store.activeIndex(),s,reason).then(r=>{
     if(!r) return r;
@@ -9598,6 +9651,9 @@ document.addEventListener('click',e=>{
       feedback('pet',btn); refreshPanel(); render(); break;
     case 'weather-refresh': feedback('tap',btn); fetchWeather(true); break;
     case 'open-saves': feedback('tap',btn); savesPanel(); break;
+    case 'slot-more': { const i=+arg; saveSlotMore=saveSlotMore===i?-1:i;
+      if(pendingConfirm&&pendingConfirm.kind!=='cloud-delete') pendingConfirm=null;
+      feedback('tap',btn); savesPanel(); break; }
     case 'slot-switch': { const i=+arg, sl=store.list()[i];
       askConfirm('switch',i,sl.summary.empty
         ?'第 '+(i+1)+' 格是空的，切過去會在那格開新遊戲（目前第 '+(store.activeIndex()+1)+' 格進度會先存好）。確定切換？'
@@ -9639,6 +9695,7 @@ document.addEventListener('click',e=>{
         toast('備份檔已匯出：'+name); }
       else { const ta=$('save-text'); if(ta){ ta.value=b.code; ta.select(); }
         feedback('deny',btn); toast('這台裝置不能下載檔案，改用備份碼複製保存'); }
+      if(!done) saveForceOpen='sv-code';
       savesPanel();
       { const ta=$('save-text'); if(ta&&!done) ta.value=b.code; }
       break; }
