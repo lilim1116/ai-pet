@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-12-16T23:44:30.270160+00:00",
+    "generated_at": "2026-12-17T21:45:11.596163+00:00",
     "period": "開服以來累計"
   },
   "cards": [
@@ -9,49 +9,49 @@
       "visible": true,
       "value": "0",
       "unit": "步區間",
-      "detail": "0：190、1_999：113、1000_1999：40、5000_5999：14"
+      "detail": "0：231、1_999：137、1000_1999：49、5000_5999：18"
     },
     {
       "id": "top_recipes",
       "visible": true,
       "value": "6",
       "unit": "",
-      "detail": "料理 Top 3：6：21、4：14、2：12"
+      "detail": "料理 Top 3：6：29、2：16、4：16"
     },
     {
       "id": "pets_per_day",
       "visible": true,
-      "value": 68.0,
+      "value": 69.8,
       "unit": "次/天",
-      "detail": "累計摸 340 次／5 天有紀錄"
+      "detail": "累計摸 419 次／6 天有紀錄"
     },
     {
       "id": "battle_turns",
       "visible": true,
-      "value": 1.7,
+      "value": 1.6,
       "unit": "回合",
-      "detail": "292 場戰鬥，逃跑率 0.0%"
+      "detail": "442 場戰鬥，逃跑率 0.5%"
     },
     {
       "id": "horde_survival",
       "visible": true,
-      "value": 90.9,
+      "value": 93.8,
       "unit": "%",
-      "detail": "屍潮 11 次，存活 10 次"
+      "detail": "屍潮 16 次，存活 15 次"
     },
     {
       "id": "top_food",
       "visible": true,
       "value": "8",
       "unit": "",
-      "detail": "餵食 Top 3：8：23、3：21、5：10"
+      "detail": "餵食 Top 3：8：27、3：24、5：13"
     },
     {
       "id": "cat_dispatch",
       "visible": true,
       "value": "qq",
       "unit": "",
-      "detail": "派遣 Top 3：qq：12、dora：8；受驚率 40.0%"
+      "detail": "派遣 Top 3：qq：24、dora：12、mina：4；受驚率 28.2%"
     },
     {
       "id": "city_reached",
@@ -63,9 +63,9 @@
     {
       "id": "ball_miss_rate",
       "visible": true,
-      "value": 2.2,
+      "value": 1.8,
       "unit": "%",
-      "detail": "丟 320 球、接中 313、完美 282（角色：少波）"
+      "detail": "丟 448 球、接中 440、完美 389（角色：少波）"
     },
     {
       "id": "explore_halfway_home",
@@ -77,16 +77,16 @@
     {
       "id": "rare_event_rate",
       "visible": true,
-      "value": 23.5,
+      "value": 20.0,
       "unit": "%",
-      "detail": "事件 115 次，稀有 27 次"
+      "detail": "事件 180 次，稀有 36 次"
     },
     {
       "id": "shooting_accuracy",
       "visible": true,
-      "value": 78.4,
+      "value": 77.1,
       "unit": "%",
-      "detail": "命中 1240／射擊 1581"
+      "detail": "命中 2661／射擊 3453"
     },
     {
       "id": "explore_depth",
@@ -98,65 +98,65 @@
     {
       "id": "loot_achievement",
       "visible": true,
-      "value": "1_9",
+      "value": "100_299",
       "unit": "件區間",
-      "detail": "累計件數分布：1_9：5、50_99：5、0：4、10_49：4"
+      "detail": "累計件數分布：100_299：9、0：5、10_49：5、1_9：5"
     },
     {
       "id": "letters_unlocked",
       "visible": true,
-      "value": 2.4,
+      "value": 3.5,
       "unit": "封",
-      "detail": "平均解鎖（23 次結算回報，總封數回報均值 14.1）"
+      "detail": "平均解鎖（32 次結算回報，總封數回報均值 18.2）"
     },
     {
       "id": "diary_count",
       "visible": true,
-      "value": 1.4,
+      "value": 2.0,
       "unit": "篇",
-      "detail": "平均篇數（23 次結算回報，角色：少波）"
+      "detail": "平均篇數（32 次結算回報，角色：少波）"
     },
     {
       "id": "sleep_duration",
       "visible": true,
       "value": "12h_plus",
       "unit": "",
-      "detail": "睡眠時長分布：12h_plus：6、8_9h：5、7_8h：3、10_11h：1"
+      "detail": "睡眠時長分布：12h_plus：8、8_9h：8、7_8h：3、10_11h：2"
     },
     {
       "id": "rest_interrupted",
       "visible": true,
       "value": 2.3,
       "unit": "%",
-      "detail": "開始休息 219 次、被打斷 5 次、完成 0 次"
+      "detail": "開始休息 310 次、被打斷 7 次、完成 0 次"
     },
     {
       "id": "choice_luck",
       "visible": true,
-      "value": 40.0,
+      "value": 36.7,
       "unit": "%",
-      "detail": "success：46、neutral：69、fail：0；共 115 次選擇"
+      "detail": "success：66、neutral：113、fail：1；共 180 次選擇"
     },
     {
       "id": "ammo_out",
       "visible": true,
-      "value": 1.7,
+      "value": 0.9,
       "unit": "%",
-      "detail": "win：116、out_of_ammo：2、retreat：0；共 118 場"
+      "detail": "win：215、out_of_ammo：2、retreat：0；共 217 場"
     },
     {
       "id": "cat_collector",
       "visible": true,
-      "value": 2,
+      "value": 3,
       "unit": "種",
-      "detail": "qq：3、dora：1"
+      "detail": "qq：7、dora：2、mina：1"
     },
     {
       "id": "bedtime_hour",
       "visible": true,
-      "value": 43.5,
+      "value": 43.8,
       "unit": "%",
-      "detail": "23：13、0：5、1：2、3：2、2：1；共 23 次"
+      "detail": "23：17、0：6、1：5、3：2、13：1；共 32 次"
     }
   ]
 }
