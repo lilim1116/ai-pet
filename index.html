@@ -40,7 +40,7 @@ button.grey small{color:#f0e9d8}
 @keyframes shakeX{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
 @keyframes popIn{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
 .shaking{animation:shakeX .24s ease}.popping{animation:popIn .18s ease}
-#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(16px);background:rgba(43,33,24,.94);color:#fff6e3;border-radius:12px;padding:10px 16px;font-size:15px;line-height:1.5;max-width:min(92vw,430px);text-align:center;opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:60}
+#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%) translateY(-16px);background:rgba(43,33,24,.94);color:#fff6e3;border-radius:12px;padding:10px 16px;font-size:15px;line-height:1.5;max-width:min(92vw,430px);text-align:center;opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:60}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #topbar{background:#2e2118;color:#f3e7cf;display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;font-size:14px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
 #day-pill{background:#f0a832;color:#2b2118;font-weight:700;border-radius:8px;padding:2px 10px}
@@ -5753,7 +5753,7 @@ function createMockAdapter(){
 // ---------- Firebase adapter（config 到手才會真的載 SDK） ----------
 function createFirebaseAdapter(config, importFn){
   const doImport = importFn || ((u) => import(u));
-  let app = null, auth = null, db = null, mods = null, user = null, authReady = null;
+  let app = null, auth = null, db = null, mods = null, user = null, authReady = null, lastAuthError = null;
   async function init(){
     if (app) return;
     const [appMod, authMod, fsMod] = await Promise.all([
@@ -5764,21 +5764,39 @@ function createFirebaseAdapter(config, importFn){
     app = appMod.initializeApp(config);
     auth = authMod.getAuth(app);
     db = fsMod.getFirestore(app);
-    authReady = new Promise(resolve => {
-      authMod.onAuthStateChanged(auth, u => {
-        user = u ? { uid:u.uid, displayName:u.displayName || '', email:u.email || '' } : null;
-        resolve(user);
-      });
+    let resolveAuth;
+    authReady = new Promise(resolve => { resolveAuth = resolve; });
+    authMod.onAuthStateChanged(auth, u => {
+      user = u ? { uid:u.uid, displayName:u.displayName || '', email:u.email || '' } : null;
+      if (user) resolveAuth(user);
     });
-    // redirect 登入回來時收尾（popup 被擋的 fallback 路線）
-    try { await authMod.getRedirectResult(auth); } catch (e) {}
-    await authReady;
+    // redirect 登入回來時收尾（popup 被擋的 fallback 路線）。
+    // 注意：onAuthStateChanged 可能先以 null 觸發、redirect 結果稍後才建立登入態，
+    // 不能用第一次 null 就判定未登入（Leo 實測 enabled 已寫入但顯示未登入）。
+    let redirectPending = false;
+    try { redirectPending = sessionStorage.getItem('cloudRedirectPending') === '1'; } catch (e) {}
+    try {
+      const rr = await authMod.getRedirectResult(auth);
+      if (rr && rr.user) user = { uid:rr.user.uid, displayName:rr.user.displayName || '', email:rr.user.email || '' };
+    } catch (e) { lastAuthError = e; }
+    if (redirectPending) {
+      try { sessionStorage.removeItem('cloudRedirectPending'); } catch (e) {}
+      if (!user && !lastAuthError) {
+        // 等登入態真正建立（最多 8 秒），逾時才判定未登入
+        await Promise.race([authReady, new Promise(r => setTimeout(r, 8000))]);
+      }
+    } else if (!user) {
+      // 一般開頁：等第一次 auth 事件（已登入會在上方 resolve；未登入給短暫窗口）
+      await Promise.race([authReady, new Promise(r => setTimeout(r, 1500))]);
+    }
+    resolveAuth(user);
   }
   const slotRef = (uid, slot) => mods.fsMod.doc(db, 'users', uid, 'saves', 'slot' + (slot + 1));
   return {
     name:'firebase',
     async init(){ await init(); return user; },
     currentUser(){ return user; },
+    authError(){ return lastAuthError; },
     async signIn(){
       await init();
       const provider = new mods.authMod.GoogleAuthProvider();
@@ -5789,6 +5807,7 @@ function createFirebaseAdapter(config, importFn){
       } catch (e) {
         if (e && ['auth/popup-blocked','auth/operation-not-supported-in-this-environment',
             'auth/internal-error','auth/cancelled-popup-request'].includes(e.code)){
+          try { sessionStorage.setItem('cloudRedirectPending','1'); } catch (e2) {}
           await mods.authMod.signInWithRedirect(auth, provider); // 頁面會跳走，回來後 init 收尾
           return null;
         }
@@ -5897,7 +5916,9 @@ function createCloudSync(opts){
   async function initExisting(){
     // 已開啟過雲端：只恢復登入狀態，不跳登入視窗
     if (configured() && cloudMeta().enabled && adapter.init) await adapter.init();
-    return status();
+    const st = status();
+    if (adapter && adapter.authError && adapter.authError()) st.authError = adapter.authError();
+    return st;
   }
   // 同步基準綁 uid：換 Google 帳號後舊基準不套用到新帳號的雲端文件，
   // 視為無基準走首次同步（兩邊都有內容就跳衝突選，絕不靜默 pull 覆蓋）。
@@ -9506,10 +9527,11 @@ if(window.NativeBridge&&NativeBridge.isNative()){
   render();
   if(loadedSave.notice) setTimeout(()=>toast(loadedSave.notice),600);
   if(saveErrorMsg) setTimeout(()=>toast(saveErrorMsg),1200);
-  cloud.initExisting().then(()=>{ syncAnalyticsContext();
+  cloud.initExisting().then((st)=>{ syncAnalyticsContext();
     if(cloud.enabled()&&cloud.user()) doCloudSync('open',false);
     else if(cloud.enabled()&&!cloud.user()){
-      cloudMsg='雲端同步已開啟但還沒登入，請到選單「存檔與備份」下方用 Google 登入。';
+      cloudMsg=(st&&st.authError)?('Google 登入沒有完成：'+cloudErrText(st.authError))
+        :'雲端同步已開啟但還沒登入，請到選單「存檔與備份」下方用 Google 登入。';
       cloudSyncState={phase:'fail',msg:cloudMsg,at:Date.now()};
       setTimeout(()=>toast(cloudMsg),800);
     } })
