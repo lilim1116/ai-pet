@@ -716,7 +716,8 @@ const TEXT_OVERRIDES = {
 [{id:70,name:'剪黏色磚',cat:'kMaterial',power:0,aux:0,county:1,rarity:'kCommon'},
  {id:71,name:'油桐木板',cat:'kMaterial',power:0,aux:0,county:2,rarity:'kCommon'},
  {id:72,name:'榻榻米蓆面',cat:'kMaterial',power:0,aux:0,county:3,rarity:'kCommon'},
- {id:73,name:'蚵殼灰',cat:'kMaterial',power:0,aux:0,county:4,rarity:'kCommon'}]
+ {id:73,name:'蚵殼灰',cat:'kMaterial',power:0,aux:0,county:4,rarity:'kCommon'},
+ {id:74,name:'蔗渣纖維板',cat:'kMaterial',power:0,aux:0,county:5,rarity:'kCommon'}]
  .forEach(d=>{ if(!DATA.items.some(x=>x.id===d.id)) DATA.items.push(d); });
 // T-056 貓玩具（兩端同表，實機掛 T-004）：80 逗貓棒／81 貓抓板／82 鈴鐺球，
 [{id:80,name:'逗貓棒',cat:'kCatToy',power:14,aux:0,county:-1,rarity:'kCommon'},
@@ -2342,7 +2343,7 @@ function upgradeHouse(s){ const rb = restBlock(s); if (rb) return rb;
 // T-035 本地修繕（機制C）：全局 level 管功能永不下降，countyStage[縣] 管該縣外觀1-3。
 // 成本單段總件數<=5、在地材料為主（新竹70剪黏色磚/苗栗71油桐木板，來源=該縣探索掉落）；
 // 尚未產圖縣市先用通用材料（木材10/布料12/金屬零件11），該縣批次落地時換在地材料，兩端同表。
-const COUNTY_LOCAL_MATERIAL = { 1:70, 2:71, 3:72, 4:73 }; /* T-050 逐縣 */
+const COUNTY_LOCAL_MATERIAL = { 1:70, 2:71, 3:72, 4:73, 5:74 }; /* T-050 逐縣 */
 const COUNTY_REPAIR_COSTS = [0,1,2,3,4,5,6,7].map(c => {
   const local = COUNTY_LOCAL_MATERIAL[c];
   return local
@@ -2355,7 +2356,8 @@ const COUNTY_STAGE_NARR = {
   1:['騎樓的風還從鐵窗縫裡鑽進來，窗紙破了一角。','窗補好了，防風簾掛上，九降風只剩聲音。','剪黏色磚在燈下亮著，這間房有新竹的樣子了。'],
   2:['紅磚牆剝了一塊，木屑掃也掃不完。','瓦補好了，油桐木工作台立了起來。','木雕屏風隔出一個角落，陶甕裡存著乾糧，像家了。'],
   3:['榻榻米霉了一角，拉門破了個洞，夜市的殘光透進來。','拉門補好了，榻榻米換上新蓆面，房間靜下來。','木格窗完整了，柳川的水聲在窗外，這間房有台中的樣子了。'],
-  4:['長屋深處陰暗，天井漏著雨，蚵殼灰牆斑駁。','天井補了棚，蚵殼灰重新粉刷，牆面白回來。','窗櫺木雕修好了，天井的植栽綠著，這間房有鹿港的樣子了。']};
+  4:['長屋深處陰暗，天井漏著雨，蚵殼灰牆斑駁。','天井補了棚，蚵殼灰重新粉刷，牆面白回來。','窗櫺木雕修好了，天井的植栽綠著，這間房有鹿港的樣子了。'],
+  5:['糖廠宿舍木牆發霉，紙窗破著，蔗田的風帶著甜味鑽進來。','紙窗補好了，蔗渣纖維板釘上牆，房間乾爽起來。','木格窗完整了，糖廠煙囪在窗外，這間房有雲林的樣子了。']};
 function countyStageOf(s, county){
   const cs = s.house && s.house.countyStage;
   const v = Array.isArray(cs) ? Math.floor(Number(cs[county]) || 1) : 1;
@@ -2387,7 +2389,7 @@ function itemUseHint(s, itemId){
   const d = ITEM_DEFS[itemId]; if (!d) return null;
   const houseCost = DATA.safehouse.upgradeCosts.some(c => c.entries.some(x => x.item === itemId));
   if (houseCost) return { hint:'安全屋材料', panel:'house', label:'去安全屋' };
-  if (itemId === 70 || itemId === 71 || itemId === 72 || itemId === 73)
+  if (itemId === 70 || itemId === 71 || itemId === 72 || itemId === 73 || itemId === 74)
     return { hint:'在地修繕材料', panel:'house', label:'去修繕' };
   if (itemId === 11 || itemId === 12) return { hint:'車色材料', panel:'car', label:'去車庫' };
   if (d.cat === 'kCatToy') return { hint:'貓玩具，陪貓玩提升心情', panel:'cats', label:'去貓夥伴' };
@@ -7914,6 +7916,7 @@ function housePanel(){
       +decors.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,act:'decor-place',
         arg:i.id,label:'放上去',reason:restingNow()?'休息中':s.exploring?'回家才能放裝飾':''})).join(''):''));
 }
+Object.assign(HOUSE_COUNTY_ASSETS,{"house_c5_s1": "assets/house_c5_s1.jpg", "house_wide_c5_s1": "assets/house_wide_c5_s1.jpg", "house_c5_s1_day": "assets/house_c5_s1_day.jpg", "house_wide_c5_s1_day": "assets/house_wide_c5_s1_day.jpg", "house_c5_s2": "assets/house_c5_s2.jpg", "house_wide_c5_s2": "assets/house_wide_c5_s2.jpg", "house_c5_s2_day": "assets/house_c5_s2_day.jpg", "house_wide_c5_s2_day": "assets/house_wide_c5_s2_day.jpg", "house_c5_s3": "assets/house_c5_s3.jpg", "house_wide_c5_s3": "assets/house_wide_c5_s3.jpg", "house_c5_s3_day": "assets/house_c5_s3_day.jpg", "house_wide_c5_s3_day": "assets/house_wide_c5_s3_day.jpg"});
 function lettersPanel(){ // 書信＝探索撿到的別人故事，與少波自己的日記分開
   const sets=['撿到的日記','情書','郵差的信'];
   const list=E.lettersView(s);
