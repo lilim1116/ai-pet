@@ -717,6 +717,11 @@ const TEXT_OVERRIDES = {
  {id:71,name:'油桐木板',cat:'kMaterial',power:0,aux:0,county:2,rarity:'kCommon'},
  {id:72,name:'榻榻米蓆面',cat:'kMaterial',power:0,aux:0,county:3,rarity:'kCommon'}]
  .forEach(d=>{ if(!DATA.items.some(x=>x.id===d.id)) DATA.items.push(d); });
+// T-056 貓玩具（兩端同表，實機掛 T-004）：80 逗貓棒／81 貓抓板／82 鈴鐺球，
+[{id:80,name:'逗貓棒',cat:'kCatToy',power:14,aux:0,county:-1,rarity:'kCommon'},
+ {id:81,name:'貓抓板',cat:'kCatToy',power:10,aux:0,county:-1,rarity:'kCommon'},
+ {id:82,name:'鈴鐺球',cat:'kCatToy',power:12,aux:0,county:-1,rarity:'kCommon'}]
+  .forEach(d=>{ if(!DATA.items.some(x=>x.id===d.id)) DATA.items.push(d); });
 // ---------- 資料索引 ----------
 const ITEM_DEFS = {}; DATA.items.forEach(d => { ITEM_DEFS[d.id] = d; });
 // T-032 P0：item county/rarity 定義欄位（county -1=不限縣市、0-7=路線節點；
@@ -726,7 +731,7 @@ DATA.items.forEach(d => { const lc = DATA.routeNodes.find(n => n.local_food === 
   if (!Number.isInteger(d.county)) d.county = lc ? lc.index : -1;
   if (!d.rarity) d.rarity = 'kCommon'; });
 const CAT_NAME = { kFood:'food', kCatFood:'catfood', kMaterial:'material',
-  kMedical:'medical', kAmmo:'ammo', kEquipment:'equipment', kDecor:'decor' };
+  kMedical:'medical', kAmmo:'ammo', kEquipment:'equipment', kDecor:'decor', kCatToy:'cattoy' };
 const ITEMS = {}; // 舊 UI 相容格式 id -> [名稱, 分類, 飽食power, 體力aux]
 DATA.items.forEach(d => { ITEMS[d.id] = [d.name, CAT_NAME[d.cat] || d.cat, d.power, d.aux]; });
 const ROUTE = DATA.routeNodes.map(n => [n.county, n.at_meters, n.local_food]);
@@ -1339,7 +1344,7 @@ function generateDiary(s, now, rng){
 
 // ---------- 狀態 ----------
 function defaultCats(){ const o = {}; CAT_IDS.forEach(id => {
-  o[id] = { joined:false, stage:0, trust:0, hasteTier:0, satiety:70, energy:100,
+  o[id] = { joined:false, stage:0, trust:0, hasteTier:0, satiety:70, mood:70, energy:100,
     hp: DATA.companions.find(c=>c.id===id).max_hp }; }); return o; }
 function newState(now){
   now = now || new Date();
@@ -1678,6 +1683,7 @@ function migrate(raw, now){
       c.trust = Math.max(0, Number(c.trust) || 0);
       c.hasteTier = ci(Number(c.hasteTier) || 0, 0, 2);
       c.satiety = clamp(c.satiety == null ? (c.hasteTier >= 2 ? 100 : c.hasteTier >= 1 ? 80 : 60) : Number(c.satiety) || 0, 0, 100);
+      c.mood = clamp(c.mood == null ? 70 : Number(c.mood) || 0, 0, 100); // T-056 貓心情 migrate
       c.energy = clamp(Number(c.energy) || 0, 0, 100);
       c.hp = clamp(Number(c.hp) || 0, 0, cap);
     }
@@ -2164,6 +2170,12 @@ function tickMinutes(s, minutes, now){
   const catDecay = (s.sleeping ? 1.25 : 5) * minutes / 60;
   for (const id of CAT_IDS){ const c = s.cats[id];
     if (c && c.joined) c.satiety = clamp((Number(c.satiety) || 0) - catDecay, 0, 100); }
+  // 貓心情（T-056，兩端同規格）：清醒 -1/小時、少波睡眠中 +2/小時；
+  // 餓（飽食<30）額外 -3/小時，吃飽（飽食>=70）+1/小時。派遣外出照常結算。
+  for (const id of CAT_IDS){ const c = s.cats[id]; if (!c || !c.joined) continue;
+    let rate = s.sleeping ? 2 : -1;
+    if (c.satiety < 30) rate -= 3; else if (c.satiety >= 70) rate += 1;
+    c.mood = clamp((c.mood == null ? 70 : Number(c.mood) || 0) + rate * minutes / 60, 0, 100); }
 }
 function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程、節點抵達、走路消耗
   if (n <= 0) return 0;
@@ -2376,6 +2388,7 @@ function itemUseHint(s, itemId){
   if (itemId === 70 || itemId === 71 || itemId === 72)
     return { hint:'在地修繕材料', panel:'house', label:'去修繕' };
   if (itemId === 11 || itemId === 12) return { hint:'車色材料', panel:'car', label:'去車庫' };
+  if (d.cat === 'kCatToy') return { hint:'貓玩具，陪貓玩提升心情', panel:'cats', label:'去貓夥伴' };
   if (d.cat === 'kCatFood'){
     const fav = catList(s).filter(c => c.favFood === itemId);
     const unjoined = fav.find(c => !c.joined), joined = fav.find(c => c.joined);
@@ -2394,11 +2407,32 @@ function houseUpgradeReady(s){ return houseInfo(s).upgrade.can; }
 function carColorReady(s){ return carInfo(s).colors.some(c => c.canBuy); }
 function cookReady(s){ return recipeList(s).some(r => r.canCook); }
 
+// T-055 食物/料理效果說明：數值單一來源（ITEM_DEFS power/aux、recipeSatiety、
+// recipeStaminaGain、食譜 buff），餵食/背包/戰鬥/料理面板共用同一份文字，
+// 與 useItem/cookRecipe 實際結算一致；改數值只改資料/結算，說明自動跟上。
+function foodEffectText(itemId){ const d = ITEM_DEFS[itemId];
+  if (!d || d.cat !== 'kFood') return '';
+  if (!d.ready_food) return d.power > 0
+    ? '生食材・料理後飽食 +'+d.power+'/份' : '生食材・料理用';
+  const parts = ['飽食 +'+d.power];
+  if (d.aux > 0) parts.push('體力 +'+d.aux);
+  if (d.power >= 30) parts.push('血量 +5');
+  return parts.join('・'); }
+function recipeStaminaGain(recipeId){ // 扎實料理小量回體力，不取代休息
+  return [1,5,10,12].includes(recipeId) ? 6 : 0; }
+function recipeEffectText(recipeId){ const r = RECIPES[recipeId]; if (!r) return '';
+  const parts = ['飽食 +'+recipeSatiety(recipeId)];
+  const st = recipeStaminaGain(recipeId);
+  if (st > 0) parts.push('體力 +'+st);
+  parts.push(BUFF_NAMES[r.buff]+' +'+r.magnitude
+    +(r.buff === 'kEnergyCap' ? '' : '%')+'／'+r.minutes+' 分鐘');
+  return parts.join('・'); }
 function bagList(s){
   return Object.keys(s.bag).map(id => { const d = ITEM_DEFS[id];
     let usable = true, reason = '';
     if (!d){ usable = false; reason = '未知物品'; }
     else if (d.cat === 'kCatFood'){ usable = false; reason = '貓食，餵貓用'; }
+    else if (d.cat === 'kCatToy'){ usable = false; reason = '貓玩具，陪貓玩用'; }
     else if (d.cat === 'kFood' && !d.ready_food){ usable = false; reason = '生食材，要先料理'; }
     else if (d.cat === 'kMedical' && s.hp >= maxHp(s) && !s.injured){ usable = false; reason = '沒傷沒病，不用藥'; }
     else if (d.cat === 'kEquipment'){ usable = false; reason = '裝備中'; }
@@ -2409,7 +2443,8 @@ function bagList(s){
       count:s.bag[id], power:d ? d.power : 0, aux:d ? d.aux : 0,
       county:(d && d.county != null ? d.county : -1),
       rarity:(d && d.rarity) || 'kCommon',
-      readyFood:!!(d && d.ready_food), usable, reason, useHint:itemUseHint(s,+id) }; })
+      readyFood:!!(d && d.ready_food), usable, reason, effect:foodEffectText(+id),
+      useHint:itemUseHint(s,+id) }; })
     .sort((a,b)=>a.id-b.id);
 }
 function weaponAtk(s){ let best = 0; [40,41].forEach(id=>{
@@ -2431,7 +2466,8 @@ function recipeList(s){
     const can = unlocked && missing.length === 0 && !s.exploring && !s.sleeping && !isResting(s);
     return { id:r.id, name:r.name, buff:r.buff, buffName:BUFF_NAMES[r.buff],
       magnitude:r.magnitude, minutes:r.minutes, unlockNode:r.unlock_node,
-      satiety:recipeSatiety(r.id), unlocked, canCook:can, missing,
+      satiety:recipeSatiety(r.id), staminaGain:recipeStaminaGain(r.id),
+      effect:recipeEffectText(r.id), unlocked, canCook:can, missing,
       ingredients:r.ingredients.map(ing=>({ item:ing.item, name:itemName(ing.item),
         count:ing.count, have:bagCount(s,ing.item) })),
       reason: !unlocked ? '還沒學會'
@@ -2456,8 +2492,8 @@ function cookRecipe(s, recipeId){
   if (satiety > 0){ s.satiety = clamp(s.satiety + satiety, 0, 100);
     s.mood = clamp(s.mood + 5, 0, 100); }
   // 扎實料理小量回體力（滷肉飯/口糧大鍋煮/肉圓大餐/火雞肉飯大餐 +6，
-  // 不取代休息 +25；文案不預告數值。照正典先回體力再上增益）
-  const staminaGain = [1,5,10,12].includes(recipeId) ? 6 : 0;
+  // 不取代休息 +25；T-055 起面板預覽同值。照正典先回體力再上增益）
+  const staminaGain = recipeStaminaGain(recipeId);
   if (staminaGain > 0)
     s.stamina = clamp(s.stamina + staminaGain, 0, maxStamina(s));
   addBuff(s, r.buff, r.magnitude, r.minutes, r.id);
@@ -2492,20 +2528,54 @@ function catList(s, now){
   return DATA.cats.map(c => { const st = s.cats[c.id];
     const away = !!(s.dispatch && s.dispatch.catId === c.id);
     return { id:c.id, index:c.index, name:c.charDef.name, joined:st.joined, stage:st.stage,
-      trust:st.trust, hasteTier:st.hasteTier, satiety:Math.round(clamp(Number(st.satiety) || 0, 0, 100)), energy:st.energy, hp:st.hp,
+      trust:st.trust, hasteTier:st.hasteTier, satiety:Math.round(clamp(Number(st.satiety) || 0, 0, 100)),
+      mood:Math.round(clamp(st.mood == null ? 70 : Number(st.mood) || 0, 0, 100)),
+      moodLabel:catMoodLabel(st.mood), favToy:CAT_FAV_TOY[c.id], favToyName:itemName(CAT_FAV_TOY[c.id]),
+      energy:st.energy, hp:st.hp,
       maxHp:DATA.companions.find(x=>x.id===c.id).max_hp,
       favFood:c.favFoodItem, favFoodName:itemName(c.favFoodItem),
       chainMinDay:c.chain.min_day, chainMinMeters:c.chain.min_route_meters,
       away, dispatchMinutesLeft: away ? s.dispatch.minutesLeft : 0,
       canDispatch: st.joined && !away && !s.dispatch && !s.exploring && !isResting(s) &&
+        (st.mood == null || st.mood > 10) &&
         st.energy >= 35 && st.hp * 2 >= DATA.companions.find(x=>x.id===c.id).max_hp,
       dispatchReason: !st.joined ? '還沒入隊' : isResting(s) ? '休息中' : away ? '派遣中'
         : s.dispatch ? '已有同伴在派遣' : s.exploring ? '回家才能派遣'
+        : (st.mood != null && st.mood <= 10) ? '心情低落，先陪牠玩或餵牠'
         : st.energy < 35 ? '體力不足'
         : st.hp * 2 < DATA.companions.find(x=>x.id===c.id).max_hp ? 'HP 太低，先休息' : '' };
   });
 }
 const CAT_FOOD_SATIETY = { 64:15, 65:30, 66:35, 67:40, 68:10, 69:10 }; // 小餅乾/魚乾/肉泥/湯罐/貓薄荷/木天蓼（T-048 兩端同表）
+const CAT_TOY_MOOD = { 80:14, 81:10, 82:12 }; // 逗貓棒/貓抓板/鈴鐺球心情增益（T-056 兩端同表）
+const CAT_FAV_TOY = { qq:81, dora:80, mina:82 }; // QQ 貓抓板/Dora 逗貓棒/Mina 鈴鐺球，最愛 x1.5
+function catMoodLabel(mood){ const m = mood == null ? 70 : Number(mood) || 0;
+  return m >= 80 ? '很開心' : m >= 55 ? '平穩' : m >= 30 ? '有點悶' : m > 10 ? '低落' : '很低落'; }
+function isCatToy(id){ const d = ITEM_DEFS[id]; return !!(d && d.cat === 'kCatToy'); }
+function playCat(s, catId, itemId){ // T-056 用貓玩具陪玩：玩具可重複用不消耗，體力-5、飽食-3
+  const rb = restBlock(s); if (rb) return rb;
+  const c = s.cats[catId];
+  if (!c || !c.joined) return { ok:false, result:'kNotJoined', reason:'這隻貓還沒入隊' };
+  if (s.exploring) return { ok:false, result:'kNotHome', reason:'回家才能陪貓玩' };
+  if (s.dispatch && s.dispatch.catId === catId)
+    return { ok:false, result:'kAway', reason:'牠派遣外出中' };
+  if (!isCatToy(itemId)) return { ok:false, result:'kNotCatToy', reason:'這不是貓玩具' };
+  if (bagCount(s,itemId) <= 0) return { ok:false, result:'kNoItem', reason:'背包裡沒有' };
+  c.mood = clamp(c.mood == null ? 70 : Number(c.mood) || 0, 0, 100);
+  if (c.mood >= 95) return { ok:false, result:'kPlayedEnough', reason:'牠玩夠了，先休息',
+    mood:Math.round(c.mood) };
+  if (c.energy < 5) return { ok:false, result:'kTired', reason:'牠累了，先休息' };
+  const fav = CAT_FAV_TOY[catId] === itemId;
+  const moodGain = Math.round((CAT_TOY_MOOD[itemId] || 10) * (fav ? 1.5 : 1));
+  c.mood = clamp(c.mood + moodGain, 0, 100);
+  c.energy = clamp(c.energy - 5, 0, 100);
+  c.satiety = clamp((Number(c.satiety) || 0) - 3, 0, 100);
+  const def = DATA.cats[catIndex(catId)];
+  logPush(ensureDayLog(s).cats, { name:def.charDef.name, kind:'play', toy:itemId, fav });
+  return { ok:true, result: fav ? 'kFavToy' : 'kPlayed', fav, moodGain,
+    mood:Math.round(c.mood), moodLabel:catMoodLabel(c.mood),
+    msg: def.charDef.name + (fav ? '玩瘋了，這是牠的最愛。' : '玩得很起勁。') };
+}
 function feedCat(s, catId, itemId){ // FeedCat：飽食上升（最愛×1.5）＋兩層 buff（最愛30分/一般60分派遣加速）
   if (isResting(s)) return { ok:false, result:'kResting', reason:'休息中' };
   const c = s.cats[catId];
@@ -2527,11 +2597,13 @@ function feedCat(s, catId, itemId){ // FeedCat：飽食上升（最愛×1.5）�
   bagRemove(s,itemId,1);
   const satietyGain = Math.round((CAT_FOOD_SATIETY[itemId] || 25) * (liked ? 1.5 : 1));
   c.satiety = clamp(c.satiety + satietyGain, 0, 100);
+  const moodGain = liked ? 10 : 6; // T-056 餵食心情（最愛 +10/一般 +6）
+  c.mood = clamp((c.mood == null ? 70 : Number(c.mood) || 0) + moodGain, 0, 100);
   c.hasteTier = liked ? 2 : 1;
   logPush(ensureDayLog(s).cats, { name:def.charDef.name, kind:'feed', liked });
   const reaction = def.reactions.find(r => r.kind === (liked ? 'kFeedLiked' : 'kFeedNormal'));
   return { ok:true, result: liked ? 'kLiked' : 'kNormal', liked,
-    satiety:Math.round(c.satiety), satietyGain,
+    satiety:Math.round(c.satiety), satietyGain, mood:Math.round(c.mood), moodGain,
     msg: reaction ? reaction.reaction : '吃完了',
     shaoboLine: reaction ? reaction.shaobo_line : null,
     emotion: reaction ? reaction.emotion : 'kNone' };
@@ -2553,8 +2625,10 @@ function petCat(s, catId, part, rng){ // 摸貓反應（批八文案；part=head
   const kindMap = { head:'kPetHead', back:'kPetBack', chin:'kPetChin', belly:'kPetBelly' };
   const def = DATA.cats[catIndex(catId)];
   const reaction = def.reactions.find(r => r.kind === (kindMap[part] || 'kPetHead'));
+  const moodGain = part === 'belly' ? 1 : 4; // T-056 摸貓心情（肚子 +1/其他 +4）
+  c.mood = clamp((c.mood == null ? 70 : Number(c.mood) || 0) + moodGain, 0, 100);
   logPush(ensureDayLog(s).cats, { name:def.charDef.name, kind:'pet' });
-  return { ok:true, msg: reaction ? reaction.reaction : '',
+  return { ok:true, mood:Math.round(c.mood), moodGain, msg: reaction ? reaction.reaction : '',
     shaoboLine: reaction ? reaction.shaobo_line : null,
     emotion: reaction ? reaction.emotion : 'kNone' };
 }
@@ -2595,7 +2669,9 @@ function finishDispatch(s, rng){ // FinishDispatch：貓帶回2-4件（中層掉
   if (!s.dispatch) return null;
   const catId = s.dispatch.catId; s.dispatch = null;
   const comp = DATA.companions.find(x=>x.id===catId);
-  const total = range(rng, comp.loot_min, comp.loot_max);
+  const catSt = s.cats[catId];
+  const happyBonus = catSt && catSt.mood >= 80 ? 1 : 0; // T-056 開心派遣多帶 1 件
+  const total = range(rng, comp.loot_min, comp.loot_max) + happyBonus;
   const items = {};
   for (let n = 0; n < total; n++){
     const got = rollLoot(s, 4, rng, 1.0);
@@ -2604,6 +2680,8 @@ function finishDispatch(s, rng){ // FinishDispatch：貓帶回2-4件（中層掉
     items[got.id] = (items[got.id]||0) + got.count;
   }
   const startled = chance(rng, 0.3);
+  if (catSt) catSt.mood = clamp((catSt.mood == null ? 70 : Number(catSt.mood) || 0)
+    + (startled ? -10 : 5), 0, 100); // T-056 派遣回來心情
   const def = DATA.cats[catIndex(catId)];
   const story = def && def.dispatchStories.length ? pick(rng, def.dispatchStories) : null;
   logPush(ensureDayLog(s).cats, { name:def ? def.charDef.name : catId,
@@ -3059,7 +3137,7 @@ function tryCatJoinAtHome(s, rng, now){
 function joinCat(s, catId){ const st = s.cats[catId];
   const cdef = DATA.cats[catIndex(catId)];
   logPush(ensureDayLog(s).cats, { name:cdef ? cdef.charDef.name : catId, kind:'join' });
-  st.joined = true; st.stage = 3; st.energy = 100; st.satiety = 70;
+  st.joined = true; st.stage = 3; st.energy = 100; st.satiety = 70; st.mood = 70;
   st.hp = DATA.companions.find(x=>x.id===catId).max_hp;
   s.catJoinedPending = catIndex(catId);
   return { joined:true, catId };
@@ -3093,6 +3171,8 @@ function rollLoot(s, depth, rng, bonus){ // 回 {id,count}（未入包）
   bonus = bonus == null ? lootBonus(s) : bonus;
   { const localMat = COUNTY_LOCAL_MATERIAL[cityIndex(s)]; // T-035 在地修繕材料來源
     if (localMat && chance(rng, 0.18)) return { id:localMat, count:1 }; }
+  if (depth >= 2 && chance(rng, 0.04)) // T-056 貓玩具掉落（兩端同表）
+    return { id: pick(rng, [80,81,82]), count:1 };
   const EX = DATA.exploration;
   if (depth >= 4 && chance(rng, 0.08)){ // 裁定：裝備預擲8%固定1件，不吃多掉加成
     const id = pick(rng, EX.lootPools.gear);
@@ -4773,8 +4853,10 @@ const PetEngine = {
   feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES, isResting,
   cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, houseRepairInfo, countyStageOf, COUNTY_REPAIR_COSTS, COUNTY_LOCAL_MATERIAL, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
+  foodEffectText, recipeStaminaGain, recipeEffectText,
   discoverRecipeRoll, buffList, buffSum,
-  catList, feedCat, catFeedWaiting, petCat, catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
+  catList, feedCat, catFeedWaiting, petCat, playCat, catMoodLabel, CAT_TOY_MOOD, CAT_FAV_TOY,
+  catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
   rollSceneEvent, pendingEventView, resolveEventChoice, dismissPendingEvent,
   startPendingEventBattle, notifyShaken, fireNodeArrivalEvent,
   fireAffectionStageEvent, lettersView, markLetterRead, eventEligible,
@@ -7492,12 +7574,12 @@ function feedPanel(){
   const recipes=E.recipeList(s);
   openPanel('feed','餵食／料理',
     ''+(foods.length?foods.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
-      sub:i.readyFood?'':'生食材',
+      sub:i.effect,
       act:'feed-item',arg:i.id,label:'餵食',reason:restingNow()?'休息中':i.usable?'':i.reason})).join('')
      :'<p class="note">背包裡沒有食物，出門探索找吧。</p>')
    +'<h3 style="margin:16px 0 4px">料理</h3>'
    +recipes.map(r=>r.unlocked?rowBtn({img:dishImg(r.id),title:r.name,
-      sub:r.ingredients.map(x=>x.name+' '+x.have+'/'+x.count).join('、'),
+      sub:r.effect+'｜食材 '+r.ingredients.map(x=>x.name+' '+x.have+'/'+x.count).join('、'),
       act:'cook',arg:r.id,label:'煮來吃',reason:r.canCook?'':r.reason})
      :rowBtn({title:'？？？',sub:'還沒學會的料理',
       act:'cook',arg:r.id,label:'未解鎖',reason:'還沒學會'})).join(''));
@@ -7517,7 +7599,7 @@ function bagPanel(){
       const isDecor=i.cat==='decor';
       const uh=i.useHint;
       return rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
-        sub:CAT_LABEL[i.cat],
+        sub:CAT_LABEL[i.cat]+(i.effect?'・'+i.effect:''),
         act:isDecor?'decor-place':(!i.usable&&uh&&uh.panel?'open-'+uh.panel:'bag-use'),arg:i.id,
         label:isDecor?'放安全屋':(!i.usable&&uh&&uh.label?uh.label:(i.cat==='food'?'餵食':'使用')),
         reason:restingNow()?'休息中':isDecor?(s.exploring?'回家才能放裝飾':''):(i.usable||(uh&&uh.panel)?'':i.reason)});}).join('')
@@ -7537,7 +7619,7 @@ function catPanel(){
        +'<br><span class="note">還沒遇見。</span></div></div>';
      let h='<div class="row"><img class="thumb" src="'+esc(catImg(c.id,c.joined?'idle':'sleepy',0))+'" alt="">'
        +'<div class="grow"><b>'+esc(c.name)+'</b> '+(c.joined?'（已入隊）':'（遇見過，還沒入隊）')
-       +(c.joined?'<br><span class="note">飽食 '+c.satiety+'（'+(c.satiety>=80?'吃飽了':c.satiety>=40?'還不餓':c.satiety>0?'有點餓':'餓了，快餵牠')+'）・體力 '+c.energy+'</span>':'')
+       +(c.joined?'<br><span class="note">飽食 '+c.satiety+'（'+(c.satiety>=80?'吃飽了':c.satiety>=40?'還不餓':c.satiety>0?'有點餓':'餓了，快餵牠')+'）・心情 '+c.mood+'（'+c.moodLabel+'）・體力 '+c.energy+'</span>':'')
        +'<br><span class="note">最愛：'+esc(c.favFoodName)
        +(c.joined&&c.away?'・派遣中，還剩 '+c.dispatchMinutesLeft+' 分鐘':'')
        +'</span></div></div>';
@@ -7549,6 +7631,15 @@ function catPanel(){
            const why=restingNow()?'休息中':c.away?'牠派遣外出中':'';
            return '<button class="plain'+(why?' grey':'')+'" data-act="cat-pet" data-arg="'+esc(c.id)+':'+esc(p[0])+'"'
            +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')+'>'+esc(p[1])
+           +(why?'<small>'+esc(why)+'</small>':'')+'</button>'; }).join('')+'</div>';
+       h+='<div class="row"><div class="grow">陪玩</div>'
+         +[[80,'逗貓棒'],[81,'貓抓板'],[82,'鈴鐺球']].map(t=>{
+           const has=(s.bag[t[0]]||0)>0;
+           const why=restingNow()?'休息中':c.away?'牠派遣外出中':s.exploring?'回家才能陪貓玩'
+             :!has?'背包裡沒有，探索有機會找到':c.mood>=95?'牠玩夠了，先休息':'';
+           return '<button class="plain'+(why?' grey':'')+'" data-act="cat-play" data-arg="'+esc(c.id)+':'+t[0]+'"'
+           +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')+'>'+esc(t[1])
+           +(t[0]===c.favToy?'・最愛':'')
            +(why?'<small>'+esc(why)+'</small>':'')+'</button>'; }).join('')+'</div>';
        h+=rowBtn({title:'派遣探索',sub:'',
          act:'cat-dispatch',arg:c.id,label:'派遣',reason:c.canDispatch?'':c.dispatchReason});
@@ -8174,7 +8265,7 @@ function battleItemPanel(){
   const items=E.bagList(s).filter(i=>i.cat==='medical'||(i.cat==='food'&&i.readyFood));
   openPanel('bag','戰鬥中用藥／吃東西',
     items.length?items.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
-      sub:'',
+      sub:i.effect||(i.cat==='medical'?'血量 +'+i.power:''),
       act:'battle-item',arg:i.id,label:'使用'})).join('')
     :'<p class="note">背包裡沒有藥或即食食物。</p>');
 }
@@ -9248,7 +9339,7 @@ document.addEventListener('click',e=>{
   if(restingNow()&&['open-feed','open-cook','menu-heal','menu-out','open-cats',
       'open-market','open-car','open-house','feed-item','bag-use','cook',
       'decor-place','decor-remove','house-clean','house-upgrade','house-repair','cat-feed-open',
-      'cat-feed','cat-pet','cat-dispatch','dispatch-collect','stall-open',
+      'cat-feed','cat-pet','cat-play','cat-dispatch','dispatch-collect','stall-open',
       'tavern-open','tavern-intel','play-open','sleep','event-choice',
       'human-exchange','human-detour','human-special','human-fight',
       'elite-melee','elite-shoot','horde-shoot','horde-escape','horde-dodge',
@@ -9353,6 +9444,13 @@ document.addEventListener('click',e=>{
         sfx('purr'); const th=btn.closest('.row')&&btn.closest('.row').querySelector('img.thumb');
         catPop(th); fxHearts(th||btn,4); }
       render(); break; }
+    case 'cat-play': { const [cid,iid]=arg.split(':');
+      const r=E.playCat(s,cid,+iid);
+      if(done(r,'pet')){ say(r.msg+' 心情 '+r.mood+'（'+r.moodLabel+'）'); sfx('purr');
+        const th=btn.closest('.row')&&btn.closest('.row').parentElement
+          &&btn.closest('.row').parentElement.querySelector('img.thumb');
+        catPop(th); fxHearts(th||btn,5); }
+      refreshPanel(); render(); break; }
     case 'cat-dispatch': { const r=E.dispatchCat(s,arg,new Date());
       if(r.ok) track('cat_dispatched',{cat_id:arg,dispatch_type:'explore'});
       if(done(r,'step')){ sfx('meow'); fxGlyph(btn,'出發！','#ffe9a8',18,1050,66);
