@@ -138,6 +138,12 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 .row button{background:#f0a832;border:2px solid #2b2118;border-radius:12px;padding:9px 14px;font-size:15px;font-weight:700;flex:none;max-width:48%}
 .row button.plain{background:#fffaf0}
 .note{font-size:13.5px;opacity:.82;line-height:1.6}
+.save-card{border:2px solid #e0d2b2;border-radius:14px;padding:2px 12px 6px;margin:10px 0;background:#fffdf6}
+.save-card.active{border-color:#f0a832;background:#fff6e3}
+.save-card .row{flex-wrap:wrap}
+.save-card>.row:last-child{border-bottom:none}
+.save-confirm{background:#fdeeda;border:1.5px dashed #c47b12;border-radius:12px;padding:8px 10px;margin:8px 0}
+.save-confirm .row{border-bottom:none;padding:4px 0}
 .diary-body{font-size:17px;line-height:1.9;min-height:220px;padding:6px 2px}
 .diary-body p{margin:0 0 14px}
 .diary-nav{display:flex;gap:9px;margin-top:10px}
@@ -7261,30 +7267,43 @@ function savesPanel(){
   let html='';
   if(loadedSave.notice) html+='<p class="note"><b>'+esc(loadedSave.notice)+'</b></p>';
   if(saveErrorMsg) html+='<p class="note"><b>'+esc(saveErrorMsg)+'</b></p>';
-  html+='<p class="note">紀錄自動存在這支手機，共 3 格。切換、覆蓋、刪除前都會先讓你確認。</p>';
+  html+='<p class="note"><b>目前進度會自動存在「使用中」那一格，不用手動存檔。</b>'
+    +'下面 3 格是 3 份紀錄：切換＝換一份來玩；覆蓋＝把目前進度複製到別格；重新開始／刪除只動那一格。'
+    +'每個操作都會在該格下方就地確認。</p>';
   { const cst=cloud.status();
     html+='<p class="note"><b>雲端同步：</b>'+esc(cst.text)
       +(cloudSyncStateText()?'<br><b>'+esc(cloudSyncStateText())+'</b>':'')+'</p>'; }
   slots.forEach(sl=>{
     const n=sl.index+1;
-    html+='<div class="row"><div class="grow"><b>第 '+n+' 格'+(sl.active?'（使用中）':'')+'</b><br>'
+    html+='<div class="save-card'+(sl.active?' active':'')+'">'
+      +'<div class="row"><div class="grow"><b>第 '+n+' 格'+(sl.active?'（使用中・自動存檔在這格）':'')+'</b><br>'
       +'<span class="note">'+esc(SM.summaryText(sl.summary))+'</span></div>'
       +(sl.active?'<button class="grey" aria-disabled="true" data-act="slot-switch" data-arg="'+sl.index
           +'" data-reason="已經在這一格了">切換<small>使用中</small></button>'
-        :'<button data-act="slot-switch" data-arg="'+esc(sl.index)+'">切換</button>')
+        :'<button data-act="slot-switch" data-arg="'+esc(sl.index)+'">切換到這格</button>')
       +'</div>'
-      +'<div class="row"><button class="plain" data-act="slot-overwrite" data-arg="'+esc(sl.index)+'">把目前進度覆蓋到第 '+n+' 格</button>'
-      +'<button class="plain" data-act="slot-new" data-arg="'+esc(sl.index)+'">第 '+n+' 格重新開始</button>'
+      +'<div class="row">'
+      +(sl.active?'<button class="grey" aria-disabled="true" data-act="slot-overwrite" data-arg="'+sl.index
+          +'" data-reason="這一格就是目前進度，不用覆蓋自己">覆蓋到這格<small>已是目前進度</small></button>'
+        :'<button class="plain" data-act="slot-overwrite" data-arg="'+esc(sl.index)+'">把目前進度覆蓋到這格</button>')
+      +'</div><div class="row"><span class="note">其他：</span>'
+      +'<button class="plain" data-act="slot-new" data-arg="'+esc(sl.index)+'">這格重新開始</button>'
       +(sl.summary.empty
         ?'<button class="grey" aria-disabled="true" data-act="slot-delete" data-arg="'+sl.index
           +'" data-reason="這一格本來就是空的">刪除<small>空的</small></button>'
-        :'<button class="plain" data-act="slot-delete" data-arg="'+esc(sl.index)+'">刪除</button>')
+        :'<button class="plain" data-act="slot-delete" data-arg="'+esc(sl.index)+'">刪除這格</button>')
       +'</div>';
+    if(pendingConfirm&&pendingConfirm.kind!=='cloud-delete'&&+pendingConfirm.arg===sl.index){
+      html+='<div class="save-confirm"><p class="note"><b>'+esc(pendingConfirm.text)+'</b></p>'
+        +'<div class="row"><button data-act="confirm-yes">確認</button>'
+        +'<button class="plain" data-act="confirm-no">取消</button></div></div>';
+    }
+    html+='</div>';
   });
-  if(pendingConfirm){
-    html+='<p class="note"><b>'+esc(pendingConfirm.text)+'</b></p>'
+  if(pendingConfirm&&pendingConfirm.kind==='cloud-delete'){
+    html+='<div class="save-confirm"><p class="note"><b>'+esc(pendingConfirm.text)+'</b></p>'
       +'<div class="row"><button data-act="confirm-yes">確認</button>'
-      +'<button class="plain" data-act="confirm-no">取消</button></div>';
+      +'<button class="plain" data-act="confirm-no">取消</button></div></div>';
   }
   html+='<h3 style="margin:16px 0 4px">備份（換手機靠這個）</h3>'
     +'<p class="note">'+esc(lastBackupText())+'。匯出目前第 '+(store.activeIndex()+1)+' 格。</p>';
