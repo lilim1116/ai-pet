@@ -2426,15 +2426,15 @@ function tickMinutes(s, minutes, now){
     c.energy = Math.min(100, c.energy + eGain);
     c.hp = Math.min(cap, c.hp + hGain);
   }
-  // 貓夥伴飽食衰減（T-048，兩端同規格）：清醒 5/小時、少波睡眠中 ×0.25；
+  // 貓夥伴飽食衰減（T-048，兩端同規格）：清醒 6/小時、少波睡眠中 2/小時；
   // 派遣外出照常衰減。離線時間經 tick 的 seconds 累入 minuteAcc 一併結算。
-  const catDecay = (s.sleeping ? 1.25 : 5) * minutes / 60;
+  const catDecay = (s.sleeping ? 2 : 6) * minutes / 60; // T-048修：清醒6/小時（10分面板-1，實玩可見）
   for (const id of CAT_IDS){ const c = s.cats[id];
     if (c && c.joined) c.satiety = clamp((Number(c.satiety) || 0) - catDecay, 0, 100); }
-  // 貓心情（T-056，兩端同規格）：清醒 -1/小時、少波睡眠中 +2/小時；
+  // 貓心情（T-056，兩端同規格）：清醒 -2/小時、少波睡眠中 +3/小時；
   // 餓（飽食<30）額外 -3/小時，吃飽（飽食>=70）+1/小時。派遣外出照常結算。
   for (const id of CAT_IDS){ const c = s.cats[id]; if (!c || !c.joined) continue;
-    let rate = s.sleeping ? 2 : -1;
+    let rate = s.sleeping ? 3 : -2; // T-056修：清醒-2、吃飽+1淨-1/小時不再抵銷為0
     if (c.satiety < 30) rate -= 3; else if (c.satiety >= 70) rate += 1;
     c.mood = clamp((c.mood == null ? 70 : Number(c.mood) || 0) + rate * minutes / 60, 0, 100); }
 }
@@ -10216,7 +10216,7 @@ if(window.NativeBridge&&NativeBridge.isNative()){
       cloudSyncState={phase:'fail',msg:cloudMsg,at:Date.now()};
       setTimeout(()=>toast(cloudMsg),800);
     } });
-  setInterval(()=>{ render();
+  setInterval(()=>{ render(); if($('panel').classList.contains('open')&&panelKind==='cats') catPanel(); // T-048/056修：貓面板開著時每5秒刷新飽食/心情
     if(s.exploring&&started&&curView==='explore'&&!advancing) renderExplore();
     if(s.battle&&curView==='battle') renderBattle();
   },5000);
