@@ -2440,6 +2440,7 @@ function tickMinutes(s, minutes, now){
 }
 function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程、節點抵達、走路消耗
   if (n <= 0) return 0;
+  const before = cityIndex(s); /* T-067 急修：before 未定義 */
   s.todaySteps += n; s.totalSteps += n; s.today.steps += n;
   ensureDayLog(s).steps += n;
   questOnSteps(s, n); checkQuestClaims(s);
