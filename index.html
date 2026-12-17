@@ -1333,7 +1333,7 @@ function generateDiary(s, now, rng){
 
 // ---------- 狀態 ----------
 function defaultCats(){ const o = {}; CAT_IDS.forEach(id => {
-  o[id] = { joined:false, stage:0, trust:0, hasteTier:0, energy:100,
+  o[id] = { joined:false, stage:0, trust:0, hasteTier:0, satiety:70, energy:100,
     hp: DATA.companions.find(c=>c.id===id).max_hp }; }); return o; }
 function newState(now){
   now = now || new Date();
@@ -1664,6 +1664,7 @@ function migrate(raw, now){
       c.stage = ci(Number(c.stage) || 0, 0, 3);
       c.trust = Math.max(0, Number(c.trust) || 0);
       c.hasteTier = ci(Number(c.hasteTier) || 0, 0, 2);
+      c.satiety = clamp(c.satiety == null ? (c.hasteTier >= 2 ? 100 : c.hasteTier >= 1 ? 80 : 60) : Number(c.satiety) || 0, 0, 100);
       c.energy = clamp(Number(c.energy) || 0, 0, 100);
       c.hp = clamp(Number(c.hp) || 0, 0, cap);
     }
@@ -2145,6 +2146,11 @@ function tickMinutes(s, minutes, now){
     c.energy = Math.min(100, c.energy + eGain);
     c.hp = Math.min(cap, c.hp + hGain);
   }
+  // 貓夥伴飽食衰減（T-048，兩端同規格）：清醒 5/小時、少波睡眠中 ×0.25；
+  // 派遣外出照常衰減。離線時間經 tick 的 seconds 累入 minuteAcc 一併結算。
+  const catDecay = (s.sleeping ? 1.25 : 5) * minutes / 60;
+  for (const id of CAT_IDS){ const c = s.cats[id];
+    if (c && c.joined) c.satiety = clamp((Number(c.satiety) || 0) - catDecay, 0, 100); }
 }
 function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程、節點抵達、走路消耗
   if (n <= 0) return 0;
@@ -2428,7 +2434,7 @@ function catList(s, now){
   return DATA.cats.map(c => { const st = s.cats[c.id];
     const away = !!(s.dispatch && s.dispatch.catId === c.id);
     return { id:c.id, index:c.index, name:c.charDef.name, joined:st.joined, stage:st.stage,
-      trust:st.trust, hasteTier:st.hasteTier, energy:st.energy, hp:st.hp,
+      trust:st.trust, hasteTier:st.hasteTier, satiety:Math.round(clamp(Number(st.satiety) || 0, 0, 100)), energy:st.energy, hp:st.hp,
       maxHp:DATA.companions.find(x=>x.id===c.id).max_hp,
       favFood:c.favFoodItem, favFoodName:itemName(c.favFoodItem),
       chainMinDay:c.chain.min_day, chainMinMeters:c.chain.min_route_meters,
@@ -2441,7 +2447,8 @@ function catList(s, now){
         : st.hp * 2 < DATA.companions.find(x=>x.id===c.id).max_hp ? 'HP 太低，先休息' : '' };
   });
 }
-function feedCat(s, catId, itemId){ // FeedCat 兩層 buff（最愛30分/一般60分派遣加速）
+const CAT_FOOD_SATIETY = { 64:15, 65:30, 66:35, 67:40, 68:10, 69:10 }; // 小餅乾/魚乾/肉泥/湯罐/貓薄荷/木天蓼（T-048 兩端同表）
+function feedCat(s, catId, itemId){ // FeedCat：飽食上升（最愛×1.5）＋兩層 buff（最愛30分/一般60分派遣加速）
   if (isResting(s)) return { ok:false, result:'kResting', reason:'休息中' };
   const c = s.cats[catId];
   if (!c || !c.joined) return { ok:false, result:'kNotJoined', reason:'這隻貓還沒入隊' };
@@ -2452,17 +2459,21 @@ function feedCat(s, catId, itemId){ // FeedCat 兩層 buff（最愛30分/一般6
   if (bagCount(s,itemId) <= 0) return { ok:false, result:'kNoItem', reason:'背包裡沒有' };
   const def = DATA.cats[catIndex(catId)];
   const liked = itemId === def.likedFoodItem;
-  if (c.hasteTier >= 2 || (c.hasteTier >= 1 && !liked)){
+  c.satiety = clamp(Number(c.satiety) || 0, 0, 100);
+  if (c.satiety >= 95){
     const full = def.reactions.find(r => r.kind === 'kFeedFull');
     return { ok:false, result:'kAlreadyFull', reason:'已經吃飽了',
       msg: full ? full.reaction : '已經吃飽了',
       shaoboLine: full ? full.shaobo_line : null,
       emotion: full ? full.emotion : 'kNone' }; }
   bagRemove(s,itemId,1);
+  const satietyGain = Math.round((CAT_FOOD_SATIETY[itemId] || 25) * (liked ? 1.5 : 1));
+  c.satiety = clamp(c.satiety + satietyGain, 0, 100);
   c.hasteTier = liked ? 2 : 1;
   logPush(ensureDayLog(s).cats, { name:def.charDef.name, kind:'feed', liked });
   const reaction = def.reactions.find(r => r.kind === (liked ? 'kFeedLiked' : 'kFeedNormal'));
   return { ok:true, result: liked ? 'kLiked' : 'kNormal', liked,
+    satiety:Math.round(c.satiety), satietyGain,
     msg: reaction ? reaction.reaction : '吃完了',
     shaoboLine: reaction ? reaction.shaobo_line : null,
     emotion: reaction ? reaction.emotion : 'kNone' };
@@ -2990,7 +3001,7 @@ function tryCatJoinAtHome(s, rng, now){
 function joinCat(s, catId){ const st = s.cats[catId];
   const cdef = DATA.cats[catIndex(catId)];
   logPush(ensureDayLog(s).cats, { name:cdef ? cdef.charDef.name : catId, kind:'join' });
-  st.joined = true; st.stage = 3; st.energy = 100;
+  st.joined = true; st.stage = 3; st.energy = 100; st.satiety = 70;
   st.hp = DATA.companions.find(x=>x.id===catId).max_hp;
   s.catJoinedPending = catIndex(catId);
   return { joined:true, catId };
@@ -7465,6 +7476,7 @@ function catPanel(){
        +'<br><span class="note">還沒遇見。</span></div></div>';
      let h='<div class="row"><img class="thumb" src="'+esc(catImg(c.id,c.joined?'idle':'sleepy',0))+'" alt="">'
        +'<div class="grow"><b>'+esc(c.name)+'</b> '+(c.joined?'（已入隊）':'（遇見過，還沒入隊）')
+       +(c.joined?'<br><span class="note">飽食 '+c.satiety+'（'+(c.satiety>=80?'吃飽了':c.satiety>=40?'還不餓':c.satiety>0?'有點餓':'餓了，快餵牠')+'）・體力 '+c.energy+'</span>':'')
        +'<br><span class="note">最愛：'+esc(c.favFoodName)
        +(c.joined&&c.away?'・派遣中，還剩 '+c.dispatchMinutesLeft+' 分鐘':'')
        +'</span></div></div>';
