@@ -7250,14 +7250,10 @@ function cloudHtml(){
   if(!cloud.user()){
     html+='<div class="row"><button data-act="cloud-enable">用 Google 登入開啟雲端同步</button></div>'
       +'<p class="note">登入後只同步遊戲紀錄，不存定位和健康原始資料。本機優先，離線照玩。</p>'
-      +'<textarea id="rescue-text" placeholder="有救援碼？貼在這裡"></textarea>'
-      +'<div class="row"><button class="plain" data-act="cloud-rescue-redeem">用救援碼登入</button></div>';
+      +'<p class="note">換手機時，用同一個 Google 帳號登入就能帶回紀錄；也可以用上面的備份檔／備份碼匯入。</p>';
     return html;
   }
-  html+='<div class="row"><button data-act="cloud-sync-now">立即同步</button>'
-    +'<button class="plain" data-act="cloud-rescue-create">產生救援碼</button></div>'
-    +(rescueCodeShown?'<p class="note"><b>救援碼：'+esc(rescueCodeShown)+'</b><br>'
-      +'只顯示這一次，請抄下來收好。換手機登不了 Google 時靠它救援（重新產生舊的就失效）。</p>':'')
+  html+='<div class="row"><button data-act="cloud-sync-now">立即同步</button></div>'
     +'<div class="row"><button class="plain" data-act="cloud-disable">關閉雲端同步</button>'
     +'<button class="plain" data-act="cloud-delete">刪除雲端紀錄</button></div>';
   return html;
@@ -9487,11 +9483,6 @@ document.addEventListener('click',e=>{
     case 'cloud-sync-now': feedback('tap',btn); doCloudSync('manual',true); break;
     case 'cloud-disable': cloud.disable(true).then(()=>{ cloudMsg='雲端同步已關閉，紀錄只存在這支手機。'; savesPanel(); }); break;
     case 'cloud-delete': askConfirm('cloud-delete',0,'刪除雲端上的全部紀錄？這支手機上的紀錄不會被刪。'); break;
-    case 'cloud-rescue-create': cloud.createRescueCode().then(r=>{
-        rescueCodeShown=r.ok?r.code:''; cloudMsg=r.msg; savesPanel(); }); break;
-    case 'cloud-rescue-redeem': { const ta=$('rescue-text');
-      cloud.redeemRescue(ta?ta.value:'').then(r=>{ cloudMsg=r.msg; savesPanel();
-        if(r.ok) doCloudSync('rescue',true); }); break; }
     case 'conflict-local': cloud.resolveConflict('local').then(r=>{
         cloudMsg=r.msg; if(r.ok&&r.state) applyState(r.state,r.msg);
         if(r.ok) store.markBackup(new Date()); savesPanel(); }); break;
