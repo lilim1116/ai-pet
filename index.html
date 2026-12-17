@@ -380,7 +380,10 @@ img.thumb.silhouette{filter:brightness(0);opacity:.32}
 #view-home{container-type:inline-size}
 #house-bg{top:auto;bottom:0;left:0;width:100%;height:auto;aspect-ratio:410/502;object-fit:fill}
 #house-bg.wide{aspect-ratio:4/3}
-@media (min-aspect-ratio:1/1) and (min-width:900px){body,#start{max-width:min(96vw,calc(96vh*4/3))}}
+@media (min-aspect-ratio:1/1) and (min-width:900px){body,#start{max-width:min(96vw,calc(96vh*4/3))}
+#sleep-overlay,#walk,#fx-layer,#fx-flash,#fx-vignette{max-width:none}
+#sleep-overlay::before{content:'';position:absolute;inset:0;background-image:var(--sleep-bg-img,none);background-size:cover;background-position:center;filter:blur(28px) brightness(.65);transform:scale(1.12);pointer-events:none}
+#sleep-stage,#sleep-panel{position:relative;z-index:1}}
 #shaobo{height:min(52cqw,48%);bottom:min(4.9cqw,5%)}
 #home-cat{height:25cqw;bottom:3.7cqw}
 #home-cat2{height:22cqw;bottom:3.7cqw}
@@ -7592,6 +7595,7 @@ function syncSleepScene(){
   const si=houseStageOf(E.houseInfo(s).level);
   if(si===sleepSceneStage) return; sleepSceneStage=si;
   $('sleep-bg').src=HOUSE_EXQUISITE_ASSETS[HOUSE_STAGES[si].bg];
+  $('sleep-overlay').style.setProperty('--sleep-bg-img','url("'+HOUSE_EXQUISITE_ASSETS[HOUSE_STAGES[si].bg]+'")');
   $('sleep-note').textContent=SLEEP_NOTES[si];
   const layer=$('sleep-layer'),pos=SLEEP_LAYER_POS[si];
   layer.src=SLEEP_LAYER_ASSETS[si];
