@@ -1,0 +1,62 @@
+# T-087：repo 根 .github/workflows/build-apk.yml
+# 路徑以 repo 根為準：index.html + assets/ + icon-512.png（現行 Pages 版，已含 native bridge）
+# 不需要 web-demo/：CI 直接把根目錄 index.html 與 assets/ 複製進 android-app/www/
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install Capacitor deps
+        working-directory: android-app
+        run: npm ci || npm install
+      - name: Prepare www and sync
+        working-directory: android-app
+        run: |
+          pip install pillow
+          npm run prepare-www
+          npx cap sync android
+          python3 scripts/patch-android.py
+      - name: Decode keystore from Secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret 未設定，先到 Settings > Secrets and variables > Actions 設定 4 個 ANDROID_* secrets"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+      - name: Build release APK
+        working-directory: android-app/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease -I ../signing.init.gradle
+      - name: Rename APK
+        run: |
+          cp android-app/android/app/build/outputs/apk/release/app-release.apk ai-pet.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-pet-apk
+          path: ai-pet.apk
+      - name: Publish Release (tag only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ai-pet.apk
+          body: |
+            AI 寵物｜顏少波 Android 版。下載 ai-pet.apk 安裝（需允許「安裝不明應用程式」）。
+            覆蓋安裝即可更新，存檔會保留。與網頁版互通靠遊戲內匯出/匯入備份。
