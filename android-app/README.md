@@ -50,3 +50,4 @@ APK 能裝能開、Health Connect 權限流程與今日步數對帳、返回鍵�
 匯出入與網頁互通。本機未跑 Gradle 建置，第一次以 CI 結果為準。
 
 Secrets 已於 2026-12-19 設定完成，CI 重跑驗證 artifact。
+secret 修正後重跑（2026-12-19 01:54）。
