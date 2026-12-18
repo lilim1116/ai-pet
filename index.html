@@ -113,6 +113,7 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 #bt-scene{position:relative;height:238px;overflow:hidden;flex:none}
 #bt-band{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.75);pointer-events:none}
 #bt-enemy{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:226px;object-fit:contain;cursor:pointer}
+#bt-enemy.boss{height:min(300px,128%);filter:drop-shadow(0 0 18px rgba(255,40,20,.85)) saturate(1.3)}
 #bt-card{margin:12px;background:#fffaf0;color:#2b2118;border:2px solid #2b2118;border-radius:14px;padding:10px 14px;display:flex;gap:14px;font-size:15px;line-height:1.5}
 #bt-card .log{flex:1;opacity:.88;white-space:pre-wrap}
 .overlay{position:fixed;inset:0;background:rgba(24,17,11,.55);display:none;z-index:30}.overlay.open{display:block}
@@ -203,6 +204,15 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 .stat-line .lb{width:64px;flex:none;font-weight:700}
 .stat-line .bar{flex:1;margin:0;background:#e0d2b2}
 .codex-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.checkin-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:8px 0}
+.checkin-card{background:#fffaf0;border:2px solid #2b2118;border-radius:10px;padding:8px;text-align:left;font:inherit;color:inherit;width:100%}
+.checkin-photo{position:relative;aspect-ratio:1;background:#e8dcc0;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#8a7a5a;font-size:14px}
+.checkin-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.checkin-card.locked{opacity:.55}
+.checkin-stamp{display:inline-block;border:2px solid #b3540a;color:#b3540a;border-radius:6px;padding:1px 6px;font-size:12.5px;font-weight:700;transform:rotate(-3deg)}
+.checkin-back{display:none;font-size:15px;line-height:1.65;padding:6px 2px}
+.checkin-card.flipped .checkin-front{display:none}
+.checkin-card.flipped .checkin-back{display:block}
 .codex-cell{background:#fff;border:2px solid #2b2118;border-radius:12px;padding:7px 2px;font-size:12px;text-align:center;line-height:1.3}
 .codex-cell img{width:56px;height:56px;object-fit:contain;display:block;margin:0 auto 3px}
 .codex-cell.locked{background:#9a958c;color:#e8e2d4;border-color:#9a958c}
@@ -890,6 +900,11 @@ T061_CONTENT.enemies.forEach(d=>{ if(!DATA.enemies.some(x=>x.index===d.index)) D
 [135,136,137,138].forEach(id=>{ if(!DATA.exploration.lootPools.tierB.includes(id)) DATA.exploration.lootPools.tierB.push(id); });
 // ---------- 資料索引 ----------
 const ITEM_DEFS = {}; DATA.items.forEach(d => { ITEM_DEFS[d.id] = d; });
+// T-084 屍王晶核：每縣一顆（195-202），只能用在該縣安全屋 Lv6；不進掉落池，boss 首殺掉落。
+DATA.routeNodes.forEach((n,i)=>{ const id=195+i;
+  if(!ITEM_DEFS[id]){ const d={ id, name:'屍王晶核（'+n.county+'）', cat:'kMaterial',
+    power:0, aux:0, flags:0, ready_food:false, county:i, rarity:'kUltraRare' };
+    DATA.items.push(d); ITEM_DEFS[id]=d; } });
 // T-032 P0：item county/rarity 定義欄位（county -1=不限縣市、0-7=路線節點；
 // rarity kCommon/kRare/kUltraRare）。PET_DATA 已帶欄位；此處補預設防 sync 重產洗掉，
 // 在地食物照 routeNodes.local_food 對縣市。存檔不存定義欄位，舊存檔免遷移此二欄。
@@ -1829,7 +1844,10 @@ function newState(now){
     searchDayKey:dateKey(now), searchByDepth:{}, searchDayNum:1, sleeping:false,
     lastTickAt: now.getTime(), hourOfDay: now.getHours(), log:[],
     buffs:[], companionBuffCdMin:0,
-    house:{ level:1, cleanliness:80, decor:[0,0,0,0,0,0], countyStage:[1,1,1,1,1,1,1,1] }, // T-035 每縣本地完好度1-3
+    house:{ level:1, cleanliness:80, decor:[0,0,0,0,0,0], countyStage:[1,1,1,1,1,1,1,1],
+      countyLevel:[1,1,1,1,1,1,1,1], bestLevel:1, achievements:[false,false,false,false,false,false,false,false] }, // T-082 每縣Lv1-6重置；level/bestLevel=曾修最高（加成）
+    checkin:{ masks:[0,0,0,0,0,0,0,0], days:[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],
+      unseen:false, tainanBaseM:null, pendingNotice:'', pendingCount:0, pendingBackfill:false }, // T-082 打卡照
     recipesUnlocked: DATA.recipes.filter(r=>r.unlock_node<0).map(r=>r.id),
     lastRecipeUnlocked:0, recipeRollDay:0, recipeRollCount:0,
     weather:{ type:0, tempBand:3, real:false, typhoonSeen:false, syncedAt:0 },
@@ -1839,6 +1857,8 @@ function newState(now){
       drawsSinceRare:0, homeEventsToday:0, cellsSinceEvent:0, totalFired:0 },
     pendingEventId:-1, pendingEventScene:'', pendingEventBattle:-1,
     pendingStall:-1, pendingHuman:null, pendingElite:null,
+    difficulty:'standard', // T-084 難度設定：easy/standard/hard，預設標準
+    boss:{ defeated:{}, giantHp:{}, heavySeen:{} }, // T-084 boss 首殺＋巨體剩血＋重擊型每縣首次出現（跨遭遇存檔）
     pendingHorde:false, pendingHordeOffer:false, battle:null, battleReturnExploring:false,
     lastEventId:-1, catGapCells:0, catJoinedPending:-1, npcFledMask:0, npcFledPending:-1,
     dispatch:null, dispatchReport:null,
@@ -1962,7 +1982,8 @@ function sanitizePending(s){ // 待決物件：形狀壞掉就清掉，不讓 re
       (!isPlainObj(s.walkingHome) || badNum(s.walkingHome, ['cellsLeft','total'])))
     s.walkingHome = null;
   if (s.pendingElite != null &&
-      (!isPlainObj(s.pendingElite) || badNum(s.pendingElite, ['type','localIndex'])))
+      (!isPlainObj(s.pendingElite) || badNum(s.pendingElite, ['type','localIndex','bossCounty']) ||
+       (s.pendingElite.bossKind != null && !['heavy','giant'].includes(s.pendingElite.bossKind))))
     s.pendingElite = null;
   if (s.pendingHuman != null){
     const p = s.pendingHuman;
@@ -2074,13 +2095,47 @@ function migrate(raw, now){
     s.routeGatePending = (s.countyNode < 7 && s.mileageM >= ROUTE[s.countyNode+1][1])
       ? s.countyNode + 1 : -1;
   }
-  { // T-035 countyStage migrate：舊檔無此欄→當前縣以目前段位初始化不變破、已抵達舊縣2、未抵達1
-    const rawCs = src.house && Array.isArray(src.house.countyStage) ? src.house.countyStage : null;
-    if (rawCs) s.house.countyStage = [0,1,2,3,4,5,6,7].map(i =>
-      Math.min(6, Math.max(1, Math.floor(Number(rawCs[i]) || 1)))); /* T-067 不降級：超上限舊段保留 */
-    else { const cur = cityIndex(s), lv0 = Math.floor(Number(s.house.level) || 1);
-      const curStage = Math.min(6, Math.max(1, lv0));
-      s.house.countyStage = [0,1,2,3,4,5,6,7].map(i => i === cur ? curStage : i < cur ? 2 : 1); } }
+  { // T-082 安全屋每縣Lv1-6＋打卡 migrate（只在舊檔第一次打開時補齊，之後冪等）
+    const curNode = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
+    const rawHouse = isPlainObj(src.house) ? src.house : {};
+    const rawCs = Array.isArray(rawHouse.countyStage) ? rawHouse.countyStage : null;
+    const rawCl = Array.isArray(rawHouse.countyLevel) ? rawHouse.countyLevel : null;
+    const oldLevel = Math.min(6, Math.max(1, Math.floor(Number(rawHouse.level) || 1)));
+    const clampLv = v => Math.min(6, Math.max(1, Math.floor(Number(v) || 1)));
+    if (rawCl) s.house.countyLevel = [0,1,2,3,4,5,6,7].map(i => clampLv(rawCl[i]));
+    else s.house.countyLevel = [0,1,2,3,4,5,6,7].map(i => i === curNode
+      ? Math.max(oldLevel, rawCs ? clampLv(rawCs[i]) : 1)   // 目前縣取舊等級/修繕段較高者，不變低
+      : i < curNode ? (rawCs ? clampLv(rawCs[i]) : 2)       // 走過的縣記當時修繕段
+      : 1);                                                  // 未抵達 Lv1
+    s.house.bestLevel = Math.min(6, Math.max(oldLevel,
+      Math.floor(Number(rawHouse.bestLevel) || 1), ...s.house.countyLevel));
+    s.house.level = s.house.bestLevel; // 舊欄位語意改為曾修最高（生命/體力/防禦加成），不下降
+    s.house.countyStage = s.house.countyLevel.slice(); // 舊欄位保留鏡像，讀不到新欄位時可退回
+    const rawAch = Array.isArray(rawHouse.achievements) ? rawHouse.achievements : [];
+    s.house.achievements = [0,1,2,3,4,5,6,7].map(i => !!rawAch[i] || s.house.countyLevel[i] >= 6);
+    const rawCk = isPlainObj(src.checkin) ? src.checkin : null;
+    ensureCheckinState(s);
+    if (rawCk){
+      s.checkin.masks = [0,1,2,3,4,5,6,7].map(i =>
+        Math.max(0, Math.floor(Number((rawCk.masks || [])[i]) || 0)) & 31);
+      s.checkin.days = [0,1,2,3,4,5,6,7].map(c => [0,1,2,3,4].map(n =>
+        Math.max(0, Math.floor(Number(((rawCk.days || [])[c] || [])[n]) || 0))));
+      s.checkin.unseen = !!rawCk.unseen;
+      s.checkin.tainanBaseM = (rawCk.tainanBaseM == null || !isFinite(Number(rawCk.tainanBaseM)))
+        ? null : Math.max(0, Math.floor(Number(rawCk.tainanBaseM)));
+      s.checkin.pendingNotice = typeof rawCk.pendingNotice === 'string'
+        ? rawCk.pendingNotice.slice(0, 80) : '';
+      s.checkin.pendingCount = Math.max(0, Math.floor(Number(rawCk.pendingCount) || 0));
+      s.checkin.pendingBackfill = !!rawCk.pendingBackfill;
+      if (curNode >= 7 && s.checkin.tainanBaseM == null)
+        s.checkin.tainanBaseM = Math.max(0, Math.floor(Number(s.mileageM) || 0));
+      syncCheckins(s); // 已Lv6縣補成就/在家打卡（冪等，不重發獎勵）
+    } else {
+      // 舊存檔第一次打開：走過縣4張補齊、目前縣照已走百分比給、Lv6補在家照
+      if (curNode >= 7) s.checkin.tainanBaseM = DATA.routeNodes[7].at_meters;
+      const granted = syncCheckins(s, { backfill:true });
+      if (!granted.length){ s.checkin.pendingNotice = ''; s.checkin.pendingCount = 0; }
+    } }
   // T-032 P0：圖鑑 foundMask 原樣保留、只夾回 24 位（壞檔高位清掉，不丟已發現）；
   // item/codex county/rarity 為定義欄位不入存檔，舊存檔無需補欄、不升 SAVE_VERSION。
   s.foundMask = (Math.floor(Number(s.foundMask) || 0) & 0xFFFFFF) >>> 0;
@@ -2131,6 +2186,20 @@ function migrate(raw, now){
   }
   s.cats = cats;
   s.buffs = sanitizeBuffs(s.buffs);
+  // T-084：難度與 boss 紀錄清理（舊檔缺欄補預設，進度不重置）
+  if (!['easy','standard','hard'].includes(s.difficulty)) s.difficulty = 'standard';
+  { const b = isPlainObj(src.boss) ? src.boss : {};
+    const clean = (o) => { const out = {};
+      if (isPlainObj(o)) for (const k of Object.keys(o))
+        if (/^[0-7]:(heavy|giant)$/.test(k)) out[k] = o[k];
+      return out; };
+    s.boss = { defeated:{}, giantHp:{}, heavySeen:{} };
+    for (const k of Object.keys(clean(b.defeated))) s.boss.defeated[k] = true;
+    if (isPlainObj(b.heavySeen)) for (const k of Object.keys(b.heavySeen))
+      if (/^[0-7]$/.test(k)) s.boss.heavySeen[k] = true;
+    for (const k of Object.keys(clean(b.giantHp))){
+      const v = Math.floor(finNum(b.giantHp[k]) || 0);
+      if (v > 0) s.boss.giantHp[k] = v; } }
   s.recipesUnlocked = Array.isArray(s.recipesUnlocked)
     ? [...new Set(s.recipesUnlocked.map(v => Math.floor(finNum(v) || 0))
         .filter(id => RECIPES[id]))]
@@ -2257,8 +2326,13 @@ function migrate(raw, now){
 }
 
 // ---------- 上限/衍生 ----------
-function houseEnergyBonus(s){ return (s.house.level - 1) * 2; }
-function houseHpBonus(s){ return (s.house.level - 1) * 5; }
+function houseBestLevel(s){ // T-082 曾修到的最高等級（換縣不變弱）
+  const lv = (s.house && Array.isArray(s.house.countyLevel)) ? s.house.countyLevel : [];
+  return Math.min(6, Math.max(1, Math.floor(Number(s.house && s.house.bestLevel) || 1),
+    Math.floor(Number(s.house && s.house.level) || 1),
+    ...lv.map(v => Math.floor(Number(v) || 1)))); }
+function houseEnergyBonus(s){ return (houseBestLevel(s) - 1) * 2; }
+function houseHpBonus(s){ return (houseBestLevel(s) - 1) * 5; }
 function maxHp(s){ return SHAOBO.max_hp + (s.level - 1) * 5 + houseHpBonus(s); }
 function buffSum(s,kind){ return s.buffs.filter(b=>b.kind===kind)
   .reduce((a,b)=>a+b.magnitude,0); }
@@ -2293,6 +2367,8 @@ function arriveCounty(s, node){ // T-058 抵達結算（depart/autoDepart 共用
   let starter = 0; const mat = COUNTY_LOCAL_MATERIAL[node];
   if (mat && !(s.routeStarterMask & (1 << node))){
     s.routeStarterMask |= (1 << node); bagAdd(s, mat, 2); starter = mat; }
+  if (node >= 7){ ensureCheckinState(s); // T-082 台南抵達後另算25km
+    if (s.checkin.tainanBaseM == null) s.checkin.tainanBaseM = s.mileageM; }
   s.routeGatePending = (node < 7 && s.mileageM >= ROUTE[node+1][1]) ? node+1 : -1;
   return starter; }
 function departCounty(s, rng){ const gi = routeGateInfo(s);
@@ -2304,6 +2380,7 @@ function departCounty(s, rng){ const gi = routeGateInfo(s);
     county:ROUTE[gi.node][0], starter:0,
     event:fireDirected(s, clue.eventId, 'home', rng || Math.random) };
   const node = gi.node + 1, starter = arriveCounty(s, node);
+  syncCheckins(s); // T-082 里程信用已跨門檻時抵達即給打卡
   return { ok:true, node, county:ROUTE[node][0], starter,
     gatePending:s.routeGatePending }; }
 function stayCounty(s){ s.routeGateSnooze = s.dateKey || ''; s.autoDepartAsked = true;
@@ -2770,6 +2847,7 @@ function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程�
   } else if (s.countyNode < 7 && s.mileageM >= ROUTE[s.countyNode+1][1]){
     s.routeGatePending = s.countyNode + 1; // 軟門檻停靠：不切縣、不設抵達 pending
   }
+  syncCheckins(s); // T-082 走路里程觸發打卡（一次跨多段只排一行提示）
   const after = cityIndex(s);
   if (after > before){ s.nodeArrivalPending = after;
     ensureDayLog(s).arrivedCity = ROUTE[after][0];
@@ -2785,8 +2863,14 @@ function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程�
       s.mood = clamp(s.mood + units, 0, 100); updateZeroStates(s); } }
   return n;
 }
+function holdExploreSteps(s, n, force){ // 探索修正：戰鬥/屍潮/待處理事件中走的步數不留到戰後一次推格
+  if (!(n > 0) || !s.exploring || s.walkingHome) return false;
+  if (!force && !s.battle && !pendingBlockReason(s)) return false;
+  ensureExploreBase(s); s.exploreStepBase += n;
+  if (s.exploreStepBase > (s.todaySteps||0)) s.exploreStepBase = s.todaySteps||0;
+  return true; }
 function chargeHordeSteps(s, steps){ if (steps <= 0) return;
-  feedSteps(s, steps); s.battleSpent += steps; }
+  feedSteps(s, steps); s.battleSpent += steps; holdExploreSteps(s, steps, true); }
 
 // ---------- 互動 ----------
 function feed(s, itemId){ return useItem(s, itemId); }
@@ -2895,62 +2979,28 @@ function removeDecor(s, slot){ const rb = restBlock(s); if (rb) return rb;
   if (!old) return { ok:false, reason:SLOT_NAMES[slot]+'槽是空的' };
   s.house.decor[slot] = 0; bagAdd(s,old,1);
   return { ok:true, msg:'取下了'+itemName(old), item:old }; }
-function houseInfo(s){
-  const lv = s.house.level;
-  const cost = DATA.safehouse.upgradeCosts.find(c => c.target_level === lv + 1);
-  const missing = cost ? cost.entries.filter(e => bagCount(s,e.item) < e.count)
-    .map(e => ({ item:e.item, name:itemName(e.item), need:e.count, have:bagCount(s,e.item) })) : [];
-  return { level:lv, maxLevel:DATA.safehouse.maxLevel, cleanliness:s.house.cleanliness,
-    defense:lv*10, energyCapBonus:houseEnergyBonus(s), hpCapBonus:houseHpBonus(s),
-    decor:s.house.decor.map((id,i)=>({ slot:i, slotName:SLOT_NAMES[i], item:id,
-      name:id ? itemName(id) : null })),
-    filledSlots:s.house.decor.filter(x=>x).length,
-    county:cityIndex(s), countyStage:countyStageOf(s,cityIndex(s)),
-    countyStageAll:[0,1,2,3,4,5,6,7].map(i=>countyStageOf(s,i)), repair:houseRepairInfo(s),
-    decorMoodBonus:s.house.decor.filter(x=>x).length * 2,
-    houseCap:houseCapOf(cityIndex(s)), light:houseLightOf(lv),
-    upgrade: lv >= DATA.safehouse.maxLevel
-      ? { can:false, reason:'安全屋已滿級' }
-      : lv >= houseCapOf(cityIndex(s))
-      ? { can:false, targetLevel:lv+1, cost:cost ? cost.entries.map(e=>({ item:e.item, name:itemName(e.item), count:e.count, have:bagCount(s,e.item) })) : [], missing,
-          reason:'抵達' + (nextHouseUnlockCounty(lv, cityIndex(s)) >= 0 ? ROUTE[nextHouseUnlockCounty(lv, cityIndex(s))][0] : '下一縣市') + '解鎖 Lv' + (lv+1) }
-      : { can: missing.length === 0 && !isResting(s), targetLevel:lv+1,
-          cost: cost.entries.map(e=>({ item:e.item, name:itemName(e.item), count:e.count,
-            have:bagCount(s,e.item) })),
-          missing,
-          reason: isResting(s) ? '休息中'
-            : missing.length ? '材料不足：還差 ' + missing.reduce((a,m)=>a+(m.need-m.have),0) + ' 份材料' : '' } };
-}
-function upgradeHouse(s){ const rb = restBlock(s); if (rb) return rb;
-  const info = houseInfo(s);
-  if (!info.upgrade.can) return { ok:false, reason:info.upgrade.reason };
-  info.upgrade.cost.forEach(e => bagRemove(s,e.item,e.count));
-  s.house.level++;
-  if (!Array.isArray(s.house.countyStage)) s.house.countyStage = [1,1,1,1,1,1,1,1];
-  { const c=cityIndex(s); s.house.countyStage[c]=Math.max(countyStageStored(s,c), Math.min(s.house.level, houseCapOf(c))); }
-  s.stamina = clamp(s.stamina, 0, maxStamina(s));
-  return { ok:true, msg:'安全屋升到 Lv'+s.house.level, level:s.house.level }; }
-// T-035 本地修繕（機制C）：全局 level 管功能永不下降，countyStage[縣] 管該縣外觀1-3。
-// 成本單段總件數<=5、在地材料為主（新竹70剪黏色磚/苗栗71油桐木板，來源=該縣探索掉落）；
-// 尚未產圖縣市先用通用材料（木材10/布料12/金屬零件11），該縣批次落地時換在地材料，兩端同表。
-const COUNTY_LOCAL_MATERIAL = { 1:70, 2:71, 3:72, 4:73, 5:74, 6:75, 7:76 }; /* T-050 逐縣 */
-const COUNTY_HOUSE_CAP = [3,3,4,4,5,5,6,6]; /* T-067 縣上限表：桃園新竹3/苗栗台中4/彰化雲林5/嘉義台南6 */
-const HOUSE_LIGHT_LEVELS = {1:[70,110],2:[120,150],3:[175,195],4:[205,220],5:[225,240],6:[245,255]}; /* T-067 燈光六階，逐級暖亮不倒退 */
-function houseCapOf(county){ return COUNTY_HOUSE_CAP[Math.min(7,Math.max(0,county|0))] || 3; }
+// T-082 安全屋每縣重置 Lv1-6：外觀/燈光/睡覺/獎勵跟本縣等級，
+// 生命/體力/防禦加成跟曾修最高（houseBestLevel）。升級+修繕合併為「整修」。
+const COUNTY_LOCAL_MATERIAL = { 0:87, 1:70, 2:71, 3:72, 4:73, 5:74, 6:75, 7:76 }; /* T-082 桃園紅磚碎料87 */
+const COUNTY_HOUSE_CAP = [6,6,6,6,6,6,6,6]; /* T-082 每縣上限Lv6，舊上限表退休 */
+const HOUSE_LIGHT_LEVELS = {1:[70,110],2:[120,150],3:[175,195],4:[205,220],5:[225,240],6:[245,255]};
+function houseCapOf(county){ return 6; }
 function houseLightOf(level){ return HOUSE_LIGHT_LEVELS[Math.min(6,Math.max(1,Math.floor(Number(level)||1)))] || HOUSE_LIGHT_LEVELS[1]; }
-function nextHouseUnlockCounty(level, fromCounty){ for (let i=Math.max(0,(fromCounty|0)+1); i<8; i++) if (COUNTY_HOUSE_CAP[i] >= level+1) return i; return -1; }
-const COUNTY_REPAIR_COSTS = [0,1,2,3,4,5,6,7].map(c => {
-  const local = COUNTY_LOCAL_MATERIAL[c], cap = COUNTY_HOUSE_CAP[c];
-  const all = local
-    ? [{ target_stage:2, entries:[{item:local,count:2},{item:10,count:1}] },
-       { target_stage:3, entries:[{item:local,count:3},{item:12,count:2}] },
-       { target_stage:4, entries:[{item:local,count:4},{item:10,count:4},{item:11,count:2}] },
-       { target_stage:5, entries:[{item:local,count:5},{item:12,count:4},{item:11,count:4}] },
-       { target_stage:6, entries:[{item:local,count:6},{item:10,count:6},{item:11,count:6},{item:13,count:2}] }]
-    : [{ target_stage:2, entries:[{item:10,count:2},{item:12,count:1}] },
-       { target_stage:3, entries:[{item:10,count:3},{item:11,count:2}] }];
-  return all.filter(x => x.target_stage <= cap); }); /* T-067 修繕逐級至該縣上限，在地材料為主 */
+function nextHouseUnlockCounty(level, fromCounty){ return -1; } // T-082 無跨縣解鎖，保留相容
+// 每一級材料（規劃表）：在地/木材10/金屬11/布料12/電子13/乾電池14
+const HOUSE_RENOVATE_TABLE = { 2:[3,0,0,1,0,0], 3:[6,1,0,2,0,0], 4:[10,2,1,3,0,1],
+  5:[15,2,2,3,2,3], 6:[22,2,2,3,3,4] };
+const COUNTY_REPAIR_COSTS = [0,1,2,3,4,5,6,7].map(c => [2,3,4,5,6].map(t => {
+  const r = HOUSE_RENOVATE_TABLE[t];
+  const ids = [COUNTY_LOCAL_MATERIAL[c],10,11,12,13,14];
+  return { target_stage:t, target_level:t,
+    entries:ids.map((item,k) => ({ item, count:r[k] })).filter(e => e.count > 0).concat(t===6?[{item:195+c,count:1}]:[]) }; })); /* T-084 Lv6屍王晶核 */
+const HOUSE_RENOVATE_COSTS = COUNTY_REPAIR_COSTS;
+const COUNTY_SOUVENIR = [88,102,116,130,145,156,173,187]; // 大溪陀螺/迎曦門模型/龍騰斷橋小木雕/湖心亭小模型/田尾乾燥花束/虎尾布袋戲偶/檜木精油皂/劍獅木牌
+const HOUSE_LEVEL_NARR = ['牆還漏風。先把門關好，今晚就這樣睡。','門窗補好，能睡個安穩覺。',
+  '有工作台，東西有地方放。','小廚房能開火了。','有貓咪的角落了。','這裡像家了。'];
 const COUNTY_STAGE_NARR = {
+  0:['紅磚牆漏著風，門板釘得歪歪的。','紅磚補齊、門窗釘好，風只剩聲音。','大溪陀螺擱在窗邊，這間房有桃園的樣子了。'],
   1:['騎樓的風還從鐵窗縫裡鑽進來，窗紙破了一角。','窗補好了，防風簾掛上，九降風只剩聲音。','剪黏色磚在燈下亮著，這間房有新竹的樣子了。'],
   2:['紅磚牆剝了一塊，木屑掃也掃不完。','瓦補好了，油桐木工作台立了起來。','木雕屏風隔出一個角落，陶甕裡存著乾糧，像家了。'],
   3:['榻榻米霉了一角，拉門破了個洞，夜市的殘光透進來。','拉門補好了，榻榻米換上新蓆面，房間靜下來。','木格窗完整了，柳川的水聲在窗外，這間房有台中的樣子了。'],
@@ -2958,44 +3008,274 @@ const COUNTY_STAGE_NARR = {
   5:['糖廠宿舍木牆發霉，紙窗破著，蔗田的風帶著甜味鑽進來。','紙窗補好了，蔗渣纖維板釘上牆，房間乾爽起來。','木格窗完整了，糖廠煙囪在窗外，這間房有雲林的樣子了。'],
   6:['檜木窗框蛀了洞，山霧從縫裡鑽進來，屋裡潮潮的。','木窗補好了，檜木屑裝碗擱窗邊，蟲子不來了。','檜木格柵完整了，森鐵小火車模型擱桌上，茶山雲霧在窗外。'],
   7:['鐵花窗破了一角，洗石子牆龜裂，廟埕的風帶著香灰味鑽進來。','紅磚補齊了，洗石子牆粉刷一半，屋裡不再漏風。','鐵花窗完整了，路線圖掛上牆，廟埕燈火在窗外，這間房有台南的樣子了。']};
-const COUNTY_STAGE_NARR_HIGH = ['工作台與小廚房立了起來，房間開始能過日子。','閣樓、書架與貓爬架都有了，燈一盞盞亮起來。','大床、沙發與滿屋植物，這是自己家的燈。']; /* T-067 Lv4-6 敘事（在地圖到位前通用） */
-function countyStageStored(s, county){ const cs=s.house&&s.house.countyStage; const v=Array.isArray(cs)?Math.floor(Number(cs[county])||1):1; return Math.min(6,Math.max(1,v)); }
-function countyStageOf(s, county){ /* T-067 有效呈現段：跨縣繼承等級換皮，本地已修段不倒退，超上限舊段保留 */
-  const stored = countyStageStored(s, county);
-  const inherited = Math.min(Math.max(1, Math.floor(Number(s.house && s.house.level) || 1)), houseCapOf(county));
-  return Math.min(6, Math.max(1, stored, inherited)); }
-function houseRepairInfo(s){
-  const county = cityIndex(s), stage = countyStageOf(s, county);
-  const narr = (COUNTY_STAGE_NARR[county] || [])[stage-1] || COUNTY_STAGE_NARR_HIGH[stage-4] || '';
-  const cap = houseCapOf(county);
-  if (stage >= cap) return { county, stage, narr, cap, can:false,
-    reason: cap >= 6 ? '這間房已經修好了' : '抵達' + (nextHouseUnlockCounty(stage, county) >= 0 ? ROUTE[nextHouseUnlockCounty(stage, county)][0] : '下一縣市') + '解鎖 Lv' + (stage+1) };
-  const cost = COUNTY_REPAIR_COSTS[county].find(c => c.target_stage === stage + 1);
-  const missing = cost.entries.filter(e => bagCount(s,e.item) < e.count)
-    .map(e => ({ item:e.item, name:itemName(e.item), need:e.count, have:bagCount(s,e.item) }));
-  const reason = isResting(s) ? '休息中' : s.exploring ? '回家才能修繕' : s.sleeping ? '睡著了'
-    : missing.length ? '材料不足：還差 ' + missing.map(m=>m.name+' '+(m.need-m.have)).join('、') : '';
-  return { county, stage, narr, cap, can:!reason, targetStage:stage+1, missing, reason,
-    cost: cost.entries.map(e=>({ item:e.item, name:itemName(e.item), count:e.count,
-      have:bagCount(s,e.item) })) }; }
-function repairHouse(s){ const rb = restBlock(s); if (rb) return rb;
-  const info = houseRepairInfo(s);
+const COUNTY_STAGE_NARR_HIGH = ['小廚房能開火，鍋子吊著、雨水桶接著，這間房開始能過日子。',
+  '貓角落有了紙箱貓窩與物資層架，燈一盞盞亮起來。','燈都亮著，窗邊有盆栽，牆上釘著打卡照，這裡像家了。'];
+function ensureHouseState(s){
+  if (!isPlainObj(s.house)) s.house = { level:1, cleanliness:80, decor:[0,0,0,0,0,0] };
+  if (!Array.isArray(s.house.countyLevel))
+    s.house.countyLevel = [0,1,2,3,4,5,6,7].map(c => countyLevelOf(s, c));
+  s.house.countyLevel = [0,1,2,3,4,5,6,7].map(c =>
+    Math.min(6, Math.max(1, Math.floor(Number(s.house.countyLevel[c]) || 1))));
+  s.house.bestLevel = houseBestLevel(s);
+  s.house.level = s.house.bestLevel;
+  s.house.countyStage = s.house.countyLevel.slice();
+  if (!Array.isArray(s.house.achievements)) s.house.achievements = [false,false,false,false,false,false,false,false];
+  s.house.achievements = [0,1,2,3,4,5,6,7].map(c => !!s.house.achievements[c] || s.house.countyLevel[c] >= 6);
+  return s.house; }
+function countyLevelOf(s, county){
+  county = Math.min(7, Math.max(0, Math.floor(Number(county) || 0)));
+  const cl = s.house && s.house.countyLevel;
+  if (Array.isArray(cl) && cl[county] != null)
+    return Math.min(6, Math.max(1, Math.floor(Number(cl[county]) || 1)));
+  const cs = s.house && s.house.countyStage;
+  if (Array.isArray(cs) && cs[county] != null)
+    return Math.min(6, Math.max(1, Math.floor(Number(cs[county]) || 1)));
+  return county === clamp(Math.floor(Number(s.countyNode) || 0), 0, 7)
+    ? Math.min(6, Math.max(1, Math.floor(Number(s.house && s.house.level) || 1))) : 1; }
+function countyStageStored(s, county){ return countyLevelOf(s, county); }
+function countyStageOf(s, county){ return countyLevelOf(s, county); } // T-082 不再跨縣繼承外觀
+function houseRewardPreview(s, county, target){
+  const food = itemName(DATA.routeNodes[county].local_food);
+  const recipe = RECIPES[DATA.routeNodes[county].recipe_id];
+  return { 2:food+' ×2、心情 +10', 3:'零錢 ×5、清潔補滿',
+    4:'學會料理「'+(recipe ? recipe.name : '')+'」（已會則送一份材料）',
+    5:'貓玩具 ×1、貓夥伴心情 +15',
+    6:itemName(COUNTY_SOUVENIR[county])+' ×1、成就「'+ROUTE[county][0]+'的家」、在家打卡照' }[target] || ''; }
+function houseRenovateInfo(s){
+  ensureHouseState(s);
+  const county = cityIndex(s), level = countyLevelOf(s, county);
+  const narr = (COUNTY_STAGE_NARR[county] || [])[level-1]
+    || COUNTY_STAGE_NARR_HIGH[level-4] || HOUSE_LEVEL_NARR[level-1] || '';
+  const base = { county, stage:level, level, cap:6, narr,
+    bestLevel:houseBestLevel(s), achievements:s.house.achievements.slice() };
+  if (level >= 6) return Object.assign(base, { can:false, targetStage:0, targetLevel:0,
+    cost:[], missing:[], reason:'這間房已經修好了', nextReward:'' });
+  const cost = COUNTY_REPAIR_COSTS[county].find(c => c.target_stage === level + 1);
+  const entries = cost.entries.map(e => ({ item:e.item, name:itemName(e.item),
+    count:e.count, have:bagCount(s, e.item) }));
+  const missing = entries.filter(e => e.have < e.count)
+    .map(e => ({ item:e.item, name:e.name, need:e.count, have:e.have }));
+  const reason = isResting(s) ? '休息中' : s.exploring ? '回家才能整修' : s.sleeping ? '睡著了'
+    : missing.length ? '材料不足：還差 ' + missing.map(m => m.name+' '+(m.need-m.have)).join('、') : '';
+  return Object.assign(base, { can:!reason, targetStage:level+1, targetLevel:level+1,
+    cost:entries, missing, reason, nextReward:houseRewardPreview(s, county, level+1) }); }
+function houseRepairInfo(s){ return houseRenovateInfo(s); }
+function houseInfo(s){
+  ensureHouseState(s);
+  const county = cityIndex(s), level = countyLevelOf(s, county), best = houseBestLevel(s);
+  const renovate = houseRenovateInfo(s);
+  return { level, bestLevel:best, maxLevel:6, cleanliness:s.house.cleanliness,
+    defense:best*10, energyCapBonus:houseEnergyBonus(s), hpCapBonus:houseHpBonus(s),
+    decor:s.house.decor.map((id,i) => ({ slot:i, slotName:SLOT_NAMES[i], item:id,
+      name:id ? itemName(id) : null })),
+    filledSlots:s.house.decor.filter(x => x).length,
+    county, countyStage:level,
+    countyStageAll:[0,1,2,3,4,5,6,7].map(i => countyLevelOf(s, i)),
+    countyLevelAll:[0,1,2,3,4,5,6,7].map(i => countyLevelOf(s, i)),
+    achievements:s.house.achievements.slice(),
+    repair:renovate, renovate,
+    decorMoodBonus:s.house.decor.filter(x => x).length * 2,
+    houseCap:6, light:houseLightOf(level), upgrade:renovate }; }
+function grantHouseReward(s, county, target, rng){
+  const rewards = [];
+  if (target === 2){ const food = DATA.routeNodes[county].local_food;
+    bagAdd(s, food, 2); s.mood = clamp(s.mood + 10, 0, 100);
+    rewards.push(itemName(food)+' ×2', '心情 +10'); }
+  else if (target === 3){ bagAdd(s, 31, 5); s.house.cleanliness = 100;
+    rewards.push('零錢 ×5', '清潔補滿'); }
+  else if (target === 4){ const recipeId = DATA.routeNodes[county].recipe_id;
+    if (!recipeUnlocked(s, recipeId)){ s.recipesUnlocked.push(recipeId);
+      s.lastRecipeUnlocked = recipeId; rewards.push('學會料理「'+RECIPES[recipeId].name+'」'); }
+    else { const food = DATA.routeNodes[county].local_food; bagAdd(s, food, 2);
+      rewards.push('已會「'+RECIPES[recipeId].name+'」，送一份材料：'+itemName(food)+' ×2'); } }
+  else if (target === 5){ const toy = [80,81,82][Math.floor((rng || Math.random)() * 3)] || 80;
+    bagAdd(s, toy, 1); rewards.push(itemName(toy)+' ×1');
+    let cats = 0;
+    for (const id of CAT_IDS){ const c = s.cats && s.cats[id];
+      if (c && c.joined){ c.mood = clamp((c.mood == null ? 70 : Number(c.mood) || 0) + 15, 0, 100); cats++; } }
+    if (cats) rewards.push('貓夥伴心情 +15'); }
+  else if (target === 6){ const item = COUNTY_SOUVENIR[county];
+    bagAdd(s, item, 1); s.house.achievements[county] = true;
+    rewards.push(itemName(item)+' ×1', '成就「'+ROUTE[county][0]+'的家」', '在家打卡照');
+    grantCheckin(s, county, 5); }
+  return rewards; }
+function renovateHouse(s, rng){ const rb = restBlock(s); if (rb) return rb;
+  const info = houseRenovateInfo(s);
   if (!info.can) return { ok:false, reason:info.reason };
-  info.cost.forEach(e => bagRemove(s,e.item,e.count));
-  if (!Array.isArray(s.house.countyStage)) s.house.countyStage = [1,1,1,1,1,1,1,1];
-  s.house.countyStage[info.county] = info.targetStage;
-  if (info.targetStage > s.house.level) s.house.level = info.targetStage; /* T-067 修繕升段同步全局等級，跨縣繼承 */
-  const narr = (COUNTY_STAGE_NARR[info.county] || [])[info.targetStage-1] || COUNTY_STAGE_NARR_HIGH[info.targetStage-4] || '';
-  return { ok:true, county:info.county, stage:info.targetStage,
-    msg:'這間房修好了一些。' + (narr ? '「'+narr+'」' : '') }; }
+  info.cost.forEach(e => bagRemove(s, e.item, e.count));
+  ensureHouseState(s);
+  s.house.countyLevel[info.county] = info.targetLevel;
+  s.house.bestLevel = houseBestLevel(s); s.house.level = s.house.bestLevel;
+  s.house.countyStage = s.house.countyLevel.slice();
+  const rewards = grantHouseReward(s, info.county, info.targetLevel, rng);
+  s.stamina = clamp(s.stamina, 0, maxStamina(s));
+  const narr = (COUNTY_STAGE_NARR[info.county] || [])[info.targetLevel-1]
+    || COUNTY_STAGE_NARR_HIGH[info.targetLevel-4] || '';
+  return { ok:true, county:info.county, stage:info.targetLevel, level:info.targetLevel,
+    bestLevel:s.house.bestLevel, rewards,
+    msg:ROUTE[info.county][0]+'的安全屋整修到 Lv'+info.targetLevel
+      +(rewards.length ? '。獎勵：'+rewards.join('、') : '')
+      +(narr ? '「'+narr+'」' : '') }; }
+function upgradeHouse(s, rng){ return renovateHouse(s, rng); } // T-082 舊入口相容
+function repairHouse(s, rng){ return renovateHouse(s, rng); }  // T-082 舊入口相容
+function houseUpgradeReady(s){ return houseRenovateInfo(s).can; }
+
+// ---------- T-082 打卡照（每縣路上4張20/40/60/80%＋Lv6在家1張，共40張）----------
+const CHECKIN_DEFS = [
+ [['青埔高鐵站','最後一班南下的車停在這裡。我們用走的，一樣會到。'],['大溪橋','橋還在，比很多人都撐得久。'],['石門水庫','壩頂風很大，車都還停著，車主不知道去哪了。'],['小烏來天空步道','玻璃裂了，我只敢踩鐵框。瀑布還是很吵，吵得很安心。'],['桃園的安全屋','在桃園的家。紅磚是撿來的，門是自己釘的。']],
+ [['東門城（迎曦門）','城門擋過很多東西，今天也擋住了風。'],['南寮漁港','九降風還是一樣大，只剩一支風車在轉。'],['北埔老街','擂茶店的缽還在，我磨了一點芝麻，聞起來像以前。'],['六福村','雲霄飛車停在最高的地方，再也不會往下衝了。'],['新竹的安全屋','在新竹的家。風從窗縫鑽進來，但吹不熄燈。']],
+ [['後龍好望角','今天看得很遠。沒看到人，也沒看到它們。'],['通霄神社','狛犬身上睡著一隻貓。我沒吵牠，只拍了一張。'],['明德水庫吊橋','吊橋少了三塊木板，我跳過去，心跳得比橋還晃。'],['龍騰斷橋','它斷了快一百年，還站著。我們也可以。'],['苗栗的安全屋','在苗栗的家。油桐木板釘的床，睡起來有花香。']],
+ [['國家歌劇院','沒有人唱歌了，回音還很好。我唱了一句，又趕快閉嘴。'],['宮原眼科','冰淇淋櫃早就空了。我拿著空甜筒拍，假裝是芋頭口味。'],['彩虹眷村','牆上畫的人都還在笑。顏色淡了，笑容沒有。'],['高美濕地','夕陽跟以前一樣。整個世界壞掉了，這裡還沒。'],['台中的安全屋','在台中的家。榻榻米是從宿舍搬來的，躺下去有太陽的味道。']],
+ [['八卦山天空步道','從步道上看得到大佛。祂還坐著，我也坐下來休息一下。'],['彰化孔廟','在孔廟拜了一下。不是求考試，是求今天平安。'],['鹿港龍山寺','藻井一圈一圈往上轉，看久了，外面的聲音好像都被轉走了。'],['王功燈塔','燈塔晚上不亮了。我拿手電筒對海閃了三下，沒有船回。'],['彰化的安全屋','在彰化的家。牆上抹了蚵殼灰，白得像新的。']],
+ [['西螺大橋','走過西螺大橋。濁水溪在下面很混，跟名字一樣。'],['虎尾糖廠鐵橋','五分車停在橋中間。我坐上去，假裝它還會開。'],['劍湖山','摩天輪停在半空，有一格的門開著。今天不想爬上去看。'],['古坑綠色隧道','芒果樹還在結果。撿了兩顆，一顆給貓聞。'],['雲林的安全屋','在雲林的家。蔗渣板隔出一間貓房，牠很滿意。']],
+ [['民雄劉家古厝','以前大家來這裡被嚇。現在外面比這裡可怕多了。'],['蘭潭','水面很平，平到我以為世界停了。'],['阿里山神木','它活了三千年，這次大概也撐得過去。站在它旁邊，我覺得我也能。'],['北回歸線標誌','跨過北回歸線了。再往南，就是台南。'],['嘉義的安全屋','在嘉義的家。檜木板一釘上去，整間屋子都香。']],
+ [['井仔腳瓦盤鹽田','鹽田把天空倒過來放。我在裡面走，像走在雲上。'],['四草綠色隧道','只剩我們一條竹筏，划得很慢，沒關係。'],['林百貨','頂樓的鳥居還在。從這裡看台南，屋頂一片一片，像在等人回家。'],['奇美博物館','噴泉沒水了，雕像還站得很挺。我也站好，拍一張帥的。'],['台南的安全屋','在台南的家。洗石子地板磨得發亮，終於可以停下來了。']]];
+function ensureCheckinState(s){
+  if (!isPlainObj(s.checkin)) s.checkin = {};
+  const c = s.checkin;
+  if (!Array.isArray(c.masks)) c.masks = [0,0,0,0,0,0,0,0];
+  c.masks = [0,1,2,3,4,5,6,7].map(i => Math.max(0, Math.floor(Number(c.masks[i]) || 0)) & 31);
+  if (!Array.isArray(c.days)) c.days = [0,1,2,3,4,5,6,7].map(() => [0,0,0,0,0]);
+  c.days = [0,1,2,3,4,5,6,7].map(i => [0,1,2,3,4].map(n =>
+    Math.max(0, Math.floor(Number((c.days[i] || [])[n]) || 0))));
+  c.unseen = !!c.unseen;
+  if (c.tainanBaseM !== null && !isFinite(Number(c.tainanBaseM))) c.tainanBaseM = null;
+  if (typeof c.pendingNotice !== 'string') c.pendingNotice = '';
+  c.pendingCount = Math.max(0, Math.floor(Number(c.pendingCount) || 0));
+  c.pendingBackfill = !!c.pendingBackfill;
+  return c; }
+function grantCheckin(s, county, n){ // n=1..5，回傳是否新取得（不排提示，由呼叫端彙整）
+  const c = ensureCheckinState(s), bit = 1 << (n - 1);
+  if (c.masks[county] & bit) return false;
+  c.masks[county] |= bit; c.days[county][n-1] = Math.max(1, Math.floor(Number(s.day) || 1));
+  c.unseen = true; return true; }
+function checkinNoticeText(s, granted, backfill){
+  if (!granted.length) return '';
+  if (backfill) return '少波補寄了 ' + granted.length + ' 張打卡';
+  if (granted.length === 1) return '少波拍了一張打卡：' + granted[0].place;
+  return '少波拍了 ' + granted.length + ' 張打卡'; }
+function syncCheckins(s, opts){ // 依里程/安全屋等級補齊應得打卡；回傳新取得清單
+  opts = opts || {};
+  const c = ensureCheckinState(s), granted = [];
+  const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7); // 回訪不算，只看主線縣
+  const mileage = Math.max(0, Math.floor(Number(s.mileageM) || 0));
+  for (let county = 0; county <= node; county++){
+    let doneM, segM;
+    if (county < 7){ doneM = mileage - DATA.routeNodes[county].at_meters;
+      segM = DATA.routeNodes[county+1].at_meters - DATA.routeNodes[county].at_meters; }
+    else { if (c.tainanBaseM == null) c.tainanBaseM = mileage; // 抵達後另算25km
+      doneM = mileage - c.tainanBaseM; segM = 25000; }
+    [0.2,0.4,0.6,0.8].forEach((pct, k) => {
+      if (doneM >= segM * pct && grantCheckin(s, county, k + 1))
+        granted.push({ county, n:k + 1, place:CHECKIN_DEFS[county][k][0] }); });
+  }
+  for (let county = 0; county < 8; county++)
+    if (countyLevelOf(s, county) >= 6 && grantCheckin(s, county, 5))
+      granted.push({ county, n:5, place:CHECKIN_DEFS[county][4][0] });
+  if (granted.length){
+    if (opts.backfill) granted.forEach(g => { c.days[g.county][g.n-1] = 0; }); // 補寄不冒充當天拍的
+    c.unseen = true;
+    c.pendingCount += granted.length;
+    if (opts.backfill) c.pendingBackfill = true;
+    c.pendingNotice = c.pendingBackfill
+      ? '少波補寄了 ' + c.pendingCount + ' 張打卡'
+      : c.pendingCount === 1 && granted.length === 1
+        ? checkinNoticeText(s, granted, false)
+        : '少波拍了 ' + c.pendingCount + ' 張打卡';
+  }
+  return granted; }
+function takeCheckinNotice(s){ const c = ensureCheckinState(s);
+  const text = c.pendingNotice || '';
+  c.pendingNotice = ''; c.pendingCount = 0; c.pendingBackfill = false;
+  return text; }
+function markCheckinsSeen(s){ ensureCheckinState(s).unseen = false; return { ok:true }; }
+function checkinView(s){
+  const c = ensureCheckinState(s);
+  const counties = CHECKIN_DEFS.map((defs, county) => ({
+    county, countyName:ROUTE[county][0], houseLevel:countyLevelOf(s, county),
+    cards:defs.map((d, k) => { const got = !!((c.masks[county] >> k) & 1);
+      return { county, n:k + 1, got, place:got ? d[0] : '', text:got ? d[1] : '',
+        day:c.days[county][k] || 0,
+        asset:'assets/checkin_c' + county + '_' + (k + 1) + '.webp',
+        hint:k < 4 ? (county < 7 ? '路程 ' + ((k + 1) * 20) + '%' : '抵達後 ' + ((k + 1) * 5) + ' 公里')
+          : '安全屋 Lv6' }; }) }));
+  const gotCount = counties.reduce((a, x) => a + x.cards.filter(y => y.got).length, 0);
+  return { counties, gotCount, total:40, unseen:c.unseen }; }
+
+// ---------- T-082 若水的消息（現算，不另存；未找到不洩標題）----------
+const RUOSHUI_CLUE_SENTENCE = {
+  164:'機場的尋人啟事被撕走大半，只剩一個「若」字。',
+  165:'新竹的留言板上，有若水親手寫的換宿條。',
+  892:'苗栗的換藥紀錄寫著他隔天往南，還能自己寫字。',
+  893:'若水和阿蓮姐的弟弟一起離開台中往南。',
+  166:'他在彰化照顧傷患三天，還活著；同伴折返台中。',
+  828:'雲林的仲介說，他用照顧傷患換了路費，往南走了。',
+  167:'深夜的廣播裡，有人一直喊著「哥」。',
+  894:'電台接通了：他在安平的救護站等。' };
+const RUOSHUI_SECTIONS = [
+  { clues:[164], others:[382,470,459], letters:[[3,4],[3,5]] },
+  { clues:[165], others:[550,538], letters:[[4,4],[4,5]] },
+  { clues:[892], others:[630,618], letters:[[5,4],[5,5]] },
+  { clues:[893], others:[713,700], letters:[[6,4],[6,5]] },
+  { clues:[166], others:[], letters:[] },
+  { clues:[828], others:[], letters:[] },
+  { clues:[167,894], others:[940,956], letters:[] },
+  { clues:[], others:[977,982,997,1031,1044], letters:[], ending:true } ];
+function ruoshuiEventEntry(s, id, kind, relay){
+  const def = EVENT_DEFS[id];
+  const day = Math.floor(Number(s.events.lastFired[id]) || 0);
+  let got = day > 0, gotDay = day;
+  if (kind === 'clue'){ const clue = MAINLINE_CLUES.find(x => x.eventId === id);
+    if (clue && hasNamedFlag(s, clue.flag)){ got = true;
+      gotDay = gotDay || namedFlagDay(s, clue.flag); }
+    if (clue && s.events.lastFired[clue.relayEventId]) got = true; }
+  return { key:'ev:' + id, kind, id, got, day:got ? gotDay : 0, relay:!!relay,
+    title:got && def ? def.name : '', body:got && def ? (def.text_key || def.line_shaobo || '') : '',
+    sentence:RUOSHUI_CLUE_SENTENCE[id] || '' }; }
+function ruoshuiView(s){
+  ensureMainlineState(s);
+  const relayByCounty = {};
+  MAINLINE_CLUES.forEach(clue => { (relayByCounty[clue.county] = relayByCounty[clue.county] || [])
+    .push(clue.relayEventId); });
+  const sections = RUOSHUI_SECTIONS.map((sec, county) => {
+    const entries = [];
+    sec.clues.forEach(id => entries.push(ruoshuiEventEntry(s, id, 'clue')));
+    sec.others.forEach(id => entries.push(ruoshuiEventEntry(s, id, 'other')));
+    (relayByCounty[county] || []).forEach(id => {
+      if (s.events.lastFired[id]) entries.push(ruoshuiEventEntry(s, id, 'relay', true)); });
+    if (county === 7 && s.events.lastFired[1069])
+      entries.push(ruoshuiEventEntry(s, 1069, 'relay', true));
+    sec.letters.forEach(([set, index]) => {
+      const got = !!((s.events.letterBits[set] || 0) & (1 << index));
+      const letter = DATA.letters.find(L => L.set === set && L.index === index);
+      entries.push({ key:'letter:' + set + ':' + index, kind:'letter', set, index, got,
+        day:0, relay:false, title:got && letter ? letter.title : '',
+        body:got && letter ? letter.text : '', sentence:'' }); });
+    if (sec.ending){
+      const endingId = hasNamedFlag(s, 'kFlagEndingA') || s.events.lastFired[895] ? 895
+        : hasNamedFlag(s, 'kFlagEndingB') || s.events.lastFired[896] ? 896 : 0;
+      const def = endingId ? EVENT_DEFS[endingId] : null;
+      entries.unshift({ key:'ending', kind:'ending', id:endingId, got:!!endingId,
+        day:endingId ? Math.floor(Number(s.events.lastFired[endingId]) || 0) : 0,
+        relay:false, title:def ? def.name : '',
+        body:def ? (def.text_key || def.line_shaobo || '') : '', sentence:'' }); }
+    return { county, countyName:ROUTE[county][0], entries }; });
+  const clues = sections.flatMap(x => x.entries).filter(e => e.kind === 'clue');
+  const gotClues = clues.filter(e => e.got);
+  const latest = gotClues.slice().sort((a, b) =>
+    (a.day - b.day) || (clues.indexOf(a) - clues.indexOf(b))).pop();
+  return { clueGot:gotClues.length, clueTotal:8,
+    current:latest ? latest.sentence : '還沒有若水的消息。往南走，會找到的。',
+    sections }; }
 
 // 物品用途提示（可發現性）：材料/食材/貓食標明去哪用，UI 點了直跳對應面板
 function itemUseHint(s, itemId){
   const d = ITEM_DEFS[itemId]; if (!d) return null;
   const houseCost = DATA.safehouse.upgradeCosts.some(c => c.entries.some(x => x.item === itemId));
   if (houseCost) return { hint:'安全屋材料', panel:'house', label:'去安全屋' };
-  if (itemId === 70 || itemId === 71 || itemId === 72 || itemId === 73 || itemId === 74 || itemId === 75 || itemId === 76)
-    return { hint:'在地修繕材料', panel:'house', label:'去修繕' };
+  if ([87,70,71,72,73,74,75,76].includes(itemId))
+    return { hint:'在地整修材料', panel:'house', label:'去整修' };
+  if (itemId >= 195 && itemId <= 202) return { hint:'安全屋 Lv6 材料（本縣限定）', panel:'house', label:'去安全屋' };
   if (itemId === 11 || itemId === 12) return { hint:'車色材料', panel:'car', label:'去車庫' };
   if (d.cat === 'kCatToy') return { hint:'貓玩具，陪貓玩提升心情', panel:'cats', label:'去貓夥伴' };
   if (d.cat === 'kCatFood'){
@@ -3012,7 +3292,6 @@ function itemUseHint(s, itemId){
   if (d.cat === 'kMaterial') return { hint:'材料', panel:'market', label:'去市集' };
   return null;
 }
-function houseUpgradeReady(s){ return houseInfo(s).upgrade.can; }
 function carColorReady(s){ return carInfo(s).colors.some(c => c.canBuy); }
 function cookReady(s){ return recipeList(s).some(r => r.canCook); }
 
@@ -4247,7 +4526,8 @@ function feedExploreSteps(s, n, rng){ // FeedSteps 探索段：chunk 餵入即�
     }
     return results;
   }
-  if (!s.exploring || s.battle || pendingBlockReason(s)) return results;
+  if (!s.exploring) return results;
+  if (s.battle || pendingBlockReason(s)){ holdExploreSteps(s, n); return results; }
   if (s.weather.type === 4 && s.depth >= 4) return results; // 颱風擋步不記帳
   ensureExploreBase(s);
   while (s.exploring && !pendingBlockReason(s) && !s.battle && !s.walkingHome){
@@ -4492,9 +4772,9 @@ function spotLoot(s, rng, spotId, pool){ // SpotLoot（pet_app.cc）52/10/28/10
   if (p < 0.90) return { outcome:'empty', drops:[],
     msg: def ? spotEmptyLine(def, rng) : '翻找了一番，沒什麼收穫。' };
   const type = zombieTypeRoll(s.depth, rng);
-  if (type === 3 && s.pendingEventId < 0){ // StartSearchBattle 可選菁英迎擊方式
+  if (type === 3 && s.pendingEventId < 0){ // StartSearchBattle 可選菁英迎擊方式（boss 只走探索遇敵/地標）
     s.pendingElite = { type:3, localIndex:-1 };
-    return { outcome:'elite', drops:[], battle:null,
+    return { outcome:'elite', drops:[], battle:null, boss:false,
       msg:'翻動的聲音驚動了附近的東西——' }; }
   const battle = startBattle(s, rng, { type, source:'search' });
   return { outcome:'battle', drops:[], battle,
@@ -4560,6 +4840,11 @@ function localEnemies(node){ return DATA.enemies.filter(e => e.node === node && 
 function humanEnemy(node){ return DATA.enemies.find(e => e.node === node && e.human) || null; }
 function zombieEncounter(s, zombieType, rng){
   const node = cityIndex(s);
+  if (s.pendingEventId < 0){ // T-084 重擊型：本縣路程30%後首次必出現，之後探索遇敵3%
+    const boss = maybeBossPending(s, rng);
+    if (boss){ s.pendingElite = boss;
+      return { kind:'elite', boss:true, enemyName:BOSS_NAMES[boss.bossCounty][0],
+        msg:'屍王出現：'+BOSS_NAMES[boss.bossCounty][0]+'！迎擊還是繞開？' }; } }
   const human = humanEnemy(node);
   if (human && !npcFled(s, human.index) && chance(rng, 0.12)){
     s.pendingHuman = makeHumanPending(human, node);
@@ -4658,27 +4943,98 @@ function resolveHuman(s, action, rng){
   return { ok:false, reason:'沒有這個行動' };
 }
 
-// ---------- 戰鬥（game_engine.cc Battle* 照搬）----------
-function generateEnemy(s, type, rng, localIndex){
-  const node = cityIndex(s), coeff = DATA.nodeCoeffs;
-  let hp = 20 + s.depth * 4 + range(rng,0,6);
-  let atk = 4 + s.depth;
-  let xp = 20 + s.depth * 2;
-  if (type === 1){ atk += 2; xp += 5; }
-  else if (type === 2){ hp = Math.floor(hp * 22 / 10); atk -= 1; xp += 15; }
-  else if (type === 3){ hp = Math.floor(hp * 18 / 10); atk = Math.floor(atk * 3 / 2); xp += 60; }
+// ---------- 戰鬥（T-084 方案 B，README-v2 定案數值）----------
+// EL：縣底線 F=[1,3,6,9,12,15,18,21]；Lv>=F: F+floor(0.7*(Lv-F))；
+// Lv<F: Lv+ceil((F-Lv)/3)；再加 floor(depth/5)。難度乘敵血/攻/射擊速度。
+const DIFFICULTY = { easy:{ label:'輕鬆', mul:0.8 },
+  standard:{ label:'標準', mul:1 }, hard:{ label:'困難', mul:1.2 } };
+const COUNTY_FLOOR = [1,3,6,9,12,15,18,21];
+function difficultyOf(s){ return DIFFICULTY[s.difficulty] ? s.difficulty : 'standard'; }
+function setDifficulty(s, d){ if (DIFFICULTY[d]) s.difficulty = d; return difficultyOf(s); }
+function enemyLevelFor(s, node, countyOnly){ const f = COUNTY_FLOOR[node];
+  const lv = countyOnly ? f : Math.max(1, Math.floor(Number(s.level) || 1));
+  const base = lv >= f ? f + Math.floor(0.7 * (lv - f)) : lv + Math.ceil((f - lv) / 3);
+  return Math.max(1, base + Math.floor(Math.max(0, s.depth || 0) / 5)); }
+function armorPct(s){ return Math.min(40, armorDef(s) * 5); } // 護甲百分比：皮甲15%/防暴背心30%
+function mitigate(s, n){ return n > 0 ? Math.max(1, Math.round(n * (100 - armorPct(s)) / 100)) : n; }
+// T-084 boss：每縣重擊型(4)/巨體型(5)各一隻，名暫代（外包出名後只換本表，≤8字）
+const BOSS_NAMES = [['機場重擊屍','機場巨體屍'],['風機重擊屍','風機巨體屍'],
+  ['山徑重擊屍','山徑巨體屍'],['夜市重擊屍','夜市巨體屍'],['車廠重擊屍','車廠巨體屍'],
+  ['糖廠重擊屍','糖廠巨體屍'],['林鐵重擊屍','林鐵巨體屍'],['鹽田重擊屍','鹽田巨體屍']];
+function bossKey(county, kind){ return county + ':' + kind; } // kind: heavy|giant
+function crystalId(county){ return 195 + county; }
+function bossState(s){ if (!isPlainObj(s.boss)) s.boss = { defeated:{}, giantHp:{}, heavySeen:{} };
+  if (!isPlainObj(s.boss.defeated)) s.boss.defeated = {};
+  if (!isPlainObj(s.boss.giantHp)) s.boss.giantHp = {};
+  if (!isPlainObj(s.boss.heavySeen)) s.boss.heavySeen = {}; return s.boss; }
+function countyRouteProgress(s, node){ // 本縣路程比例（台南照打卡慣例抵達後25km）
+  if (node < 7){ const seg = DATA.routeNodes[node+1].at_meters - DATA.routeNodes[node].at_meters;
+    return seg > 0 ? (s.mileageM - DATA.routeNodes[node].at_meters) / seg : 1; }
+  const base = (s.checkin && s.checkin.tainanBaseM != null) ? s.checkin.tainanBaseM
+    : DATA.routeNodes[7].at_meters;
+  return (s.mileageM - base) / 25000; }
+// 重擊型出現：本縣路程>=30%後首次探索遇敵必出現（繞開也算出現過），之後3%
+function maybeBossPending(s, rng){
+  const node = cityIndex(s), b = bossState(s);
+  if (!b.heavySeen[node]){
+    if (countyRouteProgress(s, node) < 0.3) return null;
+    b.heavySeen[node] = true;
+  } else if (!chance(rng, 0.03)) return null;
+  return { type:4, localIndex:-1, bossCounty:node, bossKind:'heavy' };
+}
+// 巨體型：每縣一隻固定在縣市地標（打卡首地標），隨時可挑戰/撤退，剩血存檔不回
+function bossLandmarkView(s){ const node = cityIndex(s), b = bossState(s);
+  const k = bossKey(node, 'giant');
+  return { county:node, countyName:DATA.routeNodes[node].county,
+    landmark:CHECKIN_DEFS[node][0][0], name:BOSS_NAMES[node][1],
+    defeated:!!b.defeated[k], savedHp:b.giantHp[k] || 0,
+    level:enemyLevelFor(s, node) }; }
+function startGiantBoss(s, rng){
+  const rb = restBlock(s); if (rb) return rb;
+  rng = rng || Math.random;
+  if (s.battle) return { ok:false, reason:'戰鬥中' };
+  const block = pendingBlockReason(s);
+  if (block) return { ok:false, reason:BLOCK_REASON_TEXT[block] };
+  const v = bossLandmarkView(s);
+  if (v.defeated) return { ok:false, reason:v.landmark+'的巨體屍已經打倒了' };
+  return { ok:true, battle:startBattle(s, rng,
+    { type:5, localIndex:-1, bossCounty:v.county, source:'boss' }) };
+}
+function generateEnemy(s, type, rng, localIndex, opts){
+  opts = opts || {};
+  const node = opts.bossCounty != null ? opts.bossCounty : cityIndex(s);
+  const EL = enemyLevelFor(s, node), D = DIFFICULTY[difficultyOf(s)].mul;
+  const base = type >= 4 ? 3 : type; // boss 以菁英生成後套倍率
+  const TH = [1, 0.8, 2, 1.9][base], TA = [1, 1.15, 0.9, 1.1][base],
+    TX = [1, 1.2, 1.5, 3][base];
+  let hp = (40 + 15 * EL) * TH * D * (1 + 0.1 * rng());
+  let atk = (6 + EL) * TA * D;
+  let xp = (20 + 2 * EL) * TX * (1 + 0.15 * node);
   let local = null;
-  if (localIndex != null && localIndex >= 0){ local = DATA.enemies[localIndex];
-    hp = Math.floor(hp * local.hp_x100 / 100);
-    atk = Math.floor(atk * local.atk_x100 / 100);
-    xp = Math.floor(xp * local.xp_x100 / 100);
+  if (localIndex != null && localIndex >= 0 && type < 4){ local = DATA.enemies[localIndex];
+    hp = hp * local.hp_x100 / 100; atk = atk * local.atk_x100 / 100;
+    xp = xp * local.xp_x100 / 100; }
+  hp = Math.floor(hp); atk = Math.floor(atk); xp = Math.floor(xp);
+  if (type === 4){ // 重擊型：血x2/1.9、攻x(1.25-0.03縣序)/1.1；困難攻只乘1.05
+    hp = Math.floor(hp * 2 / 1.9);
+    atk = Math.floor(atk * (1.25 - 0.03 * node) / 1.1 *
+      (difficultyOf(s) === 'hard' ? 1.05 / 1.2 : 1));
+  } else if (type === 5){ // 巨體型：血x35/1.9、攻x0.2/1.1
+    hp = Math.floor(hp * 35 / 1.9);
+    atk = Math.floor(atk * 0.2 / 1.1);
   }
-  hp = Math.floor(hp * coeff.hpX100[node] / 100);
-  atk = Math.floor(atk * coeff.atkX100[node] / 100);
-  xp = Math.floor(xp * coeff.xpX100[node] / 100);
-  return { type, localIndex: local ? local.index : -1,
-    name: local ? local.name : ['喪屍','快速喪屍','肥胖喪屍','菁英喪屍'][type],
-    hp:Math.max(1,hp), maxHp:Math.max(1,hp), atk:Math.max(1,atk), xp,
+  const bossKind = type === 4 ? 'heavy' : type === 5 ? 'giant' : null;
+  const maxHp = Math.max(1, hp);
+  let curHp = maxHp;
+  if (bossKind === 'giant'){ // 巨體型剩餘血量跨遭遇存檔，撤退後不回
+    const saved = bossState(s).giantHp[bossKey(node,'giant')];
+    if (saved > 0) curHp = Math.min(saved, maxHp);
+  }
+  return { type, localIndex: local ? local.index : -1, level:EL,
+    bossCounty: bossKind ? node : -1, bossKind, turnCount:0,
+    name: bossKind ? BOSS_NAMES[node][bossKind === 'heavy' ? 0 : 1]
+      : local ? local.name : ['喪屍','快速喪屍','肥胖喪屍','菁英喪屍'][type],
+    hp:curHp, maxHp, atk:Math.max(1,atk), xp,
     human: local ? local.human : false, loot: local ? local.loot : null,
     abilityUsed:false, attackBuffPct:buffCapped(s,'kAttackPct',30),
     blessActive:false, source:'explore' };
@@ -4689,7 +5045,7 @@ function startBattle(s, rng, opts){
   if (s.walkingHome || s.exhausted) // StartBattle 零狀態守衛
     return { enemy:null, firstStrike:null, lose:null, blocked:true,
       reason: s.walkingHome ? '正在走回家' : '累癱了' };
-  const enemy = generateEnemy(s, opts.type || 0, rng, opts.localIndex);
+  const enemy = generateEnemy(s, opts.type || 0, rng, opts.localIndex, opts);
   enemy.source = opts.source || 'explore';
   if (opts.human) enemy.human = true;
   s.battle = enemy; s.battleReturnExploring = s.exploring;
@@ -4699,8 +5055,9 @@ function startBattle(s, rng, opts){
   return { enemy:publicEnemy(s), firstStrike, lose: s.hp <= 0 ? resolveBattleLose(s) : null };
 }
 function publicEnemy(s){ const b = s.battle; if (!b) return null;
-  return { type:b.type, name:b.name, hp:b.hp, maxHp:b.maxHp, atk:b.atk,
+  return { type:b.type, name:b.name, level:b.level || 1, hp:b.hp, maxHp:b.maxHp, atk:b.atk,
     localIndex:b.localIndex, human:b.human, abilityUsed:b.abilityUsed,
+    bossCounty:b.bossCounty, bossKind:b.bossKind,
     blessActive:b.blessActive }; }
 function playerStrike(s, rng, mult){
   const b = s.battle;
@@ -4717,11 +5074,12 @@ function playerStrike(s, rng, mult){
 }
 function enemyStrike(s, rng){
   const b = s.battle;
-  let taken = b.atk - armorDef(s) + range(rng,-1,1);
-  if (b.blessActive) taken -= 2;
-  taken = Math.max(1, taken);
+  b.turnCount = (b.turnCount || 0) + 1;
+  const heavy = false;
+  const taken = Math.max(1, Math.round((b.atk - (b.blessActive ? 2 : 0)) *
+    (100 - armorPct(s)) / 100) + range(rng,-1,1)); // T-084 護甲百分比減傷
   s.hp -= taken;
-  return { taken, hp:Math.max(0,s.hp) };
+  return { taken, heavy, hp:Math.max(0,s.hp) };
 }
 function afterPlayerTurn(s, rng){
   const b = s.battle;
@@ -4807,7 +5165,10 @@ function battleFlee(s, rng, legacyEnemy){
     s.battleReturnExploring = s.exploring;
   }
   if (!s.battle) return { ok:false, reason:'不在戰鬥中' };
-  if (chance(rng, 0.5)){ const name = s.battle.name; s.battle = null;
+  if (s.battle.bossKind === 'giant' || chance(rng, 0.5)){ const name = s.battle.name; // 巨體型隨時可撤退
+    if (s.battle.bossKind === 'giant' && s.battle.hp > 0)
+      bossState(s).giantHp[bossKey(s.battle.bossCounty,'giant')] = s.battle.hp;
+    s.battle = null;
     { const L = ensureDayLog(s); L.fled++; logPush(L.enemies, name); }
     s.exploring = s.battleReturnExploring;
     return { ok:true, fled:true, msg:'逃離了 '+name }; }
@@ -4826,6 +5187,15 @@ function addExp(s, xp){
 }
 function resolveBattleWin(s, rng){
   const b = s.battle; s.battle = null;
+  let crystal = null, bossRepeatDrop = null;
+  if (b.bossKind){ const bs = bossState(s), k = bossKey(b.bossCounty, b.bossKind);
+    if (!bs.defeated[k]){ bs.defeated[k] = true;
+      const id = crystalId(b.bossCounty); grantLoot(s, id, 1);
+      crystal = { id, name:itemName(id), count:1 }; }
+    else if (b.bossKind === 'heavy'){ // 重擊型再打倒：電子零件或乾電池
+      const id = chance(rng, 0.5) ? 13 : 14; grantLoot(s, id, 1);
+      bossRepeatDrop = { id, name:itemName(id), count:1 }; }
+    if (b.bossKind === 'giant') delete bs.giantHp[k]; }
   s.today.kills++; s.today.battlesWon++;
   { const L = ensureDayLog(s); L.battlesWon++; logPush(L.enemies, b.name); }
   unlockCarDeco(s, 4);
@@ -4845,6 +5215,8 @@ function resolveBattleWin(s, rng){
       s.npcFledPending = b.localIndex;
       fledText = DATA.humanFledTexts[String(b.localIndex)] || null;
     }
+  } else if (bossRepeatDrop) {
+    drop = bossRepeatDrop;
   } else {
     const got = rollLoot(s, s.depth, rng);
     grantLoot(s, got.id, got.count);
@@ -4853,7 +5225,7 @@ function resolveBattleWin(s, rng){
   checkQuestClaims(s);
   s.exploring = s.battleReturnExploring;
   const afterBattle = rollSceneEvent(s,'afterBattle',rng); // 回合戰勝利一律擲25%，含在家
-  return { win:true, enemyName:b.name, xp:b.xp, levels, drop, special, fledText,
+  return { win:true, enemyName:b.name, xp:b.xp, levels, drop, special, crystal, fledText,
     afterBattle: afterBattle && afterBattle.fired ? afterBattle : null };
 }
 function loseCarriedHalf(s){ // LoseCarriedLoot：每種掉 ceil(半)，清攜帶帳
@@ -4892,6 +5264,8 @@ function applyDamage(s, n){ // ApplyDamage：倒下受傷/HP=1/掉半攜帶物/�
 }
 function resolveBattleLose(s){
   const b = s.battle; s.battle = null;
+  if (b && b.bossKind === 'giant' && b.hp > 0) // 巨體型剩餘血量存檔，下次接著打
+    bossState(s).giantHp[bossKey(b.bossCounty,'giant')] = b.hp;
   s.today.battlesLost++; s.injured = true; s.hp = 0;
   { const L = ensureDayLog(s); L.battlesLost++;
     if (b) logPush(L.enemies, b.name); }
@@ -4910,7 +5284,8 @@ function startPendingEliteBattle(s, rng){
   if (!s.pendingElite) return { ok:false, reason:'沒有待決菁英' };
   const p = s.pendingElite; s.pendingElite = null;
   return { ok:true, battle:startBattle(s, rng,
-    { type:3, localIndex:p.localIndex, source:'elite' }) };
+    { type:p.type || 3, localIndex:p.localIndex, bossCounty:p.bossCounty,
+      source: p.bossKind ? 'boss' : 'elite' }) };
 }
 function startPendingEventBattle(s, rng){
   const rb = restBlock(s); if (rb) return rb;
@@ -5131,8 +5506,8 @@ function nightSettlement(s, now, rng){
   summary.gift.push({ id:giftId, name:itemName(giftId), count:giftCount, rare });
   // 安全屋櫃子每日供給（依等級池前綴）
   const pool = DATA.exploration.cabinetPool;
-  const prefix = s.house.level <= 2 ? 4 : s.house.level <= 4 ? 7
-    : s.house.level <= 6 ? 11 : 13;
+  const cabinetLv = countyLevelOf(s, cityIndex(s)); // T-082 獎勵跟本縣等級
+  const prefix = cabinetLv <= 2 ? 4 : cabinetLv <= 4 ? 7 : 11;
   const cabinetId = pick(rng, pool.slice(0, prefix));
   bagAdd(s, cabinetId, 1);
   summary.cabinet = { id:cabinetId, name:itemName(cabinetId), count:1 };
@@ -5361,16 +5736,21 @@ class CatchBallGame{ // 陪玩丟接球（catch_ball.h；觸控點按）
 const SHOOT = { W:410, H:502, horizonY:196, zombieHp:[2,1,4,8],
   speed:[0.050,0.082,0.034,0.042], xpBonus:[0,5,15,60] };
 class ShootingGame{
-  constructor(kind, node, depth, rng, bonusAmmo){
+  constructor(kind, node, depth, rng, bonusAmmo, enemyLv, diffKey, maxHpV){
     this.kind = kind; this.node = node; this.depth = depth;
+    // T-084：射擊只跟縣市（enemyLv=縣底線EL含深度項），不跟玩家等級
+    this.enemyLv = enemyLv || COUNTY_FLOOR[node];
+    this.diff = DIFFICULTY[diffKey] || DIFFICULTY.standard;
+    this.speedMul = this.diff.mul * (1 + 0.08 * node); // 速度x(1+0.08縣序)x難度
+    this.biteDamage = Math.max(5, Math.round((maxHpV || 110) * 0.05)); // 咬傷HP上限5%至少5
     this.rng = rng || Math.random;
-    this.total = (kind === 'horde' ? 14 : kind === 'elite' ? 7 : 9) + node;
+    this.total = (kind === 'horde' ? 14 : kind === 'elite' ? 7 : 9) + node + Math.round(1 * node); // 數量多+縣序
     const oldTotal = (kind === 'horde' ? 8 : 5) + node; // 實機總數（經驗縮放基準）
     this.xpScale = oldTotal / this.total; // 經驗照舊/新總數等比（菁英不另加修正）
     // 彈藥補償照總數（HP池）等比：實機基本配給 (30+節點) × 新/舊總數，
     // 維持每隻殭屍可用彈藥量級（同屏12強化不變、經濟平衡）
     this.baseAmmo = Math.round((30 + node) * this.total / oldTotal);
-    this.bonusAmmo = bonusAmmo || 0;
+    this.bonusAmmo = Math.min(20, bonusAmmo || 0); // 背包子彈每場最多帶20發
     this.ammo = this.baseAmmo + this.bonusAmmo;
     this.baseIntervalMs = kind === 'elite' ? 700 : kind === 'horde' ? 420 : 520;
     this.spawnIntervalMs = Math.floor(this.baseIntervalMs * (100 - 2 * node) / 100);
@@ -5386,7 +5766,8 @@ class ShootingGame{
     let type;
     if (this.kind === 'elite' && this.spawned === 0) type = 3;
     else { const p = Math.floor(this.rng() * 100);
-      type = p < 55 ? 0 : p < 75 ? 1 : p < 92 ? 2 : 0; }
+      const sh = 3 * this.node; // 普通比例每縣-3%（多快速/肥胖）
+      type = p < 55 - sh ? 0 : p < 75 ? 1 : p < 92 ? 2 : 0; }
     // 站位分散：候選 x 取與近距離存活者間距最大者，不全疊在一起
     let bestX = 50 + Math.floor(this.rng() * 311), bestGap = -1;
     for (let i = 0; i < 8; i++){
@@ -5397,7 +5778,8 @@ class ShootingGame{
       if (gap > bestGap){ bestGap = gap; bestX = cx; }
     }
     this.zombies.push({ type, x:bestX, dist:dist0 || 0,
-      hp:SHOOT.zombieHp[type], maxHp:SHOOT.zombieHp[type], dyingMs:0, hitMs:0, bornMs:this.elapsedMs });
+      hp:SHOOT.zombieHp[type], maxHp:SHOOT.zombieHp[type],
+      level:this.enemyLv, dyingMs:0, hitMs:0, bornMs:this.elapsedMs });
     this.spawned++;
   }
   zombieRect(z, distOverride){ // 回 {x,y,w,h,head:{...},body:{...}}
@@ -5425,9 +5807,9 @@ class ShootingGame{
     for (const z of this.zombies){
       if (z.hitMs > 0) z.hitMs -= dtMs;
       if (z.dyingMs > 0){ z.dyingMs -= dtMs; continue; }
-      z.dist += SHOOT.speed[z.type] * dtSec * (1 + z.dist * 0.7);
+      z.dist += SHOOT.speed[z.type] * this.speedMul * dtSec * (1 + z.dist * 0.7);
       if (z.dist >= 1){ z.dist = 0.45;
-        this.events.push({ type:'bite', damage:5, zombie:z }); }
+        this.events.push({ type:'bite', damage:this.biteDamage, zombie:z }); }
     }
     this.zombies = this.zombies.filter(z => z.dyingMs > -1 || z.hp > 0);
     this.zombies = this.zombies.filter(z => !(z.hp <= 0 && z.dyingMs <= 0));
@@ -5460,7 +5842,7 @@ class ShootingGame{
         return 0; };
       let dmg = test(z.dist);
       if (!dmg){ // 瞄準回溯200ms
-        const back = SHOOT.speed[z.type] * (1 + z.dist * 0.7) * 0.2;
+        const back = SHOOT.speed[z.type] * this.speedMul * (1 + z.dist * 0.7) * 0.2;
         dmg = test(Math.max(0, z.dist - back));
       }
       if (dmg){ z.hp -= dmg; z.hitMs = 240; this.hits++;
@@ -5470,7 +5852,7 @@ class ShootingGame{
           this.combo++; this.bestCombo = Math.max(this.bestCombo, this.combo);
           result.combo = this.combo;
           // 經驗依舊/新總數縮放（小數進位不丟），一場總量級照實機
-          this.xpCarry += (20 + this.depth * 2 + SHOOT.xpBonus[z.type]) * this.xpScale;
+          this.xpCarry += (20 + 2 * this.enemyLv + SHOOT.xpBonus[z.type]) * this.xpScale;
           const xp = Math.floor(this.xpCarry); this.xpCarry -= xp; this.xp += xp;
           this.events.push({ type:'kill', xp, zombie:z, combo:this.combo }); }
         break;
@@ -5491,7 +5873,8 @@ class ShootingGame{
 function startShooting(s, kind, rng){
   rng = rng || Math.random;
   const bonusAmmo = bagCount(s, 30); // 背包子彈入場（用掉才扣）
-  const game = new ShootingGame(kind, cityIndex(s), s.depth, rng, bonusAmmo);
+  const game = new ShootingGame(kind, cityIndex(s), s.depth, rng, bonusAmmo,
+    enemyLevelFor(s, cityIndex(s), true), difficultyOf(s), maxHp(s));
   s.shooting = { kind, startedDepth:s.depth };
   return game;
 }
@@ -5528,8 +5911,8 @@ function fleeShooting(s, game, rng){ // ShootFlee：手動撤退（UI 按鈕待 
   if (game && game.state === 'kPlaying') game.state = 'kFled';
   return settleShooting(s, game, rng);
 }
-function applyShootingBite(s, damage){ // 被咬5走 ApplyDamage：可倒下掉半攜帶物回家
-  const r = applyDamage(s, damage || 5);
+function applyShootingBite(s, damage){ // 被咬走 ApplyDamage（咬傷=HP上限5%至少5）：可倒下掉半攜帶物回家
+  const r = applyDamage(s, damage || Math.max(5, Math.round(maxHp(s) * 0.05)));
   return { hp:s.hp, down:r.down, lost:r.lost,
     msg: r.down ? '被撲倒了…受傷撤退' : '被咬了一口！' };
 }
@@ -5538,7 +5921,11 @@ function applyShootingBite(s, damage){ // 被咬5走 ApplyDamage：可倒下掉�
 class HordeEscape{
   // state 有給時結算照實機橋接：每階段推進（未逃脫）HP-2 可倒下；
   // 逃脫掉最多2件攜帶物、安全深度=當時深度+3。無 state 為純進度（測試/UI 預覽）。
-  constructor(depth, node, state){ this.required = Math.min(70, 40 + Math.min(depth,10) + 2 * node);
+  constructor(depth, node, state){
+    // T-084：所需搖晃40+深度(上限10)+3x縣序（上限80）；每階段抓傷HP上限5%
+    this.enemyLv = state ? enemyLevelFor(state, node) : COUNTY_FLOOR[node];
+    this.stageDamage = state ? Math.max(2, Math.round(maxHp(state) * 0.05)) : 6;
+    this.required = Math.min(80, 40 + Math.min(depth,10) + 3 * node);
     this.progress = 0; this.stepRemainder = 0; this.stage = 0;
     this.state = state || null; this.startDepth = depth;
     this.settled = false; this.failed = false; this.lost = []; this.dropped = 0; }
@@ -5554,8 +5941,9 @@ class HordeEscape{
     if (!this.state || this.settled) return out;
     const s = this.state;
     if (advanced && !this.escaped){
-      const r = applyDamage(s, 2); // 每階段抓傷 HP-2（跳階也只扣一次，照橋接）
-      out.hpDamage = 2; out.hp = s.hp;
+      const dmg = Math.max(2, Math.round(maxHp(s) * 0.05)); this.stageDamage = dmg; // T-084 每階段抓傷HP上限5%
+      const r = applyDamage(s, dmg);
+      out.hpDamage = dmg; out.hp = s.hp;
       if (r.down){ this.failed = true; this.settled = true; this.lost = r.lost;
         out.failed = out.caught = true; out.escaped = false; out.lost = r.lost;
         out.msg = '被屍潮衝倒了…受傷撤退'; }
@@ -5667,8 +6055,10 @@ const PetEngine = {
   foodProductionFactor, lootBonus, pendingBlockReason, BLOCK_REASON_TEXT,
   addAffection, affectionStage, moodGainPct, noteConversation,
   feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES, isResting,
-  cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, houseRepairInfo, countyStageOf, countyStageStored, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, COUNTY_LOCAL_MATERIAL, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
-  weaponAtk, armorDef, recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
+  cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, ruoshuiView, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
+  weaponAtk, armorDef, armorPct, mitigate, DIFFICULTY, COUNTY_FLOOR,
+  difficultyOf, setDifficulty, enemyLevelFor, countyRouteProgress, BOSS_NAMES, bossKey, crystalId, bossState, bossLandmarkView, startGiantBoss,
+  recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
   foodEffectText, recipeStaminaGain, recipeEffectText,
   discoverRecipeRoll, buffList, buffSum,
   catList, feedCat, catFeedWaiting, petCat, playCat, catMoodLabel, CAT_TOY_MOOD, CAT_FAV_TOY,
@@ -5678,7 +6068,7 @@ const PetEngine = {
   startPendingEventBattle, notifyShaken, fireNodeArrivalEvent,
   fireAffectionStageEvent, lettersView, markLetterRead, eventEligible,
   pendingHumanView, resolveHuman,
-  goOut, goHome, advance, feedExploreSteps, searchSpot, spotLoot, tiltPeek, ensureSpots, spotCellKeyOf,
+  goOut, goHome, advance, feedExploreSteps, holdExploreSteps, searchSpot, spotLoot, tiltPeek, ensureSpots, spotCellKeyOf,
   AMBIENT_DIR_LINES, AMBIENT_WEATHER_LINES, AMBIENT_COUNTY_LINES,
   AMBIENT_DEPTH_LINES, composeExploreAmbient, exploreAmbientForState,
   feedSteps, chargeHordeSteps, exploreNextCellSteps, loot, rollLoot, rollBiasedLoot,
@@ -5978,21 +6368,21 @@ const STATE_FIELDS = [
   'todaySteps','totalSteps','exploreSpent','battleSpent','mileageM','routeRemainder',
   'affection','affectionToday','affectionTotalToday','partnerConfirmed','blessCount',
   'injured','exhausted','weakened','bag','carried','cats','exploring','depth','spots',
-  'spotCells','spotCellKey','noise','scouted','hordeMinDepth','exploreRemainder',
+  'spotCells','spotCellKey','noise','scouted','hordeMinDepth','exploreRemainder','exploreStepBase',
   'tiltPeekDepth','bestDepth','walkingHome','hordeToday','homeEventToday','petCountToday',
   'moodInteractToday','restUntil','searchDayKey','searchByDepth','searchDayNum','sleeping',
   'lastTickAt','hourOfDay','log','buffs','companionBuffCdMin','house','recipesUnlocked',
   'lastRecipeUnlocked','recipeRollDay','recipeRollCount','weather','events',
   'pendingEventId','pendingEventScene','pendingEventBattle','pendingStall','pendingHuman',
-  'pendingElite','pendingHorde','pendingHordeOffer','battle','battleReturnExploring',
+  'pendingElite','difficulty','boss','pendingHorde','pendingHordeOffer','battle','battleReturnExploring',
   'lastEventId','catGapCells','catJoinedPending','npcFledMask','npcFledPending','dispatch',
   'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','homeCountedEventId',
-  'homeCountedDay','quests','questDay','today','foundMask','car','drive','nodeArrivalPending','houseUnlockPending',
+  'homeCountedDay','quests','questDay','today','foundMask','foundBits','codexPity','car','drive','nodeArrivalPending','houseUnlockPending',
   'routeScaleV','countyNode','routeGatePending','routeGateSnooze','autoDepart','autoDepartAsked','visitNode','routeStarterMask',
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
-  'shooting','restJustDone','diaries','dayLog','lifeStats','baseSeed'];
+  'shooting','restJustDone','diaries','dayLog','lifeStats','baseSeed','checkin'];
 const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
 // 解析前先掃括號深度（跳過字串內容）：超深直接拒，不讓 JSON.parse 爆堆疊。
 function jsonDepthOk(text, maxDepth){
@@ -6713,21 +7103,21 @@ const CLOUD_STATE_FIELDS = [
   'todaySteps','totalSteps','exploreSpent','battleSpent','mileageM','routeRemainder',
   'affection','affectionToday','affectionTotalToday','partnerConfirmed','blessCount',
   'injured','exhausted','weakened','bag','carried','cats','exploring','depth','spots',
-  'spotCells','spotCellKey','noise','scouted','hordeMinDepth','exploreRemainder',
+  'spotCells','spotCellKey','noise','scouted','hordeMinDepth','exploreRemainder','exploreStepBase',
   'tiltPeekDepth','bestDepth','walkingHome','hordeToday','homeEventToday','petCountToday',
   'moodInteractToday','restUntil','searchDayKey','searchByDepth','searchDayNum','sleeping',
   'lastTickAt','hourOfDay','log','buffs','companionBuffCdMin','house','recipesUnlocked',
   'lastRecipeUnlocked','recipeRollDay','recipeRollCount','weather','events',
   'pendingEventId','pendingEventScene','pendingEventBattle','pendingStall','pendingHuman',
-  'pendingElite','pendingHorde','pendingHordeOffer','battle','battleReturnExploring',
+  'pendingElite','difficulty','boss','pendingHorde','pendingHordeOffer','battle','battleReturnExploring',
   'lastEventId','catGapCells','catJoinedPending','npcFledMask','npcFledPending','dispatch',
   'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','homeCountedEventId',
-  'homeCountedDay','quests','questDay','today','foundMask','car','drive','nodeArrivalPending','houseUnlockPending',
+  'homeCountedDay','quests','questDay','today','foundMask','foundBits','codexPity','car','drive','nodeArrivalPending','houseUnlockPending',
   'routeScaleV','countyNode','routeGatePending','routeGateSnooze','autoDepart','autoDepartAsked','visitNode','routeStarterMask',
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
-  'shooting','restJustDone','diaries','dayLog','lifeStats','baseSeed'];
+  'shooting','restJustDone','diaries','dayLog','lifeStats','baseSeed','checkin'];
 const MAX_SANITIZE_DEPTH = 32;
 function sanitizeNested(value, depth){
   if (depth > MAX_SANITIZE_DEPTH) return null; // 異常深巢狀截斷不爆堆疊
@@ -7414,12 +7804,15 @@ const prefs={sound:true,vibrate:true,companionCat:false,analytics:true}; // 天�
 try{ Object.assign(prefs,JSON.parse(localStorage.getItem('ai-pet-web-prefs-v1')||'{}')); }catch(e){}
 delete prefs.weather; // 舊存檔天氣開關遷移：忽略舊值，一律自動真實天氣
 function savePrefs(){ try{ localStorage.setItem('ai-pet-web-prefs-v1',JSON.stringify(prefs)); }catch(e){} }
-function itemImg(id){ return A('assets/items/item_'+String(id).padStart(2,'0')+'.png'); }
+function itemImg(id){ if(id>=195&&id<=202) // T-084 屍王晶核 fallback 圖示（外包圖到位後改 assets 路徑）
+    return 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><polygon points="40,4 64,30 52,76 28,76 16,30" fill="#7a1f2b" stroke="#ffb59a" stroke-width="3"/><polygon points="40,4 52,76 28,76" fill="#a83240"/><circle cx="40" cy="38" r="7" fill="#ffd24d"/></svg>');
+  return A('assets/items/item_'+String(id).padStart(2,'0')+'.png'); }
 function dishImg(id){ return A('assets/items/dish_'+String(id).padStart(2,'0')+'.png'); }
 function catImg(catId,action,frame){ return A('assets/'+catId+'/frames/cat_'+catId+'_'+action+'_'+String(frame||0).padStart(2,'0')+'.png'); }
-function enemyImg(b){ if(b&&b.localIndex>=0&&b.localIndex<=15){ const node=E.PET_DATA.enemies[b.localIndex].node;
+function enemyImg(b){ if(b&&b.bossKind) return A('assets/scenes/zombie3.png'); // T-084 boss 先用菁英圖
+  if(b&&b.localIndex>=0&&b.localIndex<=15){ const node=E.PET_DATA.enemies[b.localIndex].node;
     return A('assets/enemies/enemy_'+CITIES[node]+'_'+(b.localIndex+1)+'.png'); }
-  return A('assets/scenes/zombie'+((b&&b.type)||0)+'.png'); }
+  return A('assets/scenes/zombie'+Math.min(3,(b&&b.type)||0)+'.png'); }
 let toastTimer=null;
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2600); }
@@ -7879,7 +8272,7 @@ $('panel-close').onclick=()=>{ feedback('tap'); closePanel(); };
 function refreshPanel(){ const k=panelKind; if(!k) return;
   const builders={feed:feedPanel,bag:bagPanel,cook:cookPanel,cats:catPanel,market:marketPanel,
     quests:questPanel,codex:codexPanel,map:mapPanel,car:carPanel,house:housePanel,
-    letters:lettersPanel,diary:diaryPanel,status:statusPanel,menu:menuPanel,weather:weatherPanel,health:healthPanel,saves:savesPanel,settings:settingsPanel};
+    letters:lettersPanel,diary:diaryPanel,checkin:checkinPanel,ruoshui:ruoshuiPanel,status:statusPanel,menu:menuPanel,weather:weatherPanel,health:healthPanel,saves:savesPanel,settings:settingsPanel};
   if(builders[k]) builders[k](); }
 let cardOnClose=null;
 function openCard(o){ $('card-title').textContent=o.title||'';
@@ -8185,7 +8578,7 @@ function renderNow(){
   const readyNow={house:E.houseUpgradeReady(s),car:E.carColorReady(s)};
   $('btn-menu').classList.toggle('ready',readyNow.house||readyNow.car);
   if(started&&prevReady){
-    if(readyNow.house&&!prevReady.house){ feedback('pickup'); toast('材料齊了！安全屋可以升級'); }
+    if(readyNow.house&&!prevReady.house){ feedback('pickup'); toast('材料齊了！安全屋可以整修'); }
     else if(readyNow.car&&!prevReady.car){ feedback('pickup'); toast('材料齊了！車色可以換了'); }
   }
   prevReady=readyNow;
@@ -8219,6 +8612,13 @@ function renderNow(){
     const node=s.nodeArrivalPending; startDriveView(node,true);
     if(s.houseUnlockPending===node){ s.houseUnlockPending=-1; setTimeout(()=>toast('安全屋上限解鎖：可以升到 Lv'+Math.min(6,s.house.level+1)+' 了'),600); } } /* T-067 解鎖提示 */
   maybeRouteGatePrompt(resting); // T-058 軟門檻提示（主畫面清醒才出）
+  { // T-082 打卡提示排隊：事件/面板/路程提示先出，不疊在一起
+    const notice=s.checkin&&s.checkin.pendingNotice;
+    const gateCard=$('route-gate-card');
+    if(started&&notice&&curView==='home'&&!$('panel').classList.contains('open')
+        &&!$('overlay-card').classList.contains('open')&&s.pendingEventId<0
+        &&!(gateCard&&gateCard.classList.contains('open'))){
+      toast(E.takeCheckinNotice(s)); } }
   // 休息狀態翻轉（開始/取消/睡滿）或選單剩餘分鐘變了：開著的面板即時重繪灰底/取消休息
   const restKey=resting?restLeftText():'';
   if(panelKind&&(resting!==prevResting||(panelKind==='menu'&&restKey!==prevRestKey)))
@@ -8283,15 +8683,18 @@ function menuPanel(){ // 實機正典四分類：照顧/出門/背包/日常，�
      +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、')
         :metCat?'遇見過貓了':'還沒遇見貓',restCellWhy)
      +cell('open-market','市集','',restCellWhy)
+     +cell('open-giant','地標屍王',(()=>{const v=E.bossLandmarkView(s);return v.defeated?v.landmark+'・已打倒':v.landmark+'・'+v.name+(v.savedHp?'・剩血 '+v.savedHp:'');})(),restCellWhy)
      +cell('open-car','車庫／開車',E.carColorReady(s)?'車色可兌換！':E.carInfo(s).colorName,restCellWhy,E.carColorReady(s)))
    +group('背包',
       cell('open-bag','背包','')
      +cell('open-equip','裝備','')
-     +cell('open-house','安全屋',E.houseUpgradeReady(s)?'Lv'+s.house.level+'・可升級！':'Lv'+s.house.level,restCellWhy,E.houseUpgradeReady(s)))
+     +cell('open-house','安全屋',E.houseUpgradeReady(s)?E.routeInfo(s).county+' Lv'+E.houseInfo(s).level+'・可整修！':E.routeInfo(s).county+' Lv'+E.houseInfo(s).level,restCellWhy,E.houseUpgradeReady(s)))
    +group('日常',
       cell('open-letters','書信',unread?unread+' 封未讀・撿到的':'撿到的信')
+     +cell('open-ruoshui','若水的消息','主線線索 '+E.ruoshuiView(s).clueGot+'/8')
      +cell('open-diary','日記',diaryCount?diaryCount+' 篇・少波寫的':'',
         diaryCount?'':'還沒寫下第一篇')
+     +cell('open-checkin','打卡',E.checkinView(s).unseen?'有新打卡！':E.checkinView(s).gotCount+'/40 張','',E.checkinView(s).unseen)
      +cell('open-quests','任務','')
      +cell('open-codex','圖鑑','')
      +cell('open-stats','趣味統計','你的紀錄')
@@ -8326,6 +8729,8 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
    +row('探索物資成就',life.lootItems+' 件・'+life.lootKinds+' 種（成就 '
      +life.lootTier+'/'+life.lootTierTotal
      +(life.lootNextTier?'，下一階 '+life.lootNextTier+' 件':'，已全解')+'）')
+   +row('安全屋成就',E.houseInfo(s).achievements.filter(Boolean).length+' / 8（各縣的家）')
+   +row('打卡',E.checkinView(s).gotCount+' / 40 張')
    +row('解鎖書信',life.lettersUnlocked+' / '+life.lettersTotal+' 封')
    +row('角色日記',life.diaryCount+' 篇')
    +row('通常睡多久喚醒',life.sleepCount
@@ -8362,6 +8767,8 @@ function renderSettings(){
   +rowBtn({title:'音效',sub:'',act:'toggle-sound',label:prefs.sound?'開':'關'})
   +rowBtn({title:'跨縣自動出發',sub:'關：到邊界停靠等你確認；開：直接抵達下一縣',
      act:'toggle-auto-depart',label:s.autoDepart?'開':'關'})
+  +rowBtn({title:'難度',sub:'敵人強度（輕鬆／標準／困難），隨時可換',
+     act:'cycle-difficulty',label:E.DIFFICULTY[E.difficultyOf(s)].label})
   +rowBtn({title:'震動回饋',sub:navigator.vibrate?'':'iOS 用音效＋畫面回饋',
      act:'toggle-vibrate',label:prefs.vibrate?'開':'關'})
   +(joinedCats().length?rowBtn({title:'主畫面同伴貓',sub:'關掉只隱藏常駐貓',
@@ -8860,16 +9267,16 @@ const SLEEP_BUBBLE_POS=[[131,325],[37,351],[27,384]]; /* 三段鼻子泡泡左�
 const SLEEP_NOTES=["風從牆縫灌進來，他裹緊睡袋，睡得很淺。","牆補好了。毯子有點薄，但今晚不用再聽風聲。","被窩暖烘烘的，他睡得很沉，像終於到家了。","雙人床寬敞了，他抱著枕頭睡得很安穩。","玩偶圍著被窩，他睡得像回到小時候。","大床大被窩，整間房的燈都為他留著。"]; /* T-067 睡眠副文六段，寢具圖層Lv4-6待T-074先fallback */ /* 幸福感隨等級遞進 */
 let sleepSceneStage='';
 function syncSleepScene(){
-  const h=E.houseInfo(s), si=houseStageOf(h.level); /* 寢具依全局等級 */
+  const h=E.houseInfo(s); /* T-082 睡覺呈現跟本縣等級 */
   const cs=houseCountyStageIdx(h); /* 背景/副文依本地完好度 T-035 */
-  const key=cs.county+'-'+cs.si+'-'+si;
+  const key=cs.county+'-'+cs.si; /* T-082 */
   if(key===sleepSceneStage) return; sleepSceneStage=key;
   const bgKey='house_c'+cs.county+'_s'+(HOUSE_COUNTY_ASSETS['house_c'+cs.county+'_s'+(cs.si+1)]?(cs.si+1):Math.min(3,cs.si+1));
   const bgSrc=HOUSE_COUNTY_ASSETS[bgKey]||HOUSE_EXQUISITE_ASSETS[HOUSE_STAGES[Math.min(2,cs.si)].bg];
   $('sleep-bg').src=bgSrc;
   $('sleep-overlay').style.setProperty('--sleep-bg-img','url("'+bgSrc+'")');
   $('sleep-note').textContent=SLEEP_NOTES[Math.min(5,cs.si)];
-  const layer=$('sleep-layer'),pos=SLEEP_LAYER_POS[Math.min(2,si)];
+  const si=cs.si, layer=$('sleep-layer'),pos=SLEEP_LAYER_POS[Math.min(2,si)];
   layer.src=SLEEP_LAYER_ASSETS[Math.min(2,si)]; /* T-067 Lv4-6寢具圖未到fallback Lv3層 */
   layer.style.left=(pos[0]/410*100)+'%'; layer.style.top=(pos[1]/502*100)+'%';
   layer.style.width=(pos[2]/410*100)+'%'; layer.style.height=(pos[3]/502*100)+'%';
@@ -8906,7 +9313,7 @@ function houseIsDay(now){ const h=(now||new Date()).getHours(); return h>=7&&h<1
 function drawHouseRoom(){ drawHouseScene(document.getElementById('house-room'),!houseIsDay()); }
 function drawHouseScene(cv,night){
  if(!cv) return;
- const h=E.houseInfo(s), lv=h.level, csx=houseCountyStageIdx(h), si=csx.si, st=HOUSE_STAGES[Math.min(2,si)]; const light=HOUSE_LIGHT[Math.min(6,Math.max(1,lv))]||HOUSE_LIGHT[1]; const assetSi=Math.min(2,si); /* T-067 燈光六階，圖fallback s3 */
+ const h=E.houseInfo(s), csx=houseCountyStageIdx(h), si=csx.si, lv=si+1, st=HOUSE_STAGES[Math.min(2,si)]; const light=HOUSE_LIGHT[lv]||HOUSE_LIGHT[1]; /* T-082 燈光跟本縣等級 */ const assetSi=Math.min(2,si); /* T-067 燈光六階，圖fallback s3 */
  const visited=Math.min(8,E.routeInfo(s).node+1);
  const placed=h.decor.map(d=>d.item).filter(id=>id&&HOUSE_FURN_IMG[id]);
  /* 背景校準：角色高度/站位固定，每段背景以同一地板基準縮放位移迎合踩地（家具座標同步變換） */
@@ -8951,18 +9358,15 @@ function housePanel(){
   const decors=E.bagList(s).filter(i=>i.cat==='decor');
   const bgNow=resolveHouseBg(h);
   openPanel('house','安全屋',
-    '<p class="note">主畫面背景就是這間房：跨縣繼承等級、只換在地呈現；本縣上限 Lv'+h.houseCap+'，材料照常累積。</p>'
-   +'<div class="row"><div class="grow"><b>Lv'+h.level+'・'+E.routeInfo(s).county+'這間房 Lv'+h.countyStage+'</b><br><span class="note">「'+(h.repair.narr||HOUSE_STAGES[Math.min(5,h.countyStage-1)].narr)+'」</span></div></div>'
+    '<p class="note">每到一個縣市，安全屋從 Lv1 重新整修到 Lv6；生命/體力/防禦加成跟曾修最高的 Lv'+h.bestLevel+'，換縣不會變弱。</p>'
+   +'<div class="row"><div class="grow"><b>'+E.routeInfo(s).county+'的安全屋 Lv'+h.level+'</b><br><span class="note">「'+(h.renovate.narr||HOUSE_STAGES[Math.min(5,h.countyStage-1)].narr)+'」</span><br><span class="note">各縣：'+h.countyLevelAll.map((v,i)=>E.ROUTE[i][0]+' Lv'+v+(h.achievements[i]?'（'+E.ROUTE[i][0]+'的家）':'')).join('・')+'</span></div></div>'
    +'<div class="stat-line"><span class="lb">清潔度</span><span class="bar green"><i style="width:'
     +h.cleanliness+'%"></i></span><b>'+Math.round(h.cleanliness)+'</b></div>'
    +rowBtn({title:'打掃',sub:'',act:'house-clean',label:'打掃',
       reason:restingNow()?'休息中':s.exploring?'回家才能打掃':s.sleeping?'睡著了':''})
-   +rowBtn({title:'升級安全屋'+(h.upgrade.targetLevel?'到 Lv'+h.upgrade.targetLevel:''),
-      sub:h.upgrade.cost?h.upgrade.cost.map(x=>(x.have>0?x.name:'？？？材料')+' '+x.have+'/'+x.count).join('、'):'',
-      act:'house-upgrade',label:'升級',reason:restingNow()?'休息中':h.upgrade.can?'':h.upgrade.reason})
-   +rowBtn({title:'修繕這間房'+(h.repair.targetStage?'到 Lv'+h.repair.targetStage:''),
-      sub:h.repair.cost?h.repair.cost.map(x=>x.name+' '+x.have+'/'+x.count).join('、'):'在地外觀，搬到新縣市重新修繕、功能不歸零',
-      act:'house-repair',label:'修繕',reason:restingNow()?'休息中':h.repair.can?'':h.repair.reason})
+   +rowBtn({title:h.renovate.targetLevel?'整修這裡的安全屋到 Lv'+h.renovate.targetLevel:'這裡的安全屋已 Lv6',
+       sub:h.renovate.cost.length?h.renovate.cost.map(x=>x.name+' '+x.have+'/'+x.count).join('、')+'｜獎勵：'+h.renovate.nextReward:'這裡像家了',
+       act:'house-renovate',label:'整修',reason:restingNow()?'休息中':h.renovate.can?'':h.renovate.reason})
    +'<h3 style="margin:16px 0 4px">背景樣式</h3>'
    +rowBtn({title:'自動（依等級＋裝飾）',sub:'目前：'+HOUSE_STAGES[bgNow.stage].name+'・'+bgNow.signature,
       act:'house-bg-auto',label:'使用中',plain:true})
@@ -8989,6 +9393,43 @@ function lettersPanel(){ // 書信＝探索撿到的別人故事，與少波自�
         sub:l.got?(l.read?'已讀':'點開閱讀'):'',
         act:'letter-open',arg:set+':'+l.index,label:l.got?'閱讀':'未拿到',
         reason:l.got?'':'這封信還沒拿到'})).join(''); }).join(''));
+}
+
+/* ===== T-082 打卡：明信片正面照片（圖未到顯示「照片還在洗」不破圖）、背面手寫字 ===== */
+function checkinPanel(){
+  const view=E.checkinView(s);
+  E.markCheckinsSeen(s);
+  openPanel('checkin','打卡',
+    '<p class="note">少波路上拍的明信片（'+view.gotCount+'/40）。點卡片翻到背面看他寫的字。</p>'
+   +view.counties.map(sec=>'<h3 style="margin:14px 0 4px">'+esc(sec.countyName)
+      +'（安全屋 Lv'+sec.houseLevel+'）</h3><div class="checkin-grid">'
+      +sec.cards.map(card=>card.got
+        ? '<button class="checkin-card" data-act="checkin-flip" aria-label="'+esc(card.place)+'">'
+          +'<span class="checkin-front"><span class="checkin-photo">照片還在洗'
+          +'<img src="'+esc(A(card.asset))+'" alt="" onerror="this.style.display=\'none\'"></span>'
+          +'<span class="checkin-stamp">'+esc(card.place)+'</span> '
+          +'<span class="note">'+(card.day?'第 '+card.day+' 天':'補寄')+'</span></span>'
+          +'<span class="checkin-back">'+esc(card.text)
+          +'<br><span class="checkin-stamp">'+esc(card.place)+'</span> '
+          +'<span class="note">'+(card.day?'第 '+card.day+' 天':'補寄')+'</span></span></button>'
+        : '<div class="checkin-card locked"><div class="checkin-photo">還沒拍到</div>'
+          +'<span class="note">'+esc(sec.countyName)+'・'+esc(card.hint)+'</span></div>'
+      ).join('')+'</div>').join(''));
+}
+/* ===== T-082 若水的消息：主線線索/留言/夢/明信片同一頁，未找到不洩標題 ===== */
+function ruoshuiPanel(){
+  const view=E.ruoshuiView(s);
+  openPanel('ruoshui','若水的消息',
+    '<div class="row"><div class="grow"><b>主線線索 '+view.clueGot+'/'+view.clueTotal+'</b>'
+   +'<br><span class="note">目前知道的事：'+esc(view.current)+'</span></div></div>'
+   +view.sections.map(sec=>'<h3 style="margin:14px 0 4px">'+esc(sec.countyName)+'</h3>'
+      +sec.entries.map(e=>{
+        const tag=e.kind==='clue'?'主線線索':e.kind==='letter'?'書信':e.kind==='ending'?'結局'
+          :e.relay?'路上補到的':'沿途消息';
+        if(!e.got) return rowBtn({title:sec.countyName+'・'+(e.kind==='ending'?'在台南':'還沒找到'),
+          sub:tag,act:'ruoshui-none',label:'還沒找到',plain:true});
+        return rowBtn({title:e.title,sub:tag+(e.day?'・第 '+e.day+' 天':''),
+          act:'ruoshui-open',arg:e.key,label:'重看'}); }).join('')).join(''));
 }
 
 /* ===== 日記：少波自己寫的當天紀錄（與書信分開）===== */
@@ -9117,6 +9558,11 @@ async function fetchWeather(manual){
 }
 
 /* ===== 探索 / 事件 / 人類 / 菁英 / 屍潮 ===== */
+/* 探索修正：在地探索點缺圖時先用同類舊圖暫代（Muse 補正式圖後自動改用正式圖） */
+var SPOT_ICON_FALLBACK={"r_cargo":"boxes","r_windmill":"r_hinoki","r_reservoir":"r_pond","r_zhongli":"stall","r_longtan":"r_pond","r_yongan":"r_anping","r_hutou":"r_hinoki","r_textile":"boxes","r_warehouse":"boxes","r_nanliao":"r_anping","r_xiangshan":"r_pond","r_neiwan":"stall","r_beipu":"stall","r_xinpu":"r_tung","r_eastgate":"r_daxi","r_qingcao":"r_pond","r_shibajian":"r_hinoki","r_zhudong":"stall","r_shengxing":"r_alishan","r_longteng":"r_pond","r_dahu":"r_tung","r_nanzhuang":"stall","r_baishatun":"temple","r_haowangjiao":"r_pond","r_mingde":"r_pond","r_tongluo":"r_tung","r_yuanli":"boxes","r_taichung_station":"r_alishan","r_fengjia":"stall","r_gaomei":"r_pond","r_dajia":"temple","r_qingshui":"stall","r_wufeng":"r_daxi","r_xinshe":"r_tung","r_donghai":"r_daxi","r_liuchuan":"r_pond","r_baguashan":"r_hinoki","r_fan_depot":"r_alishan","r_lukang_old":"stall","r_wanggong":"r_anping","r_tianwei":"r_tung","r_beidou":"stall","r_shetou":"boxes","r_xihu_sugar":"boxes","r_fangyuan":"r_pond","r_yunlin1":"temple","r_yunlin2":"stall","r_yunlin3":"r_pond","r_yunlin4":"boxes","r_yunlin5":"r_alishan","r_yunlin6":"r_tung","r_yunlin7":"boxes","r_yunlin8":"r_anping","r_yunlin9":"r_tung","r_chiayi1":"r_alishan","r_chiayi2":"stall","r_chiayi3":"r_alishan","r_chiayi4":"stall","r_chiayi5":"r_alishan","r_chiayi6":"r_anping","r_chiayi7":"temple","r_chiayi8":"r_museum","r_chiayi9":"r_hinoki","r_tainan1":"temple","r_tainan2":"stall","r_tainan3":"stall","r_tainan4":"r_pond","r_tainan5":"r_pond","r_tainan6":"temple","r_tainan7":"r_anping","r_tainan8":"r_hinoki","r_tainan9":"r_alishan"};
+function spotImgSrc(id){ var k='assets/spots/'+id+'.png', R=window.__ASSETS__||{};
+  if(R[k]||!SPOT_ICON_FALLBACK[id]) return A(k);
+  return A('assets/spots/'+SPOT_ICON_FALLBACK[id]+'.png'); }
 function renderExplore(){
   const city=E.ROUTE[E.cityIndex(s)][0], band=bandInfo(), w=E.weatherInfo(s);
   $('ex-title').textContent='顏少波・'+city;
@@ -9131,7 +9577,7 @@ function renderExplore(){
     const why=sp.searched?'這裡已經搜過了':((s.searchByDepth&&s.searchByDepth[Math.min(s.depth,64)])||0)>=8?'這一帶今天翻夠了':s.stamina<=2?'體力見底了，翻不動東西':s.satiety<=0?'餓得眼前發黑，得先吃點東西':'';
     return '<button class="chip'+(sp.searched?' searched':'')+'" data-act="spot-open" data-arg="'+esc(i)+'"'
       +(why?' data-reason="'+esc(why)+'"':'')+'>'
-      +'<img src="'+esc(A('assets/spots/'+sp.id+'.png'))+'" alt="" onerror="this.style.visibility=\'hidden\'">'
+      +'<img src="'+esc(spotImgSrc(sp.id))+'" alt="" onerror="this.style.visibility=\'hidden\'">'
       +'<div class="dir">'+esc(DIRS[i]||'')+'</div><div class="nm">'+esc(sp.name)+'</div>'
       +'<div class="st">'+esc(sp.searched?((E.spotDef(sp.id)||{}).done_label||'搜過了'):'可搜查')+'</div></button>'; }).join('');
   if(chipsHtml!==renderExplore._chips){ renderExplore._chips=chipsHtml;
@@ -9244,9 +9690,12 @@ function showElite(r){
   const btn=(act,label)=>'<button class="choice-btn'+(why?' grey':'')+'" data-act="'+act+'"'
     +(why?' data-reason="'+why+'" aria-disabled="true"':'')+'>'+label
     +(why?'<small>'+why+'</small>':'')+'</button>';
-  openCard({title:'菁英出現！',body:(r&&r.msg)||'菁英喪屍擋在前面。怎麼迎擊？',
+  const isBoss=!!(s.pendingElite&&s.pendingElite.bossKind);
+  const elv=E.enemyLevelFor(s,E.cityIndex(s));
+  openCard({title:isBoss?'屍王出現！':'菁英出現！',
+    body:((r&&r.msg)||'菁英喪屍擋在前面。怎麼迎擊？')+'（Lv'+elv+'）',
     img:A('assets/scenes/zombie3.png'),
-    actionsHtml:btn('elite-melee','近身戰鬥')+btn('elite-shoot','射擊迎擊')});
+    actionsHtml:btn('elite-melee','近身戰鬥')+(isBoss?btn('elite-bypass','繞開'):btn('elite-shoot','射擊迎擊'))});
 }
 function showHordeChoice(kind){
   hordeStartedAt=Date.now();
@@ -9274,17 +9723,19 @@ function startBattleView(battle,msg){
 }
 function renderBattle(){
   const b=s.battle; if(!b) return;
-  $('bt-title').textContent=b.name;
+  $('bt-title').textContent=b.name+' Lv'+(b.level||1); // T-084 敵人等級標籤
   $('bt-hp').textContent=Math.max(0,b.hp)+' / '+b.maxHp;
   $('bt-hpfill').style.width=Math.max(0,b.hp/b.maxHp*100)+'%';
   $('bt-band').src=A('assets/scenes/band'+bandInfo()[0]+'.png');
   const enemySrc=enemyImg(b);
   if($('bt-enemy').getAttribute('src')!==enemySrc) $('bt-enemy').src=enemySrc;
+  $('bt-enemy').classList.toggle('boss',!!b.bossKind); // T-084 boss 菁英圖放大＋紅光
   $('bt-myhp').textContent='HP '+Math.round(s.hp)+' / '+E.maxHp(s);
   $('bt-log').textContent=battleLog;
   const miss=50-E.battleAvail(s); // 唯一攻擊消耗戰鬥步數 50（實機 battle.h），不顯示步數池
   setGrey($('btn-atk'),'攻擊',miss>0?'步數不足，再走走':'');
   setGrey($('btn-ability'),'潛變體質',b.abilityUsed?'這場已經用過能力了':'');
+  $('btn-flee').textContent=b.bossKind==='giant'?'撤退':'逃跑';
 }
 function battleEnd(r){
   if(r.win||r.lose||r.fled) track('battle_end',{enemy_type:battleEnemyType||'unknown',
@@ -9296,12 +9747,14 @@ function battleEnd(r){
     let body='打贏了 '+st.enemyName+'，經驗 +'+st.xp
       +(st.drop?'\n掉落：'+st.drop.name+' x'+st.drop.count:'')
       +(st.special?'\n額外：'+st.special.name+' x'+st.special.count:'')
+      +(st.crystal?'\n屍王晶核：'+st.crystal.name+' x1（本縣安全屋 Lv6 用）':'')
       +(st.levels?'\n升級了！Lv'+s.level:'')
       +(st.fledText?'\n'+st.fledText:'');
     showView(s.exploring?'explore':'home');
     celebrate(!!st.levels); fxVignette('warm',0.85,850); fxXpBar(st.xp,s.level);
     const drops=[]; if(st.drop) drops.push({id:st.drop.id,name:st.drop.name,actual:st.drop.count});
     if(st.special) drops.push({id:st.special.id,name:st.special.name,actual:st.special.count});
+    if(st.crystal) drops.push({id:st.crystal.id,name:st.crystal.name,actual:1});
     if(drops.length) setTimeout(()=>fxRewardCascade(drops,
       document.querySelector('main.view.open')),450);
     if(s.exploring){ narrate(body); renderExplore(); } else say(body.split('\n')[0],'happy');
@@ -10033,7 +10486,7 @@ function addSteps(n){
     else renderExplore();
     return;
   }
-  E.feedSteps(s,n); render();
+  E.feedSteps(s,n); E.holdExploreSteps(s,n); render();
   if(s.exploring&&curView==='explore') renderExplore();
 }
 const detector=new E.StepDetector(), shakeDetector=new E.ShakeReactionDetector();
@@ -10209,7 +10662,7 @@ function reconcileOnReturn(){
     const n=reconcileStepsCalc(fix,nf,Date.now()-at,stepsAt,s.todaySteps);
     gpsLastFix=nf;
     if(gpsState==='on') gpsAnchor={lat:nf.lat,lon:nf.lon,t:nf.t};
-    if(n>0){ E.feedSteps(s,n); say('剛才離開時走了約 '+n+' 步，補上了。','happy'); render(); }
+    if(n>0){ E.feedSteps(s,n); E.holdExploreSteps(s,n); say('剛才離開時走了約 '+n+' 步，補上了。','happy'); render(); }
   },()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:10000}); }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'){
@@ -10284,7 +10737,7 @@ $('motion-pill').onclick=function(){ feedback('tap');
   try{ const params=new URLSearchParams(location.search);
     if(!params.get('steps')) return;
     const r=window.HealthImport.importHealthSteps(s,params,new Date(),
-      function(st,n){ E.feedSteps(st,n); });
+      function(st,n){ E.feedSteps(st,n); E.holdExploreSteps(st,n); });
     history.replaceState(null,'',location.pathname);
     if(r.msg){ if(r.added>0) trackStepSource('shortcut');
       enterGame(); feedback(r.added>0?'pickup':'event');
@@ -10299,7 +10752,7 @@ function isIOSDevice(){ return isIOS()||(/Macintosh/.test(navigator.userAgent||'
 function ssKey(){ if(!StepSync.validKey(ssPrefs.key)){ ssPrefs.key=StepSync.newKey(); ssSavePrefs(); } return ssPrefs.key; }
 function ssProject(){ return (window.AI_PET_FIREBASE_CONFIG||{}).projectId||''; }
 function ssApplyText(text){
-  const r=StepSync.applyPayload(s,StepSync.parsePayload(text),new Date(),(st,n)=>E.feedSteps(st,n));
+  const r=StepSync.applyPayload(s,StepSync.parsePayload(text),new Date(),(st,n)=>{ E.feedSteps(st,n); E.holdExploreSteps(st,n); });
   if(r.defer){ ssQueued=text; return r; }
   if(r.ok){ ssMiss=false; ssPrefs.linked=true; ssPrefs.lastAt=Date.now(); ssSavePrefs();
     if(r.added>0){ trackStepSource('shortcut'); feedback('pickup'); say(r.msg,'happy'); }
@@ -10523,11 +10976,11 @@ document.addEventListener('click',e=>{
   // 休息閘中央把關：灰底沒覆蓋到的舊按鈕/卡片也擋；唯讀/設定/存檔/取消休息/先放著放行
   if(restingNow()&&['open-feed','open-cook','menu-heal','menu-out','open-cats',
       'open-market','open-car','open-house','feed-item','bag-use','cook',
-      'decor-place','decor-remove','house-clean','house-upgrade','house-repair','cat-feed-open',
+      'decor-place','decor-remove','house-clean','house-upgrade','house-repair','house-renovate','cat-feed-open',
       'cat-feed','cat-pet','cat-play','cat-dispatch','dispatch-collect','stall-open',
       'tavern-open','tavern-intel','play-open','sleep','event-choice',
       'human-exchange','human-detour','human-special','human-fight',
-      'elite-melee','elite-shoot','horde-shoot','horde-escape','horde-dodge',
+      'elite-melee','elite-shoot','elite-bypass','giant-fight','horde-shoot','horde-escape','horde-dodge',
       'car-color','drive-start','spot-search','battle-item'].includes(act)){
     toast('休息中'); feedback('deny',btn); return; }
   const done=(r,kind)=>{ feedback(r&&r.ok?(kind||'pickup'):'deny',btn);
@@ -10553,6 +11006,15 @@ document.addEventListener('click',e=>{
     case 'open-car': feedback('tap',btn); carPanel(); break;
     case 'open-house': feedback('tap',btn); housePanel(); break;
     case 'open-letters': feedback('tap',btn); lettersPanel(); break;
+    case 'open-ruoshui': feedback('tap',btn); ruoshuiPanel(); break;
+    case 'open-checkin': feedback('tap',btn); checkinPanel(); save(); break;
+    case 'checkin-flip': feedback('tap',btn); btn.classList.toggle('flipped'); break;
+    case 'ruoshui-none': feedback('tap',btn); toast('還沒找到，往南走會找到的'); break;
+    case 'ruoshui-open': { feedback('event',btn);
+      const entry=E.ruoshuiView(s).sections.flatMap(x=>x.entries).find(e=>e.key===arg);
+      if(entry) openCard({title:entry.title,body:entry.body,
+        onClose:()=>{ if(panelKind==='ruoshui') ruoshuiPanel(); render(); }});
+      break; }
     case 'open-diary': feedback('tap',btn); diaryOpenId=null; diaryListPage=0; diaryPanel(); break;
     case 'diary-char': feedback('tap',btn); diaryChar=arg; diaryListPage=0; diaryOpenId=null; diaryPanel(); break;
     case 'diary-open': feedback('event',btn); diaryOpenId=arg; diaryReadPage=0; diaryPanel(); break;
@@ -10608,12 +11070,14 @@ document.addEventListener('click',e=>{
         queueHomeAnim('clean',{msg:r.msg}); }
       else refreshPanel();
       render(); break; }
-    case 'house-repair': { const r=E.repairHouse(s);
+    case 'house-renovate':
+    case 'house-repair': { const r=E.renovateHouse(s,Math.random);
+      if(r.ok) track('safehouse_upgrade',{upgrade_id:'house',upgrade_level:r.level});
       if(done(r,'victory')){ houseBgSig=''; sleepSceneStage=''; closePanel(); showView('home');
         queueHomeAnim('houseup',{msg:r.msg}); }
       else refreshPanel();
       render(); break; }
-    case 'house-upgrade': { const r=E.upgradeHouse(s);
+    case 'house-upgrade': { const r=E.renovateHouse(s,Math.random);
       if(r.ok) track('safehouse_upgrade',{upgrade_id:'house',upgrade_level:r.level});
       if(done(r,'victory')){ closePanel(); showView('home');
         queueHomeAnim('houseup',{msg:r.msg}); }
@@ -10675,7 +11139,7 @@ document.addEventListener('click',e=>{
       const why=sp.searched?'這裡已經搜過了':searchedToday>=8?'這一帶今天翻夠了'
         :s.stamina<=2?'體力見底了，翻不動東西':s.satiety<=0?'餓得眼前發黑，得先吃點東西':'';
       const def=E.spotDef(sp.id);
-      openCard({title:sp.name,img:A('assets/spots/'+sp.id+'.png'),
+      openCard({title:sp.name,img:spotImgSrc(sp.id),
         body:'往'+DIRS[curSpot]+'：'+(def?def.intro:sp.name)+'\n'+E.exploreAmbientForState(s,curSpot),
         actionsHtml:'<button class="main-btn'+(why?' grey':'')+'" data-act="spot-search"'
           +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')
@@ -10720,6 +11184,9 @@ document.addEventListener('click',e=>{
     case 'elite-melee': { const r=E.startPendingEliteBattle(s,Math.random);
       if(r.ok) startBattleView(r.battle,'菁英迎擊！');
       else { toast(r.reason); feedback('deny',btn); } break; }
+    case 'elite-bypass': s.pendingElite=null;
+      $('overlay-card').classList.remove('open'); cardOnClose=null;
+      feedback('flee',btn); narrate('繞開了屍王，牠還在這一帶。'); save(); render(); if(s.exploring) renderExplore(); break;
     case 'elite-shoot': s.pendingElite=null;
       startShootView(E.startShooting(s,'elite',Math.random)); break;
     case 'horde-shoot': { const r=E.resolveHordeOffer(s,'shooting',Math.random);
@@ -10770,6 +11237,18 @@ document.addEventListener('click',e=>{
           else startGPS().then(()=>enterWalkMode()); }); } break;
     case 'toggle-auto-depart': feedback('tap',btn); E.setAutoDepart(s,!s.autoDepart);
       save(); refreshPanel(); render(); break;
+    case 'open-giant': { const v=E.bossLandmarkView(s); feedback('tap',btn);
+      openCard({title:'地標屍王：'+v.name,img:A('assets/scenes/zombie3.png'),
+        body:v.landmark+'盤踞著一隻巨體屍王（Lv'+v.level+'）。'+(v.defeated?'已經打倒了。':(v.savedHp?'上次打到剩 '+v.savedHp+' 血，牠不會回血。':'血很厚，可以分好幾次打，隨時撤退，牠不會回血。')),
+        actionsHtml:v.defeated?'<button class="choice-btn" data-act="card-ok">知道了</button>'
+          :'<button class="choice-btn" data-act="giant-fight">迎擊</button><button class="choice-btn" data-act="card-ok">先離開</button>'}); break; }
+    case 'giant-fight': { const r=E.startGiantBoss(s,Math.random);
+      if(r.ok) startBattleView(r.battle,'巨體屍王迎擊！隨時可撤退。');
+      else { toast(r.reason); feedback('deny',btn); } break; }
+    case 'cycle-difficulty': feedback('tap',btn);
+      { const order=['easy','standard','hard'];
+        E.setDifficulty(s,order[(order.indexOf(E.difficultyOf(s))+1)%3]);
+        save(); refreshPanel(); render(); } break;
     case 'toggle-sound': prefs.sound=!prefs.sound; savePrefs();
       if(prefs.sound) feedback('pet',btn); refreshPanel(); break;
     case 'toggle-vibrate': prefs.vibrate=!prefs.vibrate; savePrefs();
@@ -10891,7 +11370,7 @@ let nativeSyncBusy=false;
 async function nativeSyncSteps(request){
   if(!window.NativeBridge||!NativeBridge.isNative()||nativeSyncBusy) return;
   nativeSyncBusy=true;
-  try{ const r=await NativeBridge.syncHealthSteps(s,(st,n)=>E.feedSteps(st,n),
+  try{ const r=await NativeBridge.syncHealthSteps(s,(st,n)=>{ E.feedSteps(st,n); E.holdExploreSteps(st,n); },
       {request:request!==false});
     if(r.msg) toast(r.msg);
     if(r.added>0){ trackStepSource('shortcut'); feedback('pickup'); }
