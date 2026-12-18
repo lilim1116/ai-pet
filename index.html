@@ -7672,7 +7672,27 @@ function plugin(name){
   return (c && c.Plugins && c.Plugins[name]) || null;
 }
 
-// 今日步數加總（純邏輯可測）：samples 為 Health Connect 步數樣本陣列
+// 今日步數（規格三-B）：queryAggregated 每日加總，Health Connect 自行去重，
+// 不再原始樣本加總（手錶+手機雙來源會重複計）。
+function sumAggregatedSteps(samples, now){
+  now = now || new Date();
+  var total = 0;
+  (samples || []).forEach(function (sm) {
+    var v = Number(sm && (sm.value != null ? sm.value : sm.count));
+    if (!isFinite(v) || v <= 0) return;
+    var t = sm.startDate ? Date.parse(sm.startDate)
+      : sm.startTime ? Date.parse(sm.startTime) : NaN;
+    if (isFinite(t)) {
+      var d = new Date(t);
+      if (d.getFullYear() !== now.getFullYear() ||
+          d.getMonth() !== now.getMonth() ||
+          d.getDate() !== now.getDate()) return; // 只算今天那桶
+    }
+    total += v;
+  });
+  return Math.floor(total);
+}
+// 舊原始樣本加總（保留供測試對照，syncHealthSteps 不再使用）
 function sumTodaySteps(samples, now){
   now = now || new Date();
   var start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -7715,9 +7735,10 @@ async function syncHealthSteps(state, feedSteps, opts){
     }
     var now = new Date();
     var start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    var res = await Health.readSamples({ dataType:'steps',
-      startDate:start.toISOString(), endDate:now.toISOString(), limit:2000 });
-    var steps = sumTodaySteps(res && res.samples, now);
+    var res = await Health.queryAggregated({ dataType:'steps',
+      startDate:start.toISOString(), endDate:now.toISOString(),
+      bucket:'day', aggregation:'sum' });
+    var steps = sumAggregatedSteps(res && res.samples, now);
     healthState = 'on';
     var HI = global.HealthImport;
     if (!HI) return { ok:true, state:healthState, added:0, imported:steps, msg:'' };
@@ -7778,7 +7799,8 @@ async function checkUpdate(fetchFn){
 var api = { APP_VERSION:APP_VERSION, SYNC_FIRMWARE:SYNC_FIRMWARE,
   isNative:isNative, syncHealthSteps:syncHealthSteps, getHealthState:getHealthState,
   openHealthSettings:openHealthSettings, onBackButton:onBackButton, exitApp:exitApp,
-  checkUpdate:checkUpdate, sumTodaySteps:sumTodaySteps, versionNewer:versionNewer };
+  checkUpdate:checkUpdate, sumTodaySteps:sumTodaySteps,
+  sumAggregatedSteps:sumAggregatedSteps, versionNewer:versionNewer };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.NativeBridge = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -8828,6 +8850,9 @@ function renderSettings(){
          ? rowBtn({title:'iPhone 步數同步',
              sub:ssPrefs.linked?'每天按一下':'沒開遊戲走的也算',
              act:'open-health',label:ssPrefs.linked?'同步':'看看'})
+         : /android/i.test(navigator.userAgent||'')
+         ? rowBtn({title:'下載 Android App',sub:'關螢幕走的也算（Health Connect）',
+             act:'download-android-app',label:'下載'})
          : ''))
   +(diag?'<p class="note">'+esc(diag)+'</p>':'')
   +head('聲音')
@@ -9610,9 +9635,11 @@ function healthPanel(intro){
   const android=/android/i.test(navigator.userAgent||'');
   openPanel('health','手機步數',
     (android
-      ?'<p class="note">Android 的網頁讀不到手機記的步數，開著遊戲走路才算。出門開「步行模式」，螢幕會一直亮著。</p>'
+      ?'<p class="note">Android 的網頁讀不到手機記的步數，開著遊戲走路才算。出門開「步行模式」，螢幕會一直亮著。下載 Android App 後，關螢幕走的步數也會算。</p>'
       :'<p class="note">電腦不能計步，請用手機開遊戲。</p>')
-   +(android?rowBtn({title:'步行模式',sub:'螢幕保持亮著',act:'walk-mode',label:walkMode?'開著':'開啟',
+   +(android?rowBtn({title:'下載 Android App',sub:'關螢幕走的也算（Health Connect）',
+      act:'download-android-app',label:'下載'})
+     +rowBtn({title:'步行模式',sub:'螢幕保持亮著',act:'walk-mode',label:walkMode?'開著':'開啟',
       reason:walkMode?'已經開著了':''}):''));
 }
 let lastWeatherFetchAt=0, lastWeatherFailAt=0;
@@ -11121,6 +11148,8 @@ document.addEventListener('click',e=>{
     case 'ss-paste': feedback('tap',btn); ssPaste(); break;
     case 'ss-later': feedback('tap',btn); closePanel(); break;
     case 'health-sync': feedback('tap',btn); nativeSyncSteps(true); break;
+    case 'download-android-app': feedback('tap',btn);
+      window.open('https://github.com/lilim1116/ai-pet/releases/latest/download/ai-pet.apk','_blank'); break;
     case 'open-menu': feedback('tap',btn); menuPanel(); break;
     case 'bag-filter': feedback('tap',btn); bagFilter=arg; bagPanel(); break;
     case 'codex-tab': feedback('tap',btn); codexTab=arg; codexPanel(); break;
