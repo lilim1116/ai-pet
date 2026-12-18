@@ -570,14 +570,14 @@ main.view{min-height:0;overflow:hidden}
     <h1>顏少波</h1>
     <p class="tag">你的步數，就是他的活路。</p>
     <p>末日裡，有人陪你走下去。帶著手機走路，少波就跟著你往南走——找物資、躲喪屍、遇見貓，一路往南走到底。</p>
-    <p>開始時手機會跳出「動作與方向」權限詢問，那是計步用的。感測拿不到時，可以改用 GPS 步行計步，或用 iPhone 捷徑匯入健康步數。</p>
+    <p>開始時會問能不能用「動作與方向」，那是計步用的。iPhone 進遊戲後可以連上「健康」，沒開遊戲走的也算。</p>
     <button id="btn-start">開始</button>
     <div id="start-denied">
       <p><b>計步還沒開啟。</b></p>
       <p id="start-diag"></p>
       <button class="sub-btn" id="btn-retry-perm">重新授權感測計步</button>
       <button class="sub-btn" id="btn-start-gps">改用 GPS 步行計步</button>
-      <button class="sub-btn" id="btn-start-health">看健康步數捷徑教學</button>
+      <button class="sub-btn" id="btn-start-health">iPhone：連上健康步數</button>
       <button class="sub-btn" id="btn-enter-anyway">先進去看看</button>
     </div>
   </div>
@@ -1204,6 +1204,103 @@ DATA.recipes.forEach(r=>{ RECIPES[r.id]=r; });
   EVENT_DEFS[DATA.startledEvent.id] = DATA.startledEvent;
 })();
 
+// 舊存檔接回主線＋內容修正 overlay（2026-12-18 定案，套序接 T-077 之後，
+// 只改指定欄位、不整檔覆蓋；實機同表掛 T-004）。
+// 沿路補發：舊檔已過某縣卻缺該縣線索時，在目前所在縣依序以「輾轉聽來的口信」
+// 補發（事件 1061-1068，一天一則、不擋出縣，旗標與原線索相同）；台南結局等
+// 缺少線索補完才出；已拿結局 B 者補齊後隔天出安平重逢後日談（1069，B 紀錄保留）。
+(function legacyMainlineRelayOverlay(){
+  const ev = id => DATA.events.find(e => e.id === id);
+  const baseCond = () => ({ min_depth:-1, max_depth:-1, hour_lo:-1, hour_hi:-1, mood_max:0,
+    requires_flags:0, forbid_flags:0, flag_age_idx:255, flag_min_age_days:0,
+    requires_skill:'kNone', night_active_only:false, relation_req:99, letter_set:-1,
+    weather_mask:0, requires_shaken:false, node_req:-1, loc_req:-1, temp_req:-1,
+    requires_typhoon_seen:false, cat_req:-1, cat_req_mask:0, cat_dispatched_blocks:false,
+    affection_stage_min:-1, requires_flag_names:[], forbid_flag_names:[], weather_names:[] });
+  const mkRelay = (id, name, text, line, req, flag, setFlags) => {
+    const cond = baseCond();
+    cond.requires_flag_names = req; cond.forbid_flag_names = [flag];
+    return { id, name, text_key:text, scene_mask:3, rarity:'kRare', weight:0,
+      kind:'kNarrative', cooldown_days:0, dirty_bonus_weight:0, cond,
+      effect:{ give_item:0, give_count:0, give_item2:0, give_count2:0,
+        mood_delta:1, hp_delta:0, set_flags:setFlags || 0, battle_type:-1,
+        set_flag_names:[flag] },
+      choices:[], choice_count:0, scenes:['kHome','kExplore'], line_shaobo:line,
+      county:-1, layer:'special99', factionId:0, factionStateMin:-2, factionStateMax:2 }; };
+  const RELAY = [
+    mkRelay(1061, '輾轉的口信・啟事牆',
+      '守夜的人說起北邊來的消息：桃園機場的尋人啟事牆上，有一張被撕走大半的啟事，只剩一個「若」字和一截電話，貼了很久都沒人撕下來。少波聽完，把地圖攤開，在桃園的位置點了一下。「那是他留的。我們走過了，消息才追上來。」',
+      '口信追上來了。桃園啟事牆上那個「若」字……是他留的。',
+      [], 'kFlagClue1', 268435456),
+    mkRelay(1062, '輾轉的口信・留言條',
+      '換藥隊的人轉述新竹那邊的事：省道超商的留言板上曾貼著一張登記條，求宿一晚，願以氣喘吸入劑兩支交換，署名顏若水，字跡工整。少波沉默了一會兒，說：「字是他的。他一路都這樣，拿藥換地方睡。」',
+      '新竹的留言條，吸入劑換宿，署名顏若水。……字是他的。',
+      ['kFlagClue1'], 'kFlagClue2', 536870912),
+    mkRelay(1063, '輾轉的口信・換藥紀錄',
+      '從苗栗南下的人說，村落議會的換藥紀錄裡有一行：顏若水，氣喘吸入劑兩支，換宿一晚，隔天往南。那人說紀錄本還在議會桌上，誰去翻都翻得到。少波點點頭：「他走過苗栗。還能自己寫字，就還走得動。」',
+      '苗栗議會的換藥紀錄也有他。……還能自己寫字。',
+      ['kFlagClue2'], 'kFlagClue25', 0),
+    mkRelay(1064, '輾轉的口信・同行的人',
+      '台中聚落傳來的話說，阿蓮姐失聯的弟弟離開台中時，是跟一個體弱的年輕人一起走的；那年輕人咳得厲害，卻一路幫人包紮傷口，換吃的和住的。少波聽到一半停下手邊的事：「……那個人，叫若水。他們說好，一起往南。」',
+      '阿蓮姐的弟弟，和若水同行離開台中。……一起往南。',
+      ['kFlagClue25'], 'kFlagClue275', 0),
+    mkRelay(1065, '輾轉的口信・名冊殘頁',
+      '彰化那邊捎來的口信說，村落議會的登記名冊殘頁上寫著：若水曾停留三天、幫忙照顧傷患，之後往南；殘頁下方另一個名字被劃掉，旁邊寫著「回台中找姐姐」。少波把這句話唸了兩遍，說：「他在彰化就和阿蓮姐的弟弟分開了。一個往回走，一個往南。」',
+      '彰化名冊殘頁。若水停留三天，往南；同行的人折返台中。',
+      ['kFlagClue275'], 'kFlagClue3', 1073741824),
+    mkRelay(1066, '輾轉的口信・仲介的話',
+      '跑雲林線的貨車司機轉述黑市仲介的話：前陣子有個體弱的年輕人，咳得厲害，用照顧傷患換往南的路費，已經走了，仲介還記得他包紮的手法很穩。少波問了方向，司機指了指南邊：「就往你們要去的那邊。」',
+      '雲林仲介也見過他。照顧傷患換路費，往南。……方向沒錯。',
+      ['kFlagClue3'], 'kFlagClue35', 0),
+    mkRelay(1067, '輾轉的口信・深夜呼號',
+      '守電台的人說，嘉義那邊深夜的廣播裡，有人一遍遍喊著若水的名字，叫著「哥」，聲音斷斷續續，聽不清完整的句子，喊了好幾個晚上。少波坐在門邊聽完，站起來說：「他在找我。我也在找他。就快了。」',
+      '嘉義深夜的呼號，喊著「哥」。……他在找我。就快了。',
+      ['kFlagClue35'], 'kFlagClue4', 0),
+    mkRelay(1068, '輾轉的口信・回呼',
+      '電台轉來的口信說，阿火伯那台電台回呼通了：雜訊那頭傳來很輕的聲音，斷斷續續——「哥……安平……救護站……等你。」訊號只通了那一次，守電台的人把這句話記在紙上，輾轉送到少波手裡。少波把紙折好，收進地圖裡：「聽見了。他在安平等我。」',
+      '口信送到了。安平救護站，若水在那裡等我。……走吧，別讓他等太久。',
+      ['kFlagClue4'], 'kFlagAnpingCallback', 0),
+    // 結局 B 後日談：已拿 B 者補齊口信後隔天出（B 紀錄保留、不重置進度）
+    mkRelay(1069, '安平重逢・後日談',
+      '口信一則則補齊之後，阿水嬸的兒子又跑來雜貨店門口，說南邊聚落的藥送到了，若水搭回程的船折返，現在人在安平海邊的臨時救護站，還穿著救護站的背心。少波站在門口很久，才開口叫他：「若水。」若水看著他，笑了一下：「哥，你真的走到了。只差一步的那一步，你也走完了。」海風吹過來，少波伸手扶住他的肩膀，沒有再放開。',
+      '安平救護站。若水折返回來了。……只差一步，也走完了。',
+      ['kFlagClue1','kFlagClue2','kFlagClue3','kFlagClue4','kFlagAnpingCallback','kFlagEndingB'],
+      'kFlagEndingA', 0),
+  ];
+  RELAY.forEach(d => { if (!DATA.events.some(x => x.id === d.id)) DATA.events.push(d); });
+  DATA.events.forEach(e => { EVENT_DEFS[e.id] = e; });
+  DATA.cats.forEach(c => c.chainEvents.forEach(e => { EVENT_DEFS[e.id] = e; }));
+  EVENT_DEFS[DATA.startledEvent.id] = DATA.startledEvent;
+
+  // ---- 8a2c2c0 內容修正（程式可修項）----
+  // 敵人名稱 >8 字縮短（index 不變）
+  DATA.enemies.forEach(e => {
+    if (e.name === '檜意森活村巡守喪屍') e.name = '檜意村巡守喪屍';
+    if (e.name === '阿里山林鐵工人喪屍') e.name = '阿里山林鐵喪屍'; });
+  // 事件 171 抵達台中改聚落倖存者語境（比照 269、287-290：物資交換、有人守夜）
+  { const e = ev(171);
+    e.text_key = '台中聚落的夜市攤還亮著一盞燈，守夜的人坐在攤邊，滷味的香味飄過來。攤主說滷味用物資換，不收現金，換不到也先坐下歇腳。少波換了一小盤，夾了一塊遞給你。「吃一點。滷味還熱著，守夜的人也還沒睡。」';
+    e.line_shaobo = '台中聚落。夜市攤還亮著燈，守夜的人在旁邊。……吃一點，還熱著。'; }
+  // 彰化、雲林圖鑑稀有度比照其他縣 9/5/2（原常見12/稀有4；總數不變，超稀有綁時段）
+  const codexFix = {
+    '田尾花農的剪花剪': ['kUltraRare', { hour:[5,8] }],   // 彰化：清晨剪花
+    '王功燈塔的燈泡座': ['kUltraRare', { hour:[17,20] }], // 彰化：燈塔黃昏
+    '鹿港門牌拓片': ['kRare', null],                      // 彰化：老街門牌
+    '口湖濕地羽': ['kUltraRare', { hour:[6,9] }],          // 雲林：濕地晨鳥
+    '西螺大橋票根': ['kUltraRare', { hour:[17,20] }],      // 雲林：大橋夕照
+    '太平老街門牌': ['kRare', null],                      // 雲林：斗六老街
+  };
+  CODEX.forEach(d => { const f = codexFix[d.name];
+    if (f){ d.rarity = f[0]; if (f[1]) d.cond = f[1]; } });
+  // 探查點重名去重（id 不變，舊存檔名稱照定義重建）
+  const spotRename = {
+    r_lukang_old: '鹿港牛舌餅鋪',   // 與 r_lukang 鹿港老街重名
+    r_fan: '扇形軌道車庫',          // 與 r_fan_depot 彰化扇形車庫近重名
+    r_yunlin1: '北港朝天宮廟埕',    // 與 r_beigang 北港朝天宮重名
+  };
+  SPOT_DEFS.forEach(d => { if (spotRename[d.id]) d.name = spotRename[d.id]; });
+})();
+
 function spotDef(id){ return SPOT_DEFS.find(d => d.id === id) || null; }
 
 // ---------- 小工具 ----------
@@ -1736,7 +1833,7 @@ function newState(now){
     recipesUnlocked: DATA.recipes.filter(r=>r.unlock_node<0).map(r=>r.id),
     lastRecipeUnlocked:0, recipeRollDay:0, recipeRollCount:0,
     weather:{ type:0, tempBand:3, real:false, typhoonSeen:false, syncedAt:0 },
-    events:{ flags:0, flagDay:{}, namedFlags:{}, mainline:{ enteredDay:[1,0,0,0,0,0,0,0] }, /* T-077 具名旗標+主線保底 */
+    events:{ flags:0, flagDay:{}, namedFlags:{}, mainline:{ enteredDay:[1,0,0,0,0,0,0,0], relayDay:0 }, /* T-077 具名旗標+主線保底 */
       lastFired:{}, suppressedDay:0, suppressed:[],
       letterBits:[0,0,0,0,0,0,0,0,0,0,0], lettersRead:[0,0,0,0,0,0,0,0,0,0,0] /* T-065 set10 擴至十一組 */, relation:0, factions:[0,0,0,0,0],
       drawsSinceRare:0, homeEventsToday:0, cellsSinceEvent:0, totalFired:0 },
@@ -2007,7 +2104,11 @@ function migrate(raw, now){
     const ml = (src.events && isPlainObj(src.events.mainline)) ? src.events.mainline : {};
     const ed = Array.isArray(ml.enteredDay) ? ml.enteredDay : [];
     s.events.mainline = { enteredDay:[0,1,2,3,4,5,6,7].map(i =>
-      Math.max(0, Math.floor(finNum(ed[i]) || 0))) };
+      Math.max(0, Math.floor(finNum(ed[i]) || 0))),
+      relayDay: Math.max(0, Math.floor(finNum(ml.relayDay) || 0)) };
+    // T-077 之前看過 167 深夜呼號的舊檔沒有 kFlagClue4 旗標：以 lastFired 補上
+    if (s.events.lastFired[167] && !s.events.namedFlags.kFlagClue4)
+      s.events.namedFlags.kFlagClue4 = Math.max(1, Math.floor(s.events.lastFired[167]));
     const curNode = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
     if (!s.events.mainline.enteredDay[curNode])
       s.events.mainline.enteredDay[curNode] = Math.max(1, Math.floor(s.day) || 1); }
@@ -3236,7 +3337,9 @@ const EVENT_FLAG_BITS = {
 function ensureMainlineState(s){
   if (!isPlainObj(s.events.namedFlags)) s.events.namedFlags = {};
   if (!isPlainObj(s.events.mainline) || !Array.isArray(s.events.mainline.enteredDay))
-    s.events.mainline = { enteredDay:[0,0,0,0,0,0,0,0] };
+    s.events.mainline = { enteredDay:[0,0,0,0,0,0,0,0], relayDay:0 };
+  if (typeof s.events.mainline.relayDay !== 'number')
+    s.events.mainline.relayDay = 0;
   return s.events.mainline; }
 function hasNamedFlag(s, name){
   ensureMainlineState(s);
@@ -3260,14 +3363,14 @@ function setNamedFlags(s, names){
   if (mask) setEventFlags(s, mask); }
 // T-077 主線保底表（主線表 v3：一縣一保底若水線索；嘉義線索4+回呼、台南結局A/B）
 const MAINLINE_CLUES = [
-  { county:0, eventId:164, flag:'kFlagClue1' },
-  { county:1, eventId:165, flag:'kFlagClue2' },
-  { county:2, eventId:892, flag:'kFlagClue25' },
-  { county:3, eventId:893, flag:'kFlagClue275' },
-  { county:4, eventId:166, flag:'kFlagClue3' },
-  { county:5, eventId:828, flag:'kFlagClue35' },
-  { county:6, eventId:167, flag:'kFlagClue4' },
-  { county:6, eventId:894, flag:'kFlagAnpingCallback', afterFlag:'kFlagClue4' },
+  { county:0, eventId:164, flag:'kFlagClue1', relayEventId:1061 },
+  { county:1, eventId:165, flag:'kFlagClue2', relayEventId:1062 },
+  { county:2, eventId:892, flag:'kFlagClue25', relayEventId:1063 },
+  { county:3, eventId:893, flag:'kFlagClue275', relayEventId:1064 },
+  { county:4, eventId:166, flag:'kFlagClue3', relayEventId:1065 },
+  { county:5, eventId:828, flag:'kFlagClue35', relayEventId:1066 },
+  { county:6, eventId:167, flag:'kFlagClue4', relayEventId:1067 },
+  { county:6, eventId:894, flag:'kFlagAnpingCallback', afterFlag:'kFlagClue4', relayEventId:1068 },
 ];
 const MAINLINE_GUARANTEE_DAY = 3; // 縣內第 3 天必出（入縣日為第 1 天）
 function mainlineClueReady(s, clue){ // 未取得且前置旗標已齊（前置未齊不擋出縣，走結局B）
@@ -3289,7 +3392,17 @@ function mainlineInfo(s){
       got:hasNamedFlag(s, c.flag) })),
     ending: hasNamedFlag(s,'kFlagEndingA') ? 'A'
       : hasNamedFlag(s,'kFlagEndingB') ? 'B' : null,
-    endingReady:mainlineEndingReady(s) }; }
+    endingReady:mainlineEndingReady(s),
+    relayPending:(mainlineRelayClue(s) || {}).flag || null,
+    relayDay:s.events.mainline.relayDay || 0 }; }
+function mainlineRelayClue(s){ // 沿路補發對象：前面縣（county < 目前縣）依序第一件缺失線索
+  ensureMainlineState(s);
+  const node = cityIndex(s);
+  return MAINLINE_CLUES.find(c => c.county < node && !hasNamedFlag(s, c.flag)) || null; }
+function mainlineAllCluesGot(s){
+  return MAINLINE_CLUES.every(c => hasNamedFlag(s, c.flag)); }
+function mainlineClueCompleteDay(s){ // 最後一件線索取得日（結局隔日判定用）
+  return Math.max(0, ...MAINLINE_CLUES.map(c => namedFlagDay(s, c.flag))); }
 function mainlineDueEvent(s, scene){ // 縣內第N天保底：回傳應定向觸發的事件 id 或 -1
   ensureMainlineState(s);
   const node = cityIndex(s);
@@ -3299,11 +3412,23 @@ function mainlineDueEvent(s, scene){ // 縣內第N天保底：回傳應定向觸
     afterBattle:'kAfterBattle', bedtime:'kBedtime' }[scene];
   const sceneOk = id => { const d = EVENT_DEFS[id];
     return d && d.scenes.includes(sceneName); };
-  if (node === 7){ // 台南結局：抵達隔天（縣內第2天）起，A/B 依線索齊全判定
-    if (hasNamedFlag(s,'kFlagEndingA') || hasNamedFlag(s,'kFlagEndingB')) return -1;
+  // 沿路補發（舊存檔接回主線）：前面縣缺的線索依序以口信補出，一天一則；
+  // 優先於本縣保底與台南結局，不擋出縣（departCounty 不查此項）。
+  const relay = mainlineRelayClue(s);
+  if (relay){
+    if ((s.events.mainline.relayDay || 0) >= s.day) return -1; // 今天已補一則
+    return sceneOk(relay.relayEventId) ? relay.relayEventId : -1; }
+  if ((s.events.mainline.relayDay || 0) >= s.day) return -1; // 補口信當天不再疊本縣保底
+  if (node === 7){ // 台南結局：線索補完才出（缺線索先沿路補發，不再直接出 B）
+    if (hasNamedFlag(s,'kFlagEndingA')) return -1;
+    if (!mainlineAllCluesGot(s)) return -1;
     if (s.day < entered + 1) return -1;
-    const id = mainlineEndingReady(s) ? 895 : 896;
-    return sceneOk(id) ? id : -1; }
+    // 在台南補齊線索者（或已拿 B 者補齊後）隔天才出結局／後日談
+    const completeDay = mainlineClueCompleteDay(s);
+    if (completeDay >= entered && s.day < completeDay + 1) return -1;
+    if (hasNamedFlag(s,'kFlagEndingB')) // B 紀錄保留，補齊後出安平重逢後日談
+      return sceneOk(1069) ? 1069 : -1;
+    return sceneOk(895) ? 895 : -1; }
   for (const clue of MAINLINE_CLUES){
     if (clue.county !== node || !mainlineClueReady(s, clue)) continue;
     let dueDay = entered + MAINLINE_GUARANTEE_DAY - 1;
@@ -3546,6 +3671,8 @@ function rollSceneEvent(s, scene, rng, now){
   // T-077 主線保底：縣內第3天（台南結局第2天）起，線索事件定向必出，不吃機率門
   const dueId = mainlineDueEvent(s, scene);
   if (dueId >= 0){
+    if (dueId >= 1061 && dueId <= 1068) // 沿路補發口信：一天一則
+      s.events.mainline.relayDay = s.day;
     if (scene === 'home'){ s.events.homeEventsToday++; s.homeEventToday = s.events.homeEventsToday;
       s.homeCountedEventId = dueId; s.homeCountedDay = s.day; }
     if (scene === 'explore') s.events.cellsSinceEvent = 0;
@@ -5547,7 +5674,7 @@ const PetEngine = {
   catList, feedCat, catFeedWaiting, petCat, playCat, catMoodLabel, CAT_TOY_MOOD, CAT_FAV_TOY,
   catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
   rollSceneEvent, pendingEventView, resolveEventChoice, dismissPendingEvent,
-  EVENT_DEFS, EVENT_FLAG_BITS, MAINLINE_CLUES, hasNamedFlag, mainlineInfo, // T-077
+  EVENT_DEFS, EVENT_FLAG_BITS, MAINLINE_CLUES, hasNamedFlag, mainlineInfo, mainlineRelayClue, // T-077+沿路補發
   startPendingEventBattle, notifyShaken, fireNodeArrivalEvent,
   fireAffectionStageEvent, lettersView, markLetterRead, eventEligible,
   pendingHumanView, resolveHuman,
@@ -5624,7 +5751,9 @@ function importHealthSteps(state, params, now, feedSteps){
   const imported = Math.min(Math.floor(num), HEALTH_STEP_CAP);
   // 記錄今日匯入高水位，防重複匯入（存檔欄位，舊存檔沒有也沒關係）
   if (!state.healthImport || state.healthImport.dateKey !== today)
-    state.healthImport = { dateKey: today, steps: 0, pending:false };
+    state.healthImport = Object.assign({}, state.healthImport,
+      { dateKey: today, steps: 0, pending:false, extra:0 });
+  const prevHiSteps = Number(state.healthImport.steps) || 0; // 對帳前的高水位（step-sync 防重複用）
   state.healthImport.steps = Math.max(state.healthImport.steps || 0, imported);
   if (state.dateKey && state.dateKey !== today){
     // 存檔日期還沒換日結算：掛 pending，等 tick 歸零後補差額（見檔頭）
@@ -5633,19 +5762,185 @@ function importHealthSteps(state, params, now, feedSteps){
       msg:'已收到健康步數 '+imported+' 步，明天會補上，不會重複計算。' };
   }
   state.healthImport.pending = false;
-  const target = Math.max(state.todaySteps || 0, imported);
-  const added = target - (state.todaySteps || 0);
+  // 補昨天（step-sync）加進今天的步數不算今天走的，對帳時扣掉；睡覺結算後用總步數差（同 step-sync）
+  const hiX = state.healthImport; hiX.extra = Math.max(0, Number(hiX.extra) || 0);
+  const base = (global.StepSync && global.StepSync.countedToday)
+    ? global.StepSync.countedToday(state, Object.assign({}, hiX, { steps:prevHiSteps }), today)
+    : Math.max(0, (state.todaySteps || 0) - hiX.extra);
+  const target = Math.max(base, imported);
+  const added = target - base;
   if (added > 0 && typeof feedSteps === 'function') feedSteps(state, added);
   return { ok:true, added, imported, capped,
     msg: added > 0
       ? '已從健康匯入今日步數 '+imported+' 步，補上 '+added+' 步。少波跟上了。'
         + (capped ? '（步數超過每日合理上限 '+HEALTH_STEP_CAP+'，已截斷）' : '')
-      : '健康步數 '+imported+' 步已經算進去了，今日步數有 '+(state.todaySteps||0)+' 步，不重複計算。' };
+      : '健康步數 '+imported+' 步已經算進去了，今日步數有 '+base+' 步，不重複計算。' };
 }
 
 const api = { HEALTH_STEP_CAP, parseHealthParams, importHealthSteps, dateKey };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.HealthImport = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// step-sync.js — iPhone「少波步數同步」捷徑一鍵同步（網頁專屬，實機不受影響）
+// 流程：遊戲按「同步步數」→ 開捷徑（帶這支手機的同步碼）→ 捷徑讀「健康」
+// 今天＋昨天步數 → 寫進 Firestore 步數信箱 stepInbox/{同步碼}（免登入、免
+// Cloud Functions，Spark 免費方案可用）→ 玩家回到遊戲 → 遊戲讀信箱入帳後刪掉。
+// 捷徑同時把同一串文字拷貝到剪貼板，信箱讀不到時可「貼上步數」補救。
+// 主畫面圖示和 Safari 的存檔是分開的，所以不用「開網址帶參數」回傳，
+// 改由遊戲自己去信箱拿，兩種開法都一樣。
+// 文字格式：SB1|<ISO 8601 時間，含時區>|<今天步數>|<昨天步數>
+// 入帳規則：
+//   - 時間的日期必須是今天（手機本機日期）；未來時間（>10 分）拒收。
+//   - 今天：取「健康 vs 遊戲今天自己算到的步數」最大值，只補差額（同 HealthImport）。
+//   - 昨天：只有遊戲記得昨天自己算到幾步時才補差額（換日時記下），補一次、
+//     不重複；補的步數算進今天的步數，但不會讓今天的健康對帳重算。
+//   - 每天上限 30000 步；今天的步數不能超過「午夜到現在的分鐘數 ×200＋300」。
+// 純邏輯、無 DOM；feedSteps 由呼叫端注入（engine.feedSteps）。
+(function (global) {
+'use strict';
+const TAG = 'SB1';
+const CAP = 30000;
+const SHORTCUT_NAME = '少波步數同步';
+// 她在 iPhone 做好捷徑、按「拷貝 iCloud 連結」後，把連結貼在這裡（空的＝按鈕顯示「還沒準備好」）
+const ICLOUD_LINK = 'https://www.icloud.com/shortcuts/187dd37c182a41e48af2f992f803a04a';
+const FIRESTORE = 'https://firestore.googleapis.com/v1/projects/';
+
+function dateKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function prevKey(k){ const p = k.split('-').map(Number);
+  return dateKey(new Date(p[0], p[1]-1, p[2]-1, 12)); }
+function num(v){ // "5,234" / "5234.0" / "" / 空白 → 整數；壞值回 NaN
+  const t = String(v == null ? '' : v).replace(/[,\s，]/g, '');
+  if (t === '') return 0;
+  if (!/^\d+(\.\d+)?$/.test(t)) return NaN;
+  return Math.floor(Number(t)); }
+
+// 解析捷徑送來的文字。回 {ok, reason, date, minutes, ts, today, yday}
+function parsePayload(text){
+  const parts = String(text == null ? '' : text).trim().split('|');
+  if (parts[0] !== TAG || parts.length < 4) return { ok:false, reason:'format' };
+  const iso = parts[1].trim();
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(iso);
+  const ts = Date.parse(iso);
+  if (!m || !isFinite(ts)) return { ok:false, reason:'format' };
+  const today = num(parts[2]), yday = num(parts[3]);
+  if (!isFinite(today) || !isFinite(yday)) return { ok:false, reason:'format' };
+  return { ok:true, date:m[1], minutes:Number(m[2])*60+Number(m[3]), ts,
+    today, yday };
+}
+
+function hiOf(state, today){
+  const old = state.healthImport && typeof state.healthImport === 'object' ? state.healthImport : {};
+  if (old.dateKey !== today)
+    state.healthImport = Object.assign({}, old, { dateKey:today, steps:0, pending:false, extra:0 });
+  const hi = state.healthImport;
+  hi.steps = Math.max(0, Number(hi.steps) || 0);
+  hi.extra = Math.max(0, Number(hi.extra) || 0);
+  return hi;
+}
+
+// 換日前呼叫（每次 tick 之前）：記下昨天遊戲自己算到幾步，給「補昨天」用
+function countedToday(state, hi, today){ // 今天遊戲已算的步數（睡覺結算會把 todaySteps 歸零，改用總步數差）
+  // 也不會少於今天已經對帳過的健康步數（hi.steps，只在同一天有效）
+  const byToday = Math.max(0, (state.todaySteps || 0) - hi.extra,
+    hi.dateKey === today ? (Number(hi.steps) || 0) : 0);
+  const ds = hi.dayStart;
+  if (!ds || ds.dateKey !== today || !isFinite(Number(ds.total))) return byToday;
+  return Math.max(byToday, (state.totalSteps || 0) - Number(ds.total) - hi.extra);
+}
+function noteDayEnd(state, now){ // 每次畫面更新前呼叫：記下每天開始時的總步數、換日時記下昨天算到的步數
+  if (!state || !state.dateKey) return false;
+  const k = dateKey(now || new Date());
+  if (k < state.dateKey) return false;
+  const hi = state.healthImport && typeof state.healthImport === 'object'
+    ? state.healthImport : (state.healthImport = { dateKey:'', steps:0, pending:false });
+  const total = Math.max(0, Number(state.totalSteps) || 0);
+  if (k === state.dateKey){
+    // 舊存檔第一次更新：今天還沒睡覺結算過，才能用「總步數－今日步數」推回今天開始時
+    if (!(hi.dayStart && hi.dayStart.dateKey === k) && !state.sleeping && !state.sleepSettled)
+      hi.dayStart = { dateKey:k, total:Math.max(0, total - (state.todaySteps || 0)) };
+    return false;
+  }
+  const extra = hi.dateKey === state.dateKey ? (Number(hi.extra) || 0) : 0;
+  hi.dayEnd = { dateKey:state.dateKey,
+    steps:countedToday(state, { extra, dayStart:hi.dayStart }, state.dateKey) };
+  hi.dayStart = { dateKey:k, total };
+  return true;
+}
+
+function fmt(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+// 入帳。回 {ok, reason, added, addedToday, addedYday, todayHealth, msg, defer}
+function applyPayload(state, p, now, feedSteps){
+  now = now || new Date();
+  if (!p || !p.ok) return { ok:false, reason:'format', added:0, msg:'收到的步數看不懂，再按一次同步試試。' };
+  const today = dateKey(now);
+  if (p.date !== today || p.ts > now.getTime() + 10*60*1000)
+    return { ok:false, reason:'stale', added:0, msg:'這是之前的步數，再按一次同步就好。' };
+  if (state.dateKey !== today) return { ok:false, reason:'defer', defer:true, added:0, msg:'' };
+  const hi = hiOf(state, today);
+  // 今天
+  const limit = Math.min(CAP, p.minutes * 200 + 300);
+  const tH = Math.min(p.today, limit);
+  const base = countedToday(state, hi, today);
+  const addT = Math.max(0, tH - base);
+  hi.steps = Math.max(hi.steps, tH);
+  if (addT > 0) feedSteps(state, addT);
+  // 昨天
+  const y = prevKey(today);
+  let counted = null;
+  if (hi.dayEnd && hi.dayEnd.dateKey === y) counted = Math.max(0, Number(hi.dayEnd.steps) || 0);
+  else if (hi.dayEnd && hi.dayEnd.dateKey && hi.dayEnd.dateKey < y) counted = 0; // 昨天沒開遊戲
+  let addY = 0;
+  if (counted != null){
+    const done = hi.ydayDone && hi.ydayDone.dateKey === y ? (Number(hi.ydayDone.steps) || 0) : 0;
+    const yH = Math.min(p.yday, CAP);
+    const already = Math.max(counted, done);
+    addY = Math.max(0, yH - already);
+    hi.ydayDone = { dateKey:y, steps:Math.max(already, yH) };
+    if (addY > 0){ feedSteps(state, addY); hi.extra += addY; }
+  }
+  const added = addT + addY;
+  const msg = added > 0
+    ? '補上 '+fmt(added)+' 步'+(addY > 0 ? '（含昨天 '+fmt(addY)+' 步）' : '')+'，少波跟上了。'
+    : '步數都算過了，今天 '+fmt(base + addT)+' 步。';
+  return { ok:true, added, addedToday:addT, addedYday:addY, todayHealth:tH,
+    capped: p.today > tH, msg };
+}
+
+// ---- 步數信箱（Firestore REST，免登入；規則只准讀寫自己知道的 32 碼信箱） ----
+function newKey(rand){
+  const b = new Uint8Array(16);
+  if (rand) rand(b); else (global.crypto || {}).getRandomValues(b);
+  return Array.from(b, x => x.toString(16).padStart(2, '0')).join(''); }
+function validKey(k){ return /^[0-9a-f]{32}$/.test(String(k || '')); }
+function inboxUrl(projectId, key){
+  return FIRESTORE + encodeURIComponent(projectId) + '/databases/(default)/documents/stepInbox/' + key; }
+function textFromDoc(json){
+  return json && json.fields && json.fields.p && typeof json.fields.p.stringValue === 'string'
+    ? json.fields.p.stringValue : null; }
+// 讀信箱：回 {found, text} 或拋錯（網路）
+async function readInbox(fetchFn, projectId, key){
+  const res = await fetchFn(inboxUrl(projectId, key), { cache:'no-store' });
+  if (res.status === 404) return { found:false, text:null };
+  if (!res.ok) throw new Error('http ' + res.status);
+  const text = textFromDoc(await res.json());
+  return { found:text != null, text };
+}
+function clearInbox(fetchFn, projectId, key){
+  return fetchFn(inboxUrl(projectId, key), { method:'DELETE' }).catch(() => null); }
+// 開捷徑的網址（把同步碼當輸入交給捷徑）
+function runUrl(key){
+  return 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT_NAME)
+    + '&input=text&text=' + encodeURIComponent(key); }
+
+const api = { TAG, CAP, SHORTCUT_NAME, ICLOUD_LINK, dateKey, prevKey, parsePayload,
+  noteDayEnd, countedToday, applyPayload, newKey, validKey, inboxUrl, textFromDoc, readInbox,
+  clearInbox, runUrl };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+global.StepSync = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -7814,7 +8109,9 @@ $('rg-stay').onclick=()=>{ feedback('tap'); E.stayCounty(s); save(); render(); }
 $('rg-auto').onclick=()=>{ feedback('tap'); E.setAutoDepart(s,true); save(); startDepartAnim(); };
 $('depart-skip').onclick=()=>{ feedback('tap'); finishDepartAnim(); };
 function renderNow(){
+  if(window.StepSync) StepSync.noteDayEnd(s,new Date()); /* 補昨天：換日前記下昨天自己算到的步數 */
   E.tick(s,new Date());
+  if(window.__ssAfterTick) window.__ssAfterTick();
   notifyQuestRewards();
   if(started&&curView==='explore'&&!s.exploring&&!s.battle) showView('home'); // T-011：畫面跟狀態同步，不卡探索界面
   const now=new Date(), ci=E.cityIndex(s), city=E.ROUTE[ci], w=E.weatherInfo(s);
@@ -8059,7 +8356,9 @@ function renderSettings(){
   +(window.NativeBridge&&NativeBridge.isNative()
     ? rowBtn({title:'Health Connect 步數',sub:'只讀步數；關螢幕走的也算',
         act:'health-sync',label:NativeBridge.getHealthState()==='on'?'重新同步':'開啟並同步'})
-    : rowBtn({title:'健康步數匯入（iPhone 捷徑）',sub:'關螢幕走的步數也算得到',act:'open-health',label:'看教學'}))
+    : rowBtn({title:isIOSDevice()?'iPhone 步數同步':'手機步數',
+        sub:isIOSDevice()?(ssPrefs.linked?'每天按一下':'沒開遊戲走的也算'):'看說明',
+        act:'open-health',label:isIOSDevice()&&ssPrefs.linked?'同步':'看看'}))
   +rowBtn({title:'音效',sub:'',act:'toggle-sound',label:prefs.sound?'開':'關'})
   +rowBtn({title:'跨縣自動出發',sub:'關：到邊界停靠等你確認；開：直接抵達下一縣',
      act:'toggle-auto-depart',label:s.autoDepart?'開':'關'})
@@ -8074,6 +8373,7 @@ function renderSettings(){
   +'<p class="note">定位（GPS）只在這支手機上把走的距離換算成步數，不會上傳，也不會存進紀錄。</p>'
   +'<p class="note">步數存在這支手機；有開雲端同步時，步數會跟著遊戲紀錄一起同步，定位不會。</p>'
   +'<p class="note">雲端同步是選配，不開也能玩；開了也只同步遊戲紀錄，不含定位和健康原始資料。</p>'
+  +'<p class="note">iPhone 步數同步：捷徑只把步數總數，暫放在一個隨機編號的雲端信箱，遊戲拿到就刪掉；不含名字、帳號或其他健康資料。</p>'
   +'<p class="note">天氣查的是遊戲裡少波所在縣市的座標，不是你的位置。</p>'
   +'<p class="note">遊戲預設會送使用統計（Google Analytics），記遊戲裡的行為（例如第幾天、探索到哪）和裝置類型；不送名字、Email、GPS 定位或健康原始資料，步數只送區間。</p>'
   +'<p class="note">Google 收統計時會從連線的 IP 推出大概在哪個城市，也會在瀏覽器存一個隨機編號的 cookie。不想被統計，可以在上方「使用統計（GA）」關掉，關掉後就不再送出，cookie 也會清掉。</p>'
@@ -8760,22 +9060,41 @@ function weatherPanel(){
    +rowBtn({title:'重新抓取天氣',act:'weather-refresh',label:'抓取',
       reason:weatherBusy?'抓取中…':''}));
 }
-function healthPanel(){
-  openPanel('health','健康步數匯入',
-    '<p class="note">網頁讀不到「健康」App（蘋果不開放給網頁），但 iPhone 的「捷徑」可以讀，再把步數帶進遊戲。設定一次，之後每天點一下捷徑就好，關螢幕走的步數也算得到。</p>'
-   +'<p class="note"><b>設定捷徑（約 2 分鐘）</b><br>'
-   +'1. 開「捷徑」App，右上角「＋」新增捷徑，命名「少波步數」。<br>'
-   +'2. 搜尋加入「尋找健康樣本」：類型選「步數」，篩選「開始日期是今天」。<br>'
-   +'3. 加入「計算統計」：對上一步的健康樣本取「總和」。<br>'
-   +'4. 加入「格式化日期」：日期選「目前日期」，格式自訂填 yyyy-MM-dd。<br>'
-   +'5. 加入「開啟 URL」，網址填：<br>https://lilim1116.github.io/ai-pet/?steps=（插入「計算統計」變數）&amp;date=（插入「格式化日期」變數）<br>'
-   +'6. 按右下角播放鍵試一次，跳出讀取步數詢問時選「允許」，遊戲會打開並匯入今日步數。</p>'
-   +'<p class="note"><b>每天怎麼用</b>：點一次「少波步數」捷徑（可以加到主畫面），遊戲打開自動補上還沒算到的步數，不會重複計算。也可以在捷徑的「自動化」加個人自動化（例如每天晚上或到家時）執行這個捷徑，選「立即執行」。</p>'
-   +'<p class="note">Android 沒有對應的捷徑路線，請用感測或 GPS 計步。</p>'
-   +rowBtn({title:'改用感測計步',act:'motion-on',label:'開啟感測',
-      reason:motionState==='on'?'已經開著了':motionState==='unsupported'?'這台裝置不支援動作感測':''})
-   +rowBtn({title:'改用 GPS 計步',act:'gps-on',label:'開啟 GPS',
-      reason:gpsState==='on'?'已經開著了':''}));
+function healthPanel(intro){
+  const SS=window.StepSync;
+  if(window.NativeBridge&&NativeBridge.isNative()){
+    openPanel('health','手機步數',
+      '<p class="note">從 Health Connect 讀今天的步數，沒開遊戲走的也算。只讀步數。</p>'
+     +rowBtn({title:'同步步數',sub:'',act:'health-sync',
+        label:NativeBridge.getHealthState()==='on'?'同步':'開啟'}));
+    return; }
+  if(isIOSDevice()&&SS){
+    const linked=!!ssPrefs.linked, ready=!!SS.ICLOUD_LINK;
+    const last=ssPrefs.lastAt?new Date(ssPrefs.lastAt):null;
+    const lastTxt=last?(SS.dateKey(last)===SS.dateKey(new Date())?'今天 ':(last.getMonth()+1)+'/'+last.getDate()+' ')
+      +String(last.getHours()).padStart(2,'0')+':'+String(last.getMinutes()).padStart(2,'0'):'';
+    openPanel('health','連上 iPhone 步數',
+      (intro?'<p class="note"><b>一起去散步吧！</b></p>':'')
+     +'<p class="note">連上 iPhone「健康」，沒開遊戲走的也算。只讀步數。</p>'
+     +(linked?'':rowBtn({title:'1. 加入捷徑',sub:'只要做一次',act:'ss-get',label:'加入',
+        reason:ready?'':'還沒準備好'}))
+     +(linked?'':'<p class="note">再到「設定」› App › 捷徑 › 進階，打開「允許分享大量資料」。</p>')
+     +rowBtn({title:(linked?'':'2. ')+'同步步數',
+        sub:linked?(lastTxt?'上次 '+lastTxt:'每天按一下'):'跳出詢問都按允許',
+        act:'ss-run',label:'同步'})
+     +'<p class="note">跑完按左上角，回到遊戲就會補上。</p>'
+     +(ssMiss?rowBtn({title:'沒補上？',sub:'貼上捷徑拷貝的步數',act:'ss-paste',label:'貼上'}):'')
+     +(intro?rowBtn({title:'稍後再說',sub:'選單「設定」裡隨時可以連',act:'ss-later',label:'好',plain:true}):'')
+     +(linked?rowBtn({title:'重新加入捷徑',sub:'換手機或刪掉捷徑時用',act:'ss-get',label:'加入',plain:true,
+        reason:ready?'':'還沒準備好'}):''));
+    return; }
+  const android=/android/i.test(navigator.userAgent||'');
+  openPanel('health','手機步數',
+    (android
+      ?'<p class="note">Android 的網頁讀不到手機記的步數，開著遊戲走路才算。出門開「步行模式」，螢幕會一直亮著。</p>'
+      :'<p class="note">電腦不能計步，請用手機開遊戲。</p>')
+   +(android?rowBtn({title:'步行模式',sub:'螢幕保持亮著',act:'walk-mode',label:walkMode?'開著':'開啟',
+      reason:walkMode?'已經開著了':''}):''));
 }
 let lastWeatherFetchAt=0, lastWeatherFailAt=0;
 async function fetchWeather(manual){
@@ -9918,6 +10237,8 @@ function enterGame(){
   render();
   fetchWeather(false);
   nativeSyncSteps(true);
+  ssStartCheck(); /* 從捷徑回來時網頁被重新載入，也收得到步數 */
+  setTimeout(ssMaybeIntro,1500);
   if(window.NativeBridge&&NativeBridge.isNative())
     NativeBridge.checkUpdate().then(u=>{ if(u) toast('有新版 App v'+u.version+'，到選單「存檔與備份」旁的下載處更新，存檔會保留'); });
   if(s.pendingEventId>=0) showPendingEvent();
@@ -9969,6 +10290,63 @@ $('motion-pill').onclick=function(){ feedback('tap');
       enterGame(); feedback(r.added>0?'pickup':'event');
       say(r.msg,r.added>0?'happy':null); toast(r.msg); render(); }
   }catch(e){} })();
+
+/* ===== iPhone 步數同步（step-sync.js）：同步碼存本機、按鈕開捷徑、回來讀步數信箱 ===== */
+var SS_STORE='ai-pet-stepsync-v1', ssPrefs={}, ssMiss=false, ssWaitSince=0, ssBusy=false, ssQueued=null;
+try{ ssPrefs=JSON.parse(localStorage.getItem(SS_STORE)||'{}')||{}; }catch(e){ ssPrefs={}; }
+function ssSavePrefs(){ try{ localStorage.setItem(SS_STORE,JSON.stringify(ssPrefs)); }catch(e){} }
+function isIOSDevice(){ return isIOS()||(/Macintosh/.test(navigator.userAgent||'')&&navigator.maxTouchPoints>1); }
+function ssKey(){ if(!StepSync.validKey(ssPrefs.key)){ ssPrefs.key=StepSync.newKey(); ssSavePrefs(); } return ssPrefs.key; }
+function ssProject(){ return (window.AI_PET_FIREBASE_CONFIG||{}).projectId||''; }
+function ssApplyText(text){
+  const r=StepSync.applyPayload(s,StepSync.parsePayload(text),new Date(),(st,n)=>E.feedSteps(st,n));
+  if(r.defer){ ssQueued=text; return r; }
+  if(r.ok){ ssMiss=false; ssPrefs.linked=true; ssPrefs.lastAt=Date.now(); ssSavePrefs();
+    if(r.added>0){ trackStepSource('shortcut'); feedback('pickup'); say(r.msg,'happy'); }
+    save(); render(); }
+  toast(r.msg); if(panelKind==='health') healthPanel();
+  return r; }
+window.__ssAfterTick=function(){ if(!ssQueued||s.dateKey!==StepSync.dateKey(new Date())) return;
+  const t=ssQueued; ssQueued=null; setTimeout(()=>ssApplyText(t),0); };
+const ssSleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* 讀信箱：剛從捷徑回來多試幾次（捷徑寫入可能晚一兩秒）；拿到就入帳並刪掉 */
+async function ssCheck(afterRun){
+  if(ssBusy||!window.StepSync||!StepSync.validKey(ssPrefs.key)||!ssProject()) return false;
+  ssBusy=true; let got=false;
+  try{
+    const waits=afterRun?[0,1500,3000,5000]:[0];
+    for(const w of waits){ if(w) await ssSleep(w);
+      try{ const r=await StepSync.readInbox(fetch,ssProject(),ssPrefs.key);
+        if(r.found){ StepSync.clearInbox(fetch,ssProject(),ssPrefs.key); ssApplyText(r.text); got=true; break; }
+      }catch(e){} }
+  }finally{ ssBusy=false; }
+  if(!got&&afterRun){ ssMiss=true; toast('還沒收到步數。再按一次同步，或按「貼上」'); healthPanel(); }
+  return got; }
+function ssRun(){ const key=ssKey(); ssWaitSince=Date.now(); ssMiss=false;
+  ssPrefs.waitSince=ssWaitSince; ssSavePrefs(); /* iPhone 切 App 回來常會重新載入網頁，記在本機 */
+  location.href=StepSync.runUrl(key); }
+function ssStartCheck(){ const w=Number(ssPrefs.waitSince)||0;
+  if(w){ ssPrefs.waitSince=0; ssSavePrefs(); }
+  if(w&&Date.now()-w<15*60*1000) ssCheck(true); else if(ssPrefs.linked) ssCheck(false); }
+function ssGet(){ if(!StepSync.ICLOUD_LINK){ toast('捷徑還沒準備好'); return; }
+  window.open(StepSync.ICLOUD_LINK,'_blank','noopener'); }
+async function ssPaste(){
+  if(!navigator.clipboard||!navigator.clipboard.readText){ toast('這裡不能貼上，再按一次同步試試'); return; }
+  try{ const t=await navigator.clipboard.readText();
+    if(!t||t.indexOf(StepSync.TAG+'|')!==0){ toast('剪貼簿裡沒有步數，先按「同步」'); return; }
+    ssApplyText(t); }catch(e){ toast('沒有貼上，再試一次'); } }
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible'||!ssWaitSince) return;
+  const fresh=Date.now()-ssWaitSince<15*60*1000; ssWaitSince=0;
+  ssPrefs.waitSince=0; ssSavePrefs();
+  if(fresh) ssCheck(true); });
+/* 第一次在 iPhone 進遊戲：沒事件要處理時，介紹一次「連上 iPhone 步數」 */
+function ssMaybeIntro(){
+  if(!isIOSDevice()||ssPrefs.linked||ssPrefs.introSeen||!started) return;
+  if(window.NativeBridge&&NativeBridge.isNative()) return;
+  if(panelKind||curView!=='home'||$('overlay-card').classList.contains('open')) return;
+  if(s.pendingEventId>=0||s.pendingHuman||s.pendingElite||s.pendingHorde||s.pendingHordeOffer||s.pendingStall>=0) return;
+  ssPrefs.introSeen=true; ssSavePrefs(); healthPanel(true); }
 
 /* ===== 互動接線 ===== */
 const PET_LINES=['……別這樣看我。','嗯。……再摸一下也行。','你手很暖。','……害羞什麼，我沒有。','好啦好啦，知道了。'];
@@ -10186,6 +10564,10 @@ document.addEventListener('click',e=>{
     case 'open-status': feedback('tap',btn); statusPanel(); break;
     case 'open-weather': feedback('tap',btn); weatherPanel(); break;
     case 'open-health': feedback('tap',btn); healthPanel(); break;
+    case 'ss-get': feedback('tap',btn); ssGet(); break;
+    case 'ss-run': feedback('tap',btn); ssRun(); break;
+    case 'ss-paste': feedback('tap',btn); ssPaste(); break;
+    case 'ss-later': feedback('tap',btn); closePanel(); break;
     case 'health-sync': feedback('tap',btn); nativeSyncSteps(true); break;
     case 'open-menu': feedback('tap',btn); menuPanel(); break;
     case 'bag-filter': feedback('tap',btn); bagFilter=arg; bagPanel(); break;
