@@ -195,6 +195,12 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 .menu-grid button{background:#fff;border:2px solid #2b2118;border-radius:14px;padding:13px 3px;font-size:16px;font-weight:700}
 .menu-grid button.ready{background:#ffe1a8;border-color:#d98a1f;box-shadow:0 0 0 2px #ffb84d inset}
 .menu-grid button.ready small{color:#a85d00;font-weight:800}
+.menu-bottom{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0 8px}
+.menu-bottom button{background:#fffaf0;border:2px solid #b8a67f;border-radius:12px;padding:9px 3px;font-size:14.5px;font-weight:700;color:#5a4a32}
+.menu-bottom button small{display:block;font-size:12px;font-weight:600;color:#8a7a5a}
+.settings-privacy{margin:10px 0;border-top:1px solid #e0d2b2;padding-top:8px}
+.settings-privacy summary{font-weight:700;cursor:pointer;padding:4px 0}
+#btn-retry-perm small{display:block;font-size:13px;font-weight:600}
 #btn-menu.ready{position:relative}
 #btn-menu.ready::after{content:'!';position:absolute;top:-7px;right:-4px;background:#e0532f;color:#fff;border:2px solid #2b2118;border-radius:50%;width:20px;height:20px;line-height:17px;font-size:14px;font-weight:900}
 .tabs{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
@@ -560,7 +566,7 @@ main.view{min-height:0;overflow:hidden}
 <div id="walk"><div class="dim">
   <img id="walk-shaobo" src="data:image/png;base64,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" alt="顏少波">
   <div id="walk-steps">0 步</div>
-  <p class="note" id="walk-note">步行模式開著：螢幕保持亮著計步，畫面調暗省電。關螢幕或切到別的 App，網頁就計不到步了。點畫面可暫時調亮。有允許定位的話，切到別的 App 再回來，會用定位距離補算漏掉的步數；定位只在這支手機換算、不上傳。</p>
+  <p class="note" id="walk-note">螢幕會一直亮著、調暗省電。關螢幕就計不到步，點畫面可以調亮。</p>
   <button id="btn-walk-exit">結束步行模式</button>
 </div></div>
 
@@ -585,8 +591,7 @@ main.view{min-height:0;overflow:hidden}
     <div id="start-denied">
       <p><b>計步還沒開啟。</b></p>
       <p id="start-diag"></p>
-      <button class="sub-btn" id="btn-retry-perm">重新授權感測計步</button>
-      <button class="sub-btn" id="btn-start-gps">改用 GPS 步行計步</button>
+      <button class="main-btn" id="btn-retry-perm">再試一次<small>感測不行會改用定位</small></button>
       <button class="sub-btn" id="btn-start-health">iPhone：連上健康步數</button>
       <button class="sub-btn" id="btn-enter-anyway">先進去看看</button>
     </div>
@@ -710,7 +715,7 @@ main.view{min-height:0;overflow:hidden}
   <div class="rg-btns">
     <button class="main-btn" id="rg-depart">出發</button>
     <button id="rg-stay">先停留</button>
-    <button id="rg-auto">自動出發</button>
+    <button id="rg-auto">以後都自動出發</button>
   </div>
 </div>
 <div id="depart-overlay" aria-label="跨縣市汽車動畫">
@@ -739,7 +744,7 @@ window.__ASSETS__={"assets/explore_band3_exquisite.jpg": "assets/explore_band3_e
 </script>
 <script>
 // engine.js — AI 寵物網頁版遊戲核心（整合段1：系統補齊）
-// 機制正典：實機 game-core/ + pet-layer/（6.17.77 程式正典，含 6.17.76 十項裁定）。
+// 機制正典：實機 game-core/ + pet-layer/（程式正典）。
 // 資料一律來自 generated-data.js 的 PET_DATA（tools/sync_data.py 自正本產生，勿手抄）：
 //   瀏覽器須先載入 generated-data.js（window.PET_DATA），再載入本檔；
 //   node 測試時本檔自動 require('./generated-data.js')。
@@ -5016,7 +5021,7 @@ function startGiantBoss(s, rng){
   const block = pendingBlockReason(s);
   if (block) return { ok:false, reason:BLOCK_REASON_TEXT[block] };
   const v = bossLandmarkView(s);
-  if (v.defeated) return { ok:false, reason:v.landmark+'的巨體屍已經打倒了' };
+  if (v.defeated) return { ok:false, reason:v.landmark+'的屍王已經打倒了' };
   return { ok:true, battle:startBattle(s, rng,
     { type:5, localIndex:-1, bossCounty:v.county, source:'boss' }) };
 }
@@ -7619,7 +7624,7 @@ global.CloudSync = api;
 (function (global) {
 'use strict';
 var APP_VERSION = '1.0.0';
-var SYNC_FIRMWARE = '6.17.77';
+var SYNC_FIRMWARE = '6.17.87';
 var RELEASES_API = 'https://api.github.com/repos/lilim1116/ai-pet/releases/latest';
 
 function cap(){ return global.Capacitor || null; }
@@ -7787,7 +7792,7 @@ let exploreTrip=null; // 一趟探索起訖（explore_end 用）：maxDepth/move
 let lastStepSource='', lastPermissionResult={};
 function syncAnalyticsContext(){ try{ if(window.PetAnalytics) PetAnalytics.setContext({
   day:s.day, level:s.level,
-  app_version:(window.NativeBridge&&NativeBridge.SYNC_FIRMWARE)||'6.17.77',
+  app_version:NativeBridge.SYNC_FIRMWARE,
   logged_in:cloud.user()?1:0, character_id:'shaobo' }); }catch(e){} }
 function track(name,params){ try{ if(!window.PetAnalytics) return;
   syncAnalyticsContext(); PetAnalytics.track(name,params||{}); }catch(e){} }
@@ -7820,9 +7825,12 @@ const BANDS=[['騎樓與站牌帶','騎樓下很安靜，只有風吹動招牌�
 const CAT_LABEL={food:'食物',catfood:'貓食',material:'材料',medical:'醫療',ammo:'彈藥',equipment:'裝備',decor:'裝飾'};
 let started=false, curView='home', curSpot=-1, advancing=false, panelKind='', bagFilter='all', codexTab='items';
 let weatherSource='模擬天氣', weatherBusy=false;
-const prefs={sound:true,vibrate:true,companionCat:false,analytics:true}; // 天氣無開關：預設直串真實天氣
+const prefs={sound:true,vibrate:true,companionCat:true,companionCatChosen:false,analytics:true}; // 天氣無開關：預設直串真實天氣
 try{ Object.assign(prefs,JSON.parse(localStorage.getItem('ai-pet-web-prefs-v1')||'{}')); }catch(e){}
 delete prefs.weather; // 舊存檔天氣開關遷移：忽略舊值，一律自動真實天氣
+/* 同伴貓預設打開：舊 prefs 整份存過 companionCat:false 也算沒選過；
+   只有玩家自己按過開關（companionCatChosen）才尊重存下的開/關。 */
+if(!prefs.companionCatChosen) prefs.companionCat=true;
 function savePrefs(){ try{ localStorage.setItem('ai-pet-web-prefs-v1',JSON.stringify(prefs)); }catch(e){} }
 function itemImg(id){ if(id>=195&&id<=202) // T-084 屍王晶核專屬圖示（八縣 195-202 共用 item_195）
     return A('assets/items/item_195.png');
@@ -8016,9 +8024,7 @@ document.addEventListener('pointerdown',e=>{
   const rowBtn=(!btn&&objEl&&objEl.classList.contains('thumb')&&objEl.closest('.row'))
     ?objEl.closest('.row').querySelector('button[data-act]'):null;
   const actBtn=btn||rowBtn;
-  /* btn-start-gps 的 data-reason 是副標而非禁用，交給它自己的 click 判斷 */
-  const reason=(actBtn&&actBtn.id!=='btn-start-gps'&&actBtn.dataset)
-    ?(actBtn.dataset.reason||''):'';
+  const reason=(actBtn&&actBtn.dataset)?(actBtn.dataset.reason||''):'';
   const grey=!!reason;
   const obj=objEl||pressObjectFor(btn);
   let kind='tap';
@@ -8486,7 +8492,7 @@ function maybeRouteGatePrompt(resting){
     &&!$('panel').classList.contains('open')
     &&!$('overlay-card').classList.contains('open')&&s.pendingEventId<0;
   card.classList.toggle('open',!!show);
-  if(show){ $('rg-auto').textContent=s.autoDepartAsked?'自動出發：開':'之後自動出發？';
+  if(show){ $('rg-auto').textContent='以後都自動出發';
     $('route-gate-note').textContent='下一站還沒揭曉。先停留探索，里程不會消失'
       +(gi.creditM>0?'（已存 '+(gi.creditM/1000).toFixed(1)+' km）':'')+'。'; } }
 function finishDepartAnim(){
@@ -8670,7 +8676,7 @@ setInterval(()=>{ catFrame++;
 },420);
 
 /* ===== 面板：選單/狀態/餵食/背包/料理 ===== */
-function menuPanel(){ // 實機正典四分類：照顧/出門/背包/日常，睡覺全選單最後（判定見 PARITY 選單分類全盤對照）
+function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設定、存檔（實機同分組跟 T-004 一起改，PARITY 對照屆時更新）
   const can=E.canSleep(new Date()), resting=restingNow();
   const sleepWhy=resting?'休息中':s.sleeping?'已經睡著了':s.exploring?'回家才能睡覺':can?'':'還沒到睡覺時間';
   const playWhy=resting?'休息中':s.sleeping?'睡著了':s.exploring?'回家才能陪玩':'';
@@ -8684,10 +8690,15 @@ function menuPanel(){ // 實機正典四分類：照顧/出門/背包/日常，�
   const unread=E.lettersView(s).filter(l=>l.unread).length;
   const diaryCount=E.diaryList(s).length;
   const joined=joinedCats();
-  const metCat=E.catList(s).some(c=>c.stage>0&&!c.joined);
   const cell=(act,label,sub,why,ready)=>'<button data-act="'+esc(act)+'"'+(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':ready?' class="ready"':'')
     +'>'+esc(label)+'<small>'+esc(why||sub||'')+'</small></button>';
   const group=(name,cells)=>'<h3 class="menu-group">'+esc(name)+'</h3><div class="menu-grid">'+cells+'</div>';
+  const needBackup=store.shouldRemindBackup(new Date());
+  const needA2hs=!isStandalone()&&!store.meta().a2hsDismissed;
+  const remind=(needBackup&&needA2hs)
+    ?'<p class="note">還沒備份、也還沒加到主畫面，紀錄可能不見。到「存檔」看看。</p>'
+    :needBackup?'<p class="note">還沒備份，紀錄可能不見。到「存檔」看看。</p>'
+    :needA2hs?'<p class="note">還沒加到主畫面，紀錄可能不見。到「存檔」看看。</p>':'';
   openPanel('menu','選單',
     group('照顧',
       cell('open-cook','料理',E.cookReady(s)?'有料理可煮！':'',restCellWhy,E.cookReady(s))
@@ -8695,37 +8706,34 @@ function menuPanel(){ // 實機正典四分類：照顧/出門/背包/日常，�
         !healWhy&&(s.injured||s.hp<E.maxHp(s)*0.6))
      +cell('house-clean','打掃','',cleanWhy,
         !cleanWhy&&s.house.cleanliness<=50)
-     +cell('play-open','玩耍','丟接球',playWhy)
+     +cell('play-open','玩耍','',playWhy)
      +cell('rest',resting?'取消休息':'休息',
-        resting?restLeftText():'小睡一會',resting?'':restWhy))
+        resting?restLeftText():'',resting?'':restWhy)
+     +cell('sleep','睡覺','',sleepWhy))
    +group('出門',
       cell('menu-out','探索',s.exploring?'探索中':E.routeInfo(s).county,outWhy)
-     +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、')
-        :metCat?'遇見過貓了':'還沒遇見貓',restCellWhy)
+     +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、'):'',restCellWhy)
      +cell('open-market','市集','',restCellWhy)
-     +cell('open-giant','地標屍王',(()=>{const v=E.bossLandmarkView(s);return v.defeated?v.landmark+'・已打倒':v.landmark+'・'+v.name+(v.savedHp?'・剩血 '+v.savedHp:'');})(),restCellWhy)
-     +cell('open-car','車庫／開車',E.carColorReady(s)?'車色可兌換！':E.carInfo(s).colorName,restCellWhy,E.carColorReady(s)))
-   +group('背包',
+     +cell('open-giant','屍王',(()=>{const v=E.bossLandmarkView(s);return v.defeated?'已打倒':(v.savedHp?'剩血 '+v.savedHp:'');})(),restCellWhy)
+     +cell('open-car','車庫',E.carColorReady(s)?'車色可兌換！':'',restCellWhy,E.carColorReady(s)))
+   +group('東西',
       cell('open-bag','背包','')
      +cell('open-equip','裝備','')
      +cell('open-house','安全屋',E.houseUpgradeReady(s)?E.routeInfo(s).county+' Lv'+E.houseInfo(s).level+'・可整修！':E.routeInfo(s).county+' Lv'+E.houseInfo(s).level,restCellWhy,E.houseUpgradeReady(s)))
-   +group('日常',
-      cell('open-letters','書信',unread?unread+' 封未讀・撿到的':'撿到的信')
-     +cell('open-ruoshui','若水的消息','主線線索 '+E.ruoshuiView(s).clueGot+'/8')
-     +cell('open-diary','日記',diaryCount?diaryCount+' 篇・少波寫的':'',
+   +group('紀錄',
+      cell('open-letters','書信',unread?unread+' 封未讀':'')
+     +cell('open-ruoshui','若水','線索 '+E.ruoshuiView(s).clueGot+'/8')
+     +cell('open-diary','日記',diaryCount?diaryCount+' 篇':'',
         diaryCount?'':'還沒寫下第一篇')
-     +cell('open-checkin','打卡',E.checkinView(s).unseen?'有新打卡！':E.checkinView(s).gotCount+'/40 張','',E.checkinView(s).unseen)
+     +cell('open-checkin','打卡',E.checkinView(s).gotCount+'/40','',E.checkinView(s).unseen)
      +cell('open-quests','任務','')
      +cell('open-codex','圖鑑','')
-     +cell('open-stats','趣味統計','你的紀錄')
+     +cell('open-stats','統計',''))
+   +'<div class="menu-bottom">'
      +cell('open-settings','設定','')
      +cell('open-saves','存檔',saveMenuSub())
-     +cell('sleep','睡覺','',sleepWhy))
-   +(store.shouldRemindBackup(new Date())
-     ?'<p class="note">已經一陣子沒備份了。匯出備份檔或備份碼存好，換手機、清瀏覽器資料都不怕。</p>':'')
-   +(!isStandalone()&&!store.meta().a2hsDismissed
-     ?'<p class="note">把遊戲加到主畫面，紀錄比較不會被瀏覽器清掉（iPhone Safari 沒加的話，7 天沒開可能清掉紀錄）。在「存檔」裡有步驟。</p>':'')
-   +'<p class="note" style="text-align:center;margin-top:12px">同步至實機 6.17.77</p>');
+   +'</div>'
+   +remind);
 }
 function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄；全體卡片獨立 stats.html
   const row=(t,v)=>'<div class="row"><div class="grow"><b>'+esc(t)+'</b></div><div>'+esc(v)+'</div></div>';
@@ -8764,50 +8772,50 @@ function settingsPanel(){
 }
 function renderSettings(){
   const el=$('menu-settings'); if(!el) return;
-  const gpsBad=gpsState==='denied'||gpsState==='unsupported';
+  const desktop=isDesktopDevice(), ios=isIOSDevice();
+  const counting=motionState==='on'||gpsState==='on';
+  const head=t=>'<h3 class="menu-group">'+esc(t)+'</h3>';
+  const diag=desktop?'':diagText(); // 桌機計步區已有一句，不重複
   el.innerHTML=
-   rowBtn({title:'感測計步'+stateTag(motionState),sub:'動作感測數步數，iOS 會跳權限詢問',
-     act:'motion-on',label:motionState==='on'?'計步中':'開啟感測',
-     reason:motionState==='on'?'已經開著了':motionState==='unsupported'?'這台裝置不支援動作感測':''})
-  +rowBtn({title:'GPS 步行計步'+stateTag(gpsState),sub:'用走的距離計步',
-     act:'gps-on',label:gpsState==='on'?'計步中':gpsState==='pending'?'定位中…':'開啟 GPS',
-     reason:gpsState==='on'?'已經開著了':gpsState==='pending'?'定位中，請允許定位權限':''})
-  +(gpsBad?'<p class="note"><b>GPS 被拒絕了，怎麼重開：</b>重新整理頁面後再點「開啟 GPS」並允許定位；'
-     +'或點網址列旁「aA」→「網站設定」把定位打開。'
-     +(inIframe?'現在遊戲像是被包在 App 的內嵌視窗裡，內嵌視窗不給定位——請把網址複製到 Safari 直接開啟。':'')
-     +'也可以改用感測計步，或 iPhone 捷徑匯入健康步數（下方教學）。</p>':'')
-  +rowBtn({title:'步行模式（保持亮屏計步）',sub:'關螢幕網頁計不到步',
-     act:'walk-mode',label:walkMode?'步行模式中':'開啟步行',reason:walkMode?'已經開著了':''})
-  +(window.NativeBridge&&NativeBridge.isNative()
-    ? rowBtn({title:'Health Connect 步數',sub:'只讀步數；關螢幕走的也算',
-        act:'health-sync',label:NativeBridge.getHealthState()==='on'?'重新同步':'開啟並同步'})
-    : rowBtn({title:isIOSDevice()?'iPhone 步數同步':'手機步數',
-        sub:isIOSDevice()?(ssPrefs.linked?'每天按一下':'沒開遊戲走的也算'):'看說明',
-        act:'open-health',label:isIOSDevice()&&ssPrefs.linked?'同步':'看看'}))
+   head('計步')
+  +(desktop
+    ? '<p class="note">電腦不能計步，請用手機開遊戲。</p>'
+    : rowBtn({title:'開著遊戲計步',sub:'手機帶在身上就會算',
+        act:'step-on',label:counting?'計步中':gpsState==='pending'?'定位中…':'開啟',
+        reason:counting?'已經開著了':gpsState==='pending'?'定位中，請允許定位權限':''})
+     +rowBtn({title:'步行模式',sub:'螢幕一直亮著',
+        act:'walk-mode',label:walkMode?'開著':'開啟',reason:walkMode?'已經開著了':''})
+     +'<p class="note">關螢幕就計不到，出門走路開步行模式。</p>'
+     +(window.NativeBridge&&NativeBridge.isNative()
+       ? rowBtn({title:'Health Connect 步數',sub:'只讀步數；關螢幕走的也算',
+           act:'health-sync',label:NativeBridge.getHealthState()==='on'?'重新同步':'開啟並同步'})
+       : ios
+         ? rowBtn({title:'iPhone 步數同步',
+             sub:ssPrefs.linked?'每天按一下':'沒開遊戲走的也算',
+             act:'open-health',label:ssPrefs.linked?'同步':'看看'})
+         : ''))
+  +(diag?'<p class="note">'+esc(diag)+'</p>':'')
+  +head('聲音')
   +rowBtn({title:'音效',sub:'',act:'toggle-sound',label:prefs.sound?'開':'關'})
-  +rowBtn({title:'跨縣自動出發',sub:'關：到邊界停靠等你確認；開：直接抵達下一縣',
+  +(desktop?'':rowBtn({title:ios?'按鍵波紋':'震動回饋',sub:'',
+      act:'toggle-vibrate',label:prefs.vibrate?'開':'關'}))
+  +head('遊戲')
+  +rowBtn({title:'跨縣自動出發',sub:'到縣界直接往下一縣',
      act:'toggle-auto-depart',label:s.autoDepart?'開':'關'})
-  +rowBtn({title:'難度',sub:'敵人強度（輕鬆／標準／困難），隨時可換',
+  +rowBtn({title:'難度',sub:'喪屍有多強，隨時可換',
      act:'cycle-difficulty',label:E.DIFFICULTY[E.difficultyOf(s)].label})
-  +rowBtn({title:'震動回饋',sub:navigator.vibrate?'':'iOS 用音效＋畫面回饋',
-     act:'toggle-vibrate',label:prefs.vibrate?'開':'關'})
-  +(joinedCats().length?rowBtn({title:'主畫面同伴貓',sub:'關掉只隱藏常駐貓',
-     act:'toggle-cat',label:prefs.companionCat?'開':'關'}):'')
-  +rowBtn({title:'使用統計（GA）',sub:'關掉後不再送出任何統計',
+  +head('隱私')
+  +rowBtn({title:'使用統計',sub:'不送名字和位置',
      act:'toggle-analytics',label:prefs.analytics!==false?'開':'關'})
-  +'<p class="note">'+esc(diagText())+'</p>'
-  +'<h3 style="margin:16px 0 4px">隱私說明</h3>'
-  +'<p class="note">定位（GPS）只在這支手機上把走的距離換算成步數，不會上傳，也不會存進紀錄。</p>'
-  +'<p class="note">步數存在這支手機；有開雲端同步時，步數會跟著遊戲紀錄一起同步，定位不會。</p>'
-  +'<p class="note">雲端同步是選配，不開也能玩；開了也只同步遊戲紀錄，不含定位和健康原始資料。</p>'
-  +'<p class="note">iPhone 步數同步：捷徑只把步數總數，暫放在一個隨機編號的雲端信箱，遊戲拿到就刪掉；不含名字、帳號或其他健康資料。</p>'
-  +'<p class="note">天氣查的是遊戲裡少波所在縣市的座標，不是你的位置。</p>'
-  +'<p class="note">遊戲預設會送使用統計（Google Analytics），記遊戲裡的行為（例如第幾天、探索到哪）和裝置類型；不送名字、Email、GPS 定位或健康原始資料，步數只送區間。</p>'
-  +'<p class="note">Google 收統計時會從連線的 IP 推出大概在哪個城市，也會在瀏覽器存一個隨機編號的 cookie。不想被統計，可以在上方「使用統計（GA）」關掉，關掉後就不再送出，cookie 也會清掉。</p>'
-  +'<p class="note">想刪紀錄：本機紀錄在選單「存檔」裡，每格都有「刪除」；'
-  +'雲端紀錄在「存檔」頁登入後，按「刪除雲端紀錄」。</p>'
-  +'<h3 style="margin:16px 0 4px">版權</h3>'
-  +'<p class="note">© 2026 鹿丸子，保留所有權利。禁止未授權複製、轉載、改作。</p>';
+  +'<details class="settings-privacy"><summary>隱私說明</summary>'
+  +'<p class="note">定位只在這支手機換算步數，不上傳。</p>'
+  +'<p class="note">雲端同步和 iPhone 步數同步只傳遊戲紀錄和步數總數，不含名字或其他健康資料。</p>'
+  +'<p class="note">天氣查的是少波所在的縣市，不是你的位置。</p>'
+  +'<p class="note">使用統計只記遊戲裡做了什麼和手機類型；Google 會看出大概在哪個城市，並存一個 cookie。關掉就停止，cookie 也清掉。</p>'
+  +'<p class="note">刪紀錄：到「存檔」，每格都有「刪除」；雲端紀錄登入後刪。</p>'
+  +'<p class="note">© 2026 鹿丸子，保留所有權利。</p>'
+  +'</details>'
+  +'<p class="note" style="text-align:center;margin-top:12px">同步至實機 '+esc(NativeBridge.SYNC_FIRMWARE)+'</p>';
 }
 /* ===== 存檔與備份面板（多格/備份/主畫面引導/雲端選配） ===== */
 let pendingConfirm=null, pendingImport=null, rescueCodeShown='', cloudMsg='';
@@ -8827,10 +8835,12 @@ window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); deferredI
 function isStandalone(){ return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)
   ||navigator.standalone===true; }
 function isIOS(){ return /iphone|ipad|ipod/i.test(navigator.userAgent||''); }
+function isDesktopDevice(){ if(window.NativeBridge&&NativeBridge.isNative()) return false;
+  return !('ontouchstart' in window)&&(navigator.maxTouchPoints||0)===0; }
 function lastBackupText(){ const t=store.meta().lastBackupAt;
   return t?'上次備份 '+new Date(t).toLocaleDateString('zh-TW'):'還沒備份過'; }
-function saveMenuSub(){ const cur=store.list()[store.activeIndex()];
-  return '第 '+(store.activeIndex()+1)+' 格・'+SM.summaryText(cur.summary)+'・'+lastBackupText(); }
+function saveMenuSub(){ const t=store.meta().lastBackupAt;
+  return t?'上次備份 '+(new Date(t).getMonth()+1)+'/'+new Date(t).getDate():''; }
 function applyState(ns,msg){ expireRealWeather(ns); s=ns; save();
   if(s.battle){ renderBattle(); showView('battle'); }
   else if(s.exploring){ showView('explore'); renderExplore(); }
@@ -9281,16 +9291,16 @@ const HOUSE_LIGHT={1:[70,110],2:[120,150],3:[175,195],4:[205,220],5:[225,240],6:
 function houseCountyStageIdx(h){ const c=(typeof s!=='undefined'&&s)?E.cityIndex(s):0;
   const cs=h&&h.countyStageAll; return {county:c, si:cs?Math.min(5,Math.max(0,cs[c]-1)):houseStageOf(h?h.level:1)}; /* T-067 si=有效段-1(0..5)，圖fallback另算 */ }
 /* 睡眠畫面呈現（2026-12-16）：既有精緻背景＋Q 版睡姿圖層依安全屋等級疊放；睡眠/喚醒機制不變 */
-const SLEEP_LAYER_ASSETS=["assets/sleep_layer_0.webp","assets/sleep_layer_1.webp","assets/sleep_layer_2.webp"];
-const SLEEP_LAYER_POS=[[0,298,178,174],[0,300,158,158],[0,348,198,154]]; /* 410x502 基準 */
-const SLEEP_BUBBLE_POS=[[131,325],[37,351],[27,384]]; /* 三段鼻子泡泡左上座標，410x502 基準，臉部放大合成定位，泡泡中心對準鼻子 */
+const SLEEP_LAYER_ASSETS=["assets/sleep_layer_0.webp","assets/sleep_layer_1.webp","assets/sleep_layer_2.webp","assets/sleep_layer_3.webp","assets/sleep_layer_4.webp","assets/sleep_layer_5.webp"]; /* T-074 Lv4雙人多抱枕/Lv5 queen多玩偶/Lv6 king */
+const SLEEP_LAYER_POS=[[0,298,178,174],[0,300,158,158],[0,348,198,154],[-5,292,285,211],[0,307,264,195],[0,284,294,218]]; /* T-074 Lv4錨點依v2交叉通過版(加高床頭板遮金屬弧,寬285) Lv5/Lv6依v1,底邊對齊502,比例與圖檔一致不壓變形(T-078①) */ /* 410x502 基準 */
+const SLEEP_BUBBLE_POS=[[131,325],[37,351],[27,384],[42,358],[50,367],[59,355]]; /* T-074 後三段鼻尖對位(Lv4鼻尖52,368) */ /* 三段鼻子泡泡左上座標，410x502 基準，臉部放大合成定位，泡泡中心對準鼻子 */
 /* T-075 睡覺疊圖每縣覆寫座標（410x502 基準，暫行帶床圖層版）：八縣Lv1-3＋苗栗Lv4，Lv2+水平翻轉+逆時針12度對齊床軸，泡泡左上座標寬約22中心對鼻尖；未涵蓋縣/Lv沿現行全域fallback（integrate修正：原patch fallback min(5,lv-1)超出3段表會undefined、sleepBubble回null，改min(2,lv-1)沿現行三段fallback不中斷）；不帶床重繪版到齊後拿掉變換、座標沿用，實機掛T-004 */
-const SLEEP_LAYER_POS_COUNTY={"c0": {"1": [-5, 309, 160, 147], "2": [-3, 293, 150, 121], "3": [-8, 315, 191, 141]}, "c1": {"1": [-5, 283, 188, 173], "2": [-8, 256, 191, 154], "3": [-8, 285, 197, 145]}, "c2": {"1": [-5, 289, 182, 167], "2": [-8, 272, 186, 150], "3": [-8, 281, 197, 145], "4": [-8, 242, 281, 208]}, "c3": {"1": [-5, 283, 188, 173], "2": [-8, 272, 191, 154], "3": [-8, 285, 191, 141]}, "c4": {"1": [-5, 293, 188, 173], "2": [-8, 271, 197, 159], "3": [-8, 280, 201, 148]}, "c5": {"1": [-5, 299, 188, 173], "2": [-8, 276, 201, 162], "3": [-8, 291, 207, 153]}, "c6": {"1": [-5, 290, 202, 186], "2": [-8, 304, 159, 128], "3": [-8, 344, 176, 130]}, "c7": {"1": [17, 342, 146, 134], "2": [-8, 344, 149, 120], "3": [-8, 344, 165, 122]}};
-const SLEEP_BUBBLE_COUNTY={"c0": {"1": [108, 321], "2": [95, 325], "3": [129, 344]}, "c1": {"1": [130, 299], "2": [120, 299], "3": [134, 315]}, "c2": {"1": [125, 304], "2": [117, 313], "3": [134, 311], "4": [216, 315]}, "c3": {"1": [130, 299], "2": [120, 315], "3": [129, 314]}, "c4": {"1": [130, 309], "2": [125, 316], "3": [138, 311]}, "c5": {"1": [130, 315], "2": [128, 322], "3": [142, 323]}, "c6": {"1": [141, 308], "2": [97, 338], "3": [118, 369]}, "c7": {"1": [119, 352], "2": [90, 375], "3": [109, 367]}};
-function sleepPos(countyKey,lv){const t=SLEEP_LAYER_POS_COUNTY[countyKey];return (t&&t[lv])||SLEEP_LAYER_POS[Math.min(2,Math.max(0,lv-1))];}
-function sleepBubble(countyKey,lv){const t=SLEEP_BUBBLE_COUNTY[countyKey];return (t&&t[lv])||SLEEP_BUBBLE_POS[Math.min(2,Math.max(0,lv-1))];}
-function sleepLayerTransform(lv){return lv>=2?'rotate(-12deg) scaleX(-1)':'none';}
-const SLEEP_NOTES=["風從牆縫灌進來，他裹緊睡袋，睡得很淺。","牆補好了。毯子有點薄，但今晚不用再聽風聲。","被窩暖烘烘的，他睡得很沉，像終於到家了。","雙人床寬敞了，他抱著枕頭睡得很安穩。","玩偶圍著被窩，他睡得像回到小時候。","大床大被窩，整間房的燈都為他留著。"]; /* T-067 睡眠副文六段，寢具圖層Lv4-6待T-074先fallback */ /* 幸福感隨等級遞進 */
+const SLEEP_LAYER_POS_COUNTY={"c0": {"1": [-5, 309, 160, 147], "2": [-3, 293, 150, 121], "3": [-8, 315, 191, 141]}, "c1": {"1": [-5, 283, 188, 173], "2": [-8, 256, 191, 154], "3": [-8, 285, 197, 145]}, "c2": {"1": [-5, 289, 182, 167], "2": [-8, 272, 186, 150], "3": [-8, 281, 197, 145]}, "c3": {"1": [-5, 283, 188, 173], "2": [-8, 272, 191, 154], "3": [-8, 285, 191, 141]}, "c4": {"1": [-5, 293, 188, 173], "2": [-8, 271, 197, 159], "3": [-8, 280, 201, 148]}, "c5": {"1": [-5, 299, 188, 173], "2": [-8, 276, 201, 162], "3": [-8, 291, 207, 153]}, "c6": {"1": [-5, 290, 202, 186], "2": [-8, 304, 159, 128], "3": [-8, 344, 176, 130]}, "c7": {"1": [17, 342, 146, 134], "2": [-8, 344, 149, 120], "3": [-8, 344, 165, 122]}};
+const SLEEP_BUBBLE_COUNTY={"c0": {"1": [108, 321], "2": [95, 325], "3": [129, 344]}, "c1": {"1": [130, 299], "2": [120, 299], "3": [134, 315]}, "c2": {"1": [125, 304], "2": [117, 313], "3": [134, 311]}, "c3": {"1": [130, 299], "2": [120, 315], "3": [129, 314]}, "c4": {"1": [130, 309], "2": [125, 316], "3": [138, 311]}, "c5": {"1": [130, 315], "2": [128, 322], "3": [142, 323]}, "c6": {"1": [141, 308], "2": [97, 338], "3": [118, 369]}, "c7": {"1": [119, 352], "2": [90, 375], "3": [109, 367]}};
+function sleepPos(countyKey,lv){const t=SLEEP_LAYER_POS_COUNTY[countyKey];return (t&&t[lv])||SLEEP_LAYER_POS[Math.min(5,Math.max(0,lv-1))]; /* T-074 六段表 */}
+function sleepBubble(countyKey,lv){const t=SLEEP_BUBBLE_COUNTY[countyKey];return (t&&t[lv])||SLEEP_BUBBLE_POS[Math.min(5,Math.max(0,lv-1))]; /* T-074 六段表 */}
+function sleepLayerTransform(lv){return (lv>=2&&lv<=3)?'rotate(-12deg) scaleX(-1)':'none';} /* T-074 Lv4-6新圖層軸向依原圖不翻轉(交叉預覽未翻),苗栗Lv4每縣覆寫一併移除改全域錨點 */
+const SLEEP_NOTES=["風從牆縫灌進來，他裹緊睡袋，睡得很淺。","牆補好了。毯子有點薄，但今晚不用再聽風聲。","被窩暖烘烘的，他睡得很沉，像終於到家了。","雙人床寬敞了，抱枕圍著他，睡得很安穩。","玩偶圍著被窩，他睡得像回到小時候。","大床大被窩，整間房的燈都為他留著。"]; /* T-074 副文六段定稿 */ /* 幸福感隨等級遞進 */
 let sleepSceneStage='';
 function syncSleepScene(){
   const h=E.houseInfo(s); /* T-082 睡覺呈現跟本縣等級 */
@@ -9303,7 +9313,7 @@ function syncSleepScene(){
   $('sleep-overlay').style.setProperty('--sleep-bg-img','url("'+bgSrc+'")');
   $('sleep-note').textContent=SLEEP_NOTES[Math.min(5,cs.si)];
   const si=cs.si, layer=$('sleep-layer'),pos=sleepPos('c'+cs.county,si+1); /* T-075 每縣座標 */
-  layer.src=SLEEP_LAYER_ASSETS[Math.min(2,si)]; /* T-067 Lv4-6寢具圖未到fallback Lv3層 */
+  layer.src=SLEEP_LAYER_ASSETS[Math.min(5,si)]; /* T-074 Lv4-6寢具圖層上線 */
   layer.style.left=(pos[0]/410*100)+'%'; layer.style.top=(pos[1]/502*100)+'%';
   layer.style.width=(pos[2]/410*100)+'%'; layer.style.height=(pos[3]/502*100)+'%';
   layer.style.transform=sleepLayerTransform(si+1); layer.style.transformOrigin='center'; /* T-075 Lv2+翻轉旋轉暫行，線上實看方向 */
@@ -9452,7 +9462,7 @@ function checkinPanel(){
 /* ===== T-082 若水的消息：主線線索/留言/夢/明信片同一頁，未找到不洩標題 ===== */
 function ruoshuiPanel(){
   const view=E.ruoshuiView(s);
-  openPanel('ruoshui','若水的消息',
+  openPanel('ruoshui','若水',
     '<div class="row"><div class="grow"><b>主線線索 '+view.clueGot+'/'+view.clueTotal+'</b>'
    +'<br><span class="note">目前知道的事：'+esc(view.current)+'</span></div></div>'
    +view.sections.map(sec=>'<h3 style="margin:14px 0 4px">'+esc(sec.countyName)+'</h3>'
@@ -10502,7 +10512,7 @@ function startCatchBall(){ // 丟接球：玩家拋出弧線→少波手邊，�
 
 /* ===== 計步：感測（StepDetector）＋GPS 備援＋健康匯入；搖晃驚嚇/屍潮 ===== */
 let motionState='unknown', gpsState='unknown', gpsWatchId=null, gpsAnchor=null,
-    gpsLastFix=null, gpsRemainderM=0, motionListening=false;
+    gpsLastFix=null, gpsRemainderM=0, motionListening=false, lastMotionEventAt=0;
 let walkMode=false, wakeLock=null, wakeLockState='unknown', evWatchId=null;
 let hiddenAt=0, hiddenFix=null, hiddenSteps=0;
 const inIframe=(()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
@@ -10524,7 +10534,9 @@ function addSteps(n){
 }
 const detector=new E.StepDetector(), shakeDetector=new E.ShakeReactionDetector();
 function onMotion(ev){
+  if(!motionListening) return; // GPS 模式已停感測：搖晃/屍潮照「感測沒開」行為
   const a=ev.accelerationIncludingGravity; if(!a||a.x==null) return;
+  lastMotionEventAt=Date.now();
   const magMg=Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z)/9.80665*1000;
   const nowMs=performance.now();
   if(window.__lotShake) window.__lotShake(magMg);
@@ -10546,8 +10558,27 @@ function enableMotion(){
   trackPermission('motion','granted'); trackStepSource('motion');
   renderMotion(); render(); return true;
 }
+function stopMotion(){ // 感測與 GPS 一次只會有一種在算（第 1 節）
+  if(motionListening){ window.removeEventListener('devicemotion',onMotion); motionListening=false; }
+  motionState='unknown';
+}
+/* 設定頁合併列「開著遊戲計步」：先感測，2 秒內沒事件或被拒，自動改定位。
+   必須由點擊處理器同步呼叫，iOS 權限詢問才跳得出來。 */
+function enableStepCounting(){
+  if(isDesktopDevice()){ motionState='unsupported'; renderMotion(); return Promise.resolve(false); }
+  if(motionState==='on'||gpsState==='on') return Promise.resolve(true);
+  const askedAt=Date.now();
+  return requestMotion().then(ok=>{
+    if(!ok) return startGPS();
+    return new Promise(resolve=>setTimeout(()=>{
+      if(lastMotionEventAt>=askedAt||gpsState==='on') resolve(true);
+      else resolve(startGPS()); // startGPS 會停感測，不雙計
+    },2000));
+  });
+}
 /* 必須由點擊處理器同步呼叫 requestPermission，iOS 才跳詢問（動作＋方向都請求） */
 function requestMotion(){
+  if(isDesktopDevice()){ motionState='unsupported'; renderMotion(); return Promise.resolve(false); }
   if(motionState==='on') return Promise.resolve(true);
   const reqs=[];
   try{
@@ -10570,31 +10601,26 @@ function stepSource(){ if(motionState==='on') return '感測';
 function stateTag(st){ return st==='on'?'（使用中）':st==='pending'?'（定位中）':
   st==='denied'?'（被拒絕）':st==='unsupported'?'（不支援）':'（未開啟）'; }
 function motionProblemText(){
-  if(motionState==='unsupported') return '這台裝置或瀏覽器不支援動作感測（例如電腦瀏覽器），感測計步用不了。';
-  if(motionState==='denied'&&inIframe)
-    return '感測權限被擋下了，而且沒有跳出詢問視窗——這通常是遊戲被包在 App 或其他網頁的內嵌視窗裡，內嵌視窗不給感測權限。請把這個網址複製到 Safari 直接開啟（不要在 App 裡開），再點開始；或改用 GPS 步行計步／健康捷徑匯入。';
+  if(isDesktopDevice()) return '電腦不能計步，請用手機開遊戲。';
+  if(motionState==='unsupported') return '這台裝置不支援動作感測。';
   if(motionState==='denied')
-    return '感測權限被拒絕了（或之前拒絕過，所以不再跳詢問）。可以重新整理頁面再試一次，或點網址列旁「aA」→「網站設定」，若有「動作與方向」就把它打開。也可以改用 GPS 步行計步。';
+    return '手機沒給計步權限。點網址列旁「aA」→「網站設定」打開「動作與方向」，再按一次。'
+      +(inIframe?'現在遊戲像是被包在 App 的內嵌視窗裡，內嵌視窗不給感測權限——請把網址複製到 Safari 直接開啟。':'');
   return ''; }
 function gpsProblemText(){
-  if(gpsState==='unsupported') return '這台裝置或瀏覽器不支援 GPS 定位，GPS 步行計步用不了。';
-  if(gpsState==='denied'&&inIframe)
-    return 'GPS 定位也被內嵌視窗擋下了。請把這個網址複製到 Safari 直接開啟再試，或改用感測計步／健康捷徑匯入。';
+  if(gpsState==='unsupported') return '這台裝置不支援定位。';
   if(gpsState==='denied')
-    return 'GPS 定位權限被拒絕了。重開方法：重新整理頁面後再點「開啟 GPS」並允許定位；或點網址列旁「aA」→「網站設定」把定位打開。也可以改用感測計步，或 iPhone 捷徑匯入健康步數。';
+    return '定位被拒絕了。點網址列旁「aA」→「網站設定」打開定位，再按一次。'
+      +(inIframe?'現在遊戲像是被包在 App 的內嵌視窗裡，內嵌視窗不給定位——請把網址複製到 Safari 直接開啟。':'');
   return ''; }
-function diagText(){
-  if(motionState==='on') return '感測計步開著了，帶著手機走路，少波就跟著你走。注意：關螢幕或切到別的 App 時，手機會暫停網頁的感測，計不到步——出門走路請開「步行模式」，螢幕保持亮著（畫面會調暗省電）。';
-  if(gpsState==='on') return 'GPS 步行計步開著了：走的距離換算步數（約 0.7 公尺一步），戶外比較準，室內會慢一點。關螢幕時定位也會被暫停，回來會用位置距離補算一段；走路時開「步行模式」保持亮屏最準。';
-  if(gpsState==='pending') return 'GPS 定位中…允許定位權限後，帶著手機走路就會累積步數。';
-  const parts=[motionProblemText(),gpsProblemText()].filter(Boolean);
+function diagText(){ // 只在出問題時顯示短句，正常計步中不佔版面
+  if(isDesktopDevice()) return '電腦不能計步，請用手機開遊戲。';
+  if(motionState==='on'||gpsState==='on'||gpsState==='pending') return '';
   const motionBad=motionState==='denied'||motionState==='unsupported';
   const gpsBad=gpsState==='denied'||gpsState==='unsupported';
   if(motionBad&&gpsBad)
-    parts.push('兩種計步目前都拿不到：餵食、摸摸、搜查都還能玩，但探索前進需要步數。換 Safari 直接開這個網址，通常就能開啟其中一種；或用健康捷徑匯入步數。');
-  if(!parts.length)
-    return '計步還沒開啟。點「開啟感測」，手機會跳出權限詢問；感測拿不到時可以改用 GPS 步行計步。';
-  return parts.join(' '); }
+    return '現在計不到步。餵食、摸摸都能玩，出門探索要步數。用 Safari 直接開網址再試一次。';
+  return motionProblemText()||gpsProblemText(); }
 function renderMotion(){
   const src=stepSource();
   $('motion-pill').classList.toggle('on',!!src);
@@ -10614,6 +10640,7 @@ function haversineM(lat1,lon1,lat2,lon2){
     *Math.sin(dLon/2)*Math.sin(dLon/2);
   return 2*R*Math.asin(Math.min(1,Math.sqrt(a))); }
 function onGpsPos(lat,lon,acc,t){
+  if(motionState==='on') return; // 感測開著時定位不入帳，不雙計
   if(acc!=null&&acc>35) return;
   const now=t||Date.now(), prevFix=gpsLastFix;
   gpsLastFix={lat:lat,lon:lon,acc:acc,t:now};
@@ -10634,9 +10661,11 @@ function onGpsPos(lat,lon,acc,t){
   if(steps>0){ gpsRemainderM-=steps*0.7; addSteps(steps); } }
 /* GPS 備援：由點擊同步呼叫 watchPosition，瀏覽器自動跳定位權限詢問 */
 function startGPS(){
-  if(gpsState==='on'||gpsState==='pending') return Promise.resolve(gpsState==='on');
+  if(gpsState==='on'||gpsState==='pending'){ stopMotion();
+    return Promise.resolve(gpsState==='on'); }
   if(!navigator.geolocation){ gpsState='unsupported'; trackPermission('gps','denied');
     renderMotion(); return Promise.resolve(false); }
+  stopMotion(); // 開定位先停感測，兩種計步一次只算一種
   gpsState='pending'; gpsAnchor=null; gpsRemainderM=0; renderMotion();
   return new Promise(resolve=>{
     let settled=false; const done=v=>{ if(!settled){ settled=true; resolve(v); } };
@@ -10650,7 +10679,7 @@ function startGPS(){
     },err=>{
       if(err&&err.code===1){ stopGPS(); gpsState='denied'; trackPermission('gps','denied');
         renderMotion();
-        toast('GPS 被拒絕了。選單裡有重開說明，也可以改用感測或健康捷徑');
+        toast('定位被拒絕了。點網址列旁「aA」→「網站設定」打開定位，再按一次。');
         done(false); }
       else done(gpsState==='on');
     },{enableHighAccuracy:true,maximumAge:2000,timeout:20000}); }); }
@@ -10663,11 +10692,10 @@ function acquireWakeLock(){
   }).catch(()=>{ wakeLockState='denied'; renderWalkNote(); }); }
 function releaseWakeLock(){ if(wakeLock){ try{ wakeLock.release(); }catch(e){} wakeLock=null; } }
 function renderWalkNote(){
-  const gpsNote='有允許定位的話，切到別的 App 再回來，會用定位距離補算漏掉的步數；定位只在這支手機換算、不上傳。';
-  const base='步行模式開著：螢幕保持亮著計步，畫面調暗省電。關螢幕或切到別的 App，網頁就計不到步了。點畫面可暫時調亮。'+gpsNote;
-  $('walk-note').textContent=wakeLockState==='on'?base:
-    wakeLockState==='unsupported'?'這台裝置或瀏覽器不支援保持亮屏，請自己把螢幕保持亮著（自動鎖定調長一點），關螢幕網頁計不到步。點畫面可暫時調亮。'+gpsNote:
-    wakeLockState==='denied'?'保持亮屏被系統拒絕了，請自己把螢幕保持亮著，關螢幕網頁計不到步。點畫面可暫時調亮。'+gpsNote:base; }
+  const base='螢幕會一直亮著、調暗省電。關螢幕就計不到步，點畫面可以調亮。';
+  $('walk-note').textContent=wakeLockState==='unsupported'
+    ?base+'這台裝置不支援保持亮屏，請自己把螢幕保持亮著。'
+    :wakeLockState==='denied'?base+'保持亮屏被系統拒絕了，請自己把螢幕保持亮著。':base; }
 function startEvidenceGPS(){
   if(evWatchId!=null||!navigator.geolocation) return;
   evWatchId=navigator.geolocation.watchPosition(pos=>{
@@ -10743,21 +10771,15 @@ function enterGame(){
 }
 function showStartDenied(){
   $('start-diag').textContent=diagText();
-  setGrey($('btn-retry-perm'),'重新授權感測計步',
-    motionState==='unsupported'?'這台裝置不支援動作感測':'');
-  setGrey($('btn-start-gps'),'改用 GPS 步行計步',
-    gpsState==='unsupported'?'這台裝置不支援 GPS 定位':
-    gpsState==='denied'?'定位權限被拒絕，見上方說明':'用走的距離計步');
+  $('btn-start-health').style.display=isIOSDevice()?'':'none'; // 健康步數只給 iOS
   $('start-denied').style.display='block';
 }
-$('btn-start').onclick=function(){ const p=requestMotion(); ensureAudio(); feedback('tap');
+$('btn-start').onclick=function(){ ensureAudio(); feedback('tap');
+  if(isDesktopDevice()){ motionState='unsupported'; renderMotion(); enterGame(); return; }
+  const p=requestMotion();
   p.then(ok=>{ if(ok) enterGame(); else showStartDenied(); }); };
-$('btn-retry-perm').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny'); return; }
-  const p=requestMotion(); ensureAudio();
-  p.then(ok=>{ if(ok) enterGame(); else showStartDenied(); }); };
-$('btn-start-gps').onclick=function(){ if(this.dataset.reason&&gpsState!=='unknown'
-    &&this.querySelector('small')&&gpsState==='denied'){ toast(gpsProblemText()); feedback('deny'); return; }
-  const p=startGPS(); ensureAudio(); /* 點擊手勢內同步請求定位 */
+$('btn-retry-perm').onclick=function(){ ensureAudio(); feedback('tap');
+  const p=enableStepCounting(); /* 感測不行會改用定位 */
   p.then(ok=>{ if(ok) enterGame(); else showStartDenied(); }); };
 $('btn-start-health').onclick=()=>{ enterGame(); healthPanel(); };
 $('btn-enter-anyway').onclick=()=>enterGame();
@@ -11257,26 +11279,27 @@ document.addEventListener('click',e=>{
       E.markLetterRead(s,set,idx); feedback('event',btn);
       openCard({title:l.title,body:l.body,
         onClose:()=>{ if(panelKind==='letters') lettersPanel(); render(); }}); break; }
-    case 'motion-on': { const p=requestMotion(); /* 點擊手勢內同步請求 */
+    case 'step-on': { const p=enableStepCounting(); /* 點擊手勢內同步請求 */
+      p.then(ok=>{ if(!ok) toast(diagText()||'計步還沒開啟');
+        if(panelKind==='settings') renderSettings(); if(panelKind==='health') healthPanel(); }); break; }
+    case 'motion-on': { const p=requestMotion(); /* 點擊手勢內同步請求（舊入口保留） */
       p.then(ok=>{ if(!ok) toast(motionProblemText()||'感測還沒開啟');
-        if(panelKind==='menu') renderSettings(); if(panelKind==='health') healthPanel(); }); break; }
-    case 'gps-on': { const p=startGPS(); /* 點擊手勢內同步請求定位 */
-      p.then(ok=>{ if(!ok) toast(gpsProblemText()||'GPS 還沒開啟');
-        if(panelKind==='menu') renderSettings(); if(panelKind==='health') healthPanel(); }); break; }
+        if(panelKind==='settings') renderSettings(); if(panelKind==='health') healthPanel(); }); break; }
+    case 'gps-on': { const p=startGPS(); /* 點擊手勢內同步請求定位（舊入口保留） */
+      p.then(ok=>{ if(!ok) toast(gpsProblemText()||'定位還沒開啟');
+        if(panelKind==='settings') renderSettings(); if(panelKind==='health') healthPanel(); }); break; }
     case 'walk-mode': feedback('tap',btn);
       if(motionState==='on'||gpsState==='on'){ enterWalkMode(); break; }
-      { const p=requestMotion();
-        p.then(ok=>{ if(ok) enterWalkMode();
-          else startGPS().then(()=>enterWalkMode()); }); } break;
+      enableStepCounting().then(()=>enterWalkMode()); break;
     case 'toggle-auto-depart': feedback('tap',btn); E.setAutoDepart(s,!s.autoDepart);
       save(); refreshPanel(); render(); break;
     case 'open-giant': { const v=E.bossLandmarkView(s); feedback('tap',btn);
-      openCard({title:'地標屍王：'+v.name,img:A('assets/scenes/zombie3.png'),
-        body:v.landmark+'盤踞著一隻巨體屍王（Lv'+v.level+'）。'+(v.defeated?'已經打倒了。':(v.savedHp?'上次打到剩 '+v.savedHp+' 血，牠不會回血。':'血很厚，可以分好幾次打，隨時撤退，牠不會回血。')),
+      openCard({title:'屍王：'+v.name,img:A('assets/scenes/zombie3.png'),
+        body:v.landmark+'盤踞著一隻屍王（Lv'+v.level+'）。'+(v.defeated?'已經打倒了。':(v.savedHp?'上次打到剩 '+v.savedHp+' 血，牠不會回血。':'血很厚，可以分好幾次打，隨時撤退，牠不會回血。')),
         actionsHtml:v.defeated?'<button class="choice-btn" data-act="card-ok">知道了</button>'
           :'<button class="choice-btn" data-act="giant-fight">迎擊</button><button class="choice-btn" data-act="card-ok">先離開</button>'}); break; }
     case 'giant-fight': { const r=E.startGiantBoss(s,Math.random);
-      if(r.ok) startBattleView(r.battle,'巨體屍王迎擊！隨時可撤退。');
+      if(r.ok) startBattleView(r.battle,'屍王迎擊！隨時可撤退。');
       else { toast(r.reason); feedback('deny',btn); } break; }
     case 'cycle-difficulty': feedback('tap',btn);
       { const order=['easy','standard','hard'];
@@ -11289,7 +11312,7 @@ document.addEventListener('click',e=>{
     case 'toggle-analytics': prefs.analytics=prefs.analytics===false; savePrefs();
       if(window.PetAnalytics&&PetAnalytics.setEnabled) PetAnalytics.setEnabled(prefs.analytics);
       feedback('tap',btn); refreshPanel(); break;
-    case 'toggle-cat': prefs.companionCat=!prefs.companionCat; savePrefs();
+    case 'toggle-cat': prefs.companionCat=!prefs.companionCat; prefs.companionCatChosen=true; savePrefs();
       feedback('pet',btn); refreshPanel(); render(); break;
     case 'weather-refresh': feedback('tap',btn); fetchWeather(true); break;
     case 'open-saves': feedback('tap',btn); savesPanel(); break;
@@ -11409,7 +11432,7 @@ async function nativeSyncSteps(request){
     if(r.added>0){ trackStepSource('shortcut'); feedback('pickup'); }
   }catch(e){}
   nativeSyncBusy=false; render();
-  if(panelKind==='menu') renderSettings();
+  if(panelKind==='settings') renderSettings();
 }
 if(window.NativeBridge&&NativeBridge.isNative()){
   NativeBridge.onBackButton(()=>{
@@ -11431,8 +11454,9 @@ if(window.NativeBridge&&NativeBridge.isNative()){
   ver.className='note'; ver.style.marginTop='10px';
   ver.textContent=(window.NativeBridge&&NativeBridge.isNative()
     ? 'App v'+NativeBridge.APP_VERSION+'・同步至實機 '+NativeBridge.SYNC_FIRMWARE
-    : '同步至實機 6.17.77');
+    : '同步至實機 '+NativeBridge.SYNC_FIRMWARE);
   $('start-card').appendChild(ver);
+  if(!isIOSDevice()) $('btn-start-health').style.display='none'; // 健康步數只給 iOS
   render();
   if(loadedSave.notice) setTimeout(()=>toast(loadedSave.notice),600);
   if(saveErrorMsg) setTimeout(()=>toast(saveErrorMsg),1200);
