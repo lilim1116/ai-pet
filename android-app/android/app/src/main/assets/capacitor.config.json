@@ -1,0 +1,9 @@
+{
+	"appId": "tw.idv.chenyutn.aipet",
+	"appName": "AI 寵物｜顏少波",
+	"webDir": "www",
+	"backgroundColor": "#2e2118",
+	"android": {
+		"allowMixedContent": false
+	}
+}

@@ -1,0 +1,11 @@
+node_modules/
+www/index.html
+android/app/src/main/assets/public/
+*.keystore
+*.jks
+keystore.properties
+www/assets/
+www/manifest.webmanifest
+www/icon-192.png
+www/icon-512.png
+www/apple-touch-icon.png

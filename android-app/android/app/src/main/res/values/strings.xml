@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AI 寵物｜顏少波</string>
+    <string name="title_activity_main">AI 寵物｜顏少波</string>
+    <string name="package_name">tw.idv.chenyutn.aipet</string>
+    <string name="custom_url_scheme">tw.idv.chenyutn.aipet</string>
+</resources>

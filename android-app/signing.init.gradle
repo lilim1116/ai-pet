@@ -1,0 +1,20 @@
+// CI 簽名注入：keystore 與密碼只走 GitHub Secrets 環境變數，不進 repo
+allprojects {
+    afterEvaluate { project ->
+        if (project.plugins.hasPlugin('com.android.application')) {
+            project.android {
+                signingConfigs {
+                    release {
+                        storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
+                        storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                        keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                        keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+                    }
+                }
+                buildTypes {
+                    release { signingConfig signingConfigs.release }
+                }
+            }
+        }
+    }
+}
