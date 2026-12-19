@@ -7379,8 +7379,29 @@ function createMockAdapter(){
 }
 
 // ---------- Firebase adapter（config 到手才會真的載 SDK） ----------
-function createFirebaseAdapter(config, importFn){
+function createFirebaseAdapter(config, importFn, opts){
+  opts = opts || {};
   const doImport = importFn || ((u) => import(u));
+  // T-096 Android App 原生 Google 登入：WEB_CLIENT_ID 是「網頁應用程式」OAuth 用戶端 ID，
+  // 不是密碼（用戶端密鑰不放任何地方）；Android 用戶端 ID 不能當 webClientId。
+  const WEB_CLIENT_ID = '189230298548-9rkg403r4atfqaqffbh705aismj8nohb.apps.googleusercontent.com';
+  let socialInit = false;
+  function isNativeApp(){
+    if (opts.isNative) return !!opts.isNative();
+    const nb = global.NativeBridge;
+    if (nb && nb.isNative) return !!nb.isNative();
+    const c = global.Capacitor;
+    return !!(c && typeof c.isNativePlatform === 'function' && c.isNativePlatform());
+  }
+  function nativeSocialLogin(){
+    if (opts.socialLogin) return opts.socialLogin;
+    const c = global.Capacitor;
+    return (c && c.Plugins && c.Plugins.SocialLogin) || null;
+  }
+  function isLoginCancel(e){
+    const t = String((e && e.code) || '') + ' ' + String((e && e.message) || e || '');
+    return /cancel/i.test(t);
+  }
   let app = null, auth = null, db = null, mods = null, user = null, authReady = null, lastAuthError = null;
   async function init(){
     if (app) return;
@@ -7427,6 +7448,33 @@ function createFirebaseAdapter(config, importFn){
     authError(){ return lastAuthError; },
     async signIn(){
       await init();
+      // T-096：App 內 WebView 跑不了 signInWithPopup/Redirect，改原生 Google 登入拿 idToken
+      // 再 signInWithCredential；網頁版與 iPhone 照原本 popup/redirect 不動。
+      if (isNativeApp()) {
+        const SocialLogin = nativeSocialLogin();
+        if (SocialLogin) {
+          try {
+            if (!socialInit) {
+              await SocialLogin.initialize({ google:{ webClientId: WEB_CLIENT_ID } });
+              socialInit = true;
+            }
+            const r = await SocialLogin.login({ provider:'google', options:{} });
+            const idToken = r && r.result && r.result.idToken;
+            if (!idToken) throw new Error('native login returned no idToken');
+            const cred = await mods.authMod.signInWithCredential(auth,
+              mods.authMod.GoogleAuthProvider.credential(idToken));
+            user = { uid:cred.user.uid, displayName:cred.user.displayName || '', email:cred.user.email || '' };
+            return user;
+          } catch (e) {
+            if (isLoginCancel(e)) {
+              const err = new Error(''); err.code = 'auth/popup-closed-by-user';
+              err.cancelled = true; throw err; // 使用者取消：UI 不顯示錯誤
+            }
+            const err = new Error('登入失敗，請再試一次');
+            err.code = 'native-login-failed'; err.cause = e; throw err;
+          }
+        }
+      }
       const provider = new mods.authMod.GoogleAuthProvider();
       try {
         const r = await mods.authMod.signInWithPopup(auth, provider);
@@ -7442,7 +7490,16 @@ function createFirebaseAdapter(config, importFn){
         throw e;
       }
     },
-    async signOut(){ await init(); await mods.authMod.signOut(auth); user = null; },
+    async signOut(){
+      await init();
+      if (isNativeApp()) {
+        const SocialLogin = nativeSocialLogin();
+        if (SocialLogin && SocialLogin.logout) {
+          try { await SocialLogin.logout({ provider:'google' }); } catch (e) {}
+        }
+      }
+      await mods.authMod.signOut(auth); user = null;
+    },
     async getDoc(uid, slot){
       await init();
       const snap = await mods.fsMod.getDoc(slotRef(uid, slot));
@@ -7689,7 +7746,7 @@ global.CloudSync = api;
 // health-import 對帳（取最大值只補差額，不雙計）；拒絕就退感測計步。
 (function (global) {
 'use strict';
-var APP_VERSION = '1.0.0';
+var APP_VERSION = '1.1.0';
 var SYNC_FIRMWARE = '6.17.87';
 var RELEASES_API = 'https://api.github.com/repos/lilim1116/ai-pet/releases/latest';
 
@@ -11495,7 +11552,8 @@ document.addEventListener('click',e=>{
         track('cloud_login',{result:r.ok?'success':r.redirecting?'redirect':'fail',method:'google'});
         cloudMsg=r.redirecting?'正在跳去 Google 登入…':'登入成功，開始第一次同步。';
         savesPanel(); if(r.ok) doCloudSync('sign-in',true);
-      }).catch(e=>{ track('cloud_login',{result:'fail',method:'google'});
+      }).catch(e=>{ if(e&&e.cancelled){ cloudMsg=''; savesPanel(); return; }
+        track('cloud_login',{result:'fail',method:'google'});
         cloudMsg='Google 登入失敗：'+cloudErrText(e); savesPanel(); });
       break; }
     case 'cloud-sync-now': feedback('tap',btn); doCloudSync('manual',true); break;
