@@ -1,8 +1,8 @@
 {
   "name": "ai-pet-android",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "AI 寵物｜顏少波 Android App（Capacitor 殼，共用 web-demo 不分叉）",
+  "description": "AI 寵物｜顏少波 Android App（Capacitor 殼，打開線上網頁版不分叉）",
   "scripts": {
     "prepare-www": "node scripts/prepare-www.js",
     "sync": "npm run prepare-www && cap sync android",
@@ -12,7 +12,8 @@
     "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.2.0",
-    "@capgo/capacitor-health": "^9.0.0"
+    "@capgo/capacitor-health": "^9.0.0",
+    "@capgo/capacitor-social-login": "^9.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0"

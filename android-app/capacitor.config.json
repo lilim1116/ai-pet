@@ -3,6 +3,10 @@
   "appName": "AI 寵物｜顏少波",
   "webDir": "www",
   "backgroundColor": "#2e2118",
+  "server": {
+    "url": "https://lilim1116.github.io/ai-pet/",
+    "errorPath": "offline.html"
+  },
   "android": {
     "allowMixedContent": false
   }
