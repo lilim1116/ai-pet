@@ -1876,7 +1876,7 @@ function newState(now){
       unseen:false, tainanBaseM:null, pendingNotice:'', pendingCount:0, pendingBackfill:false }, // T-082 打卡照
     recipesUnlocked: DATA.recipes.filter(r=>r.unlock_node<0).map(r=>r.id),
     lastRecipeUnlocked:0, recipeRollDay:0, recipeRollCount:0,
-    weather:{ type:0, tempBand:3, real:false, typhoonSeen:false, syncedAt:0 },
+    weather:{ type:0, tempBand:3, real:false, typhoonSeen:false, lastTyphoonDay:0, syncedAt:0 },
     events:{ flags:0, flagDay:{}, namedFlags:{}, mainline:{ enteredDay:[1,0,0,0,0,0,0,0], relayDay:0 }, /* T-077 具名旗標+主線保底 */
       lastFired:{}, suppressedDay:0, suppressed:[],
       letterBits:[0,0,0,0,0,0,0,0,0,0,0], lettersRead:[0,0,0,0,0,0,0,0,0,0,0] /* T-065 set10 擴至十一組 */, relation:0, factions:[0,0,0,0,0],
@@ -1912,7 +1912,7 @@ function newState(now){
   };
   s.weather.type = weatherFor(s.day, 0);
   s.weather.tempBand = temperatureFor(s.day, s.weather.type);
-  if (s.weather.type === 4) s.weather.typhoonSeen = true;
+  if (s.weather.type === 4){ s.weather.typhoonSeen = true; s.weather.lastTyphoonDay = s.day; }
   generateQuestsForDay(s, s.day);
   return s;
 }
@@ -2321,7 +2321,7 @@ function migrate(raw, now){
         s.weather.tempBand = temperatureFor(s.day, simType);
       }
     }
-    if (s.weather.type === 4) s.weather.typhoonSeen = true;
+    if (s.weather.type === 4){ s.weather.typhoonSeen = true; s.weather.lastTyphoonDay = s.day; }
     if (!s.baseSeed) s.baseSeed = base.baseSeed; // 舊檔種子0補隨機（任務不再全玩家相同）
     s.baseSeed = s.baseSeed >>> 0;
   }
@@ -2635,7 +2635,7 @@ function setRealWeather(s, wmoCode, tempMaxC, tempMinC, gustMs, now){
   s.weather.tempBand = tempBandFromMeanTemp((tempMaxC + tempMinC) * 0.5);
   s.weather.real = true;
   s.weather.syncedAt = now ? now.getTime() : Date.now();
-  if (s.weather.type === 4) s.weather.typhoonSeen = true;
+  if (s.weather.type === 4){ s.weather.typhoonSeen = true; s.weather.lastTyphoonDay = s.day; }
   return weatherInfo(s);
 }
 // UI fetch Open-Meteo 後把 JSON（物件或字串）注入；挑與今日日期相符的一格套用
@@ -2657,7 +2657,7 @@ function clearRealWeather(s){ if (!s.weather.real) return weatherInfo(s);
   s.weather.real = false;
   s.weather.type = weatherFor(s.day, cityIndex(s));
   s.weather.tempBand = temperatureFor(s.day, s.weather.type);
-  if (s.weather.type === 4) s.weather.typhoonSeen = true;
+  if (s.weather.type === 4){ s.weather.typhoonSeen = true; s.weather.lastTyphoonDay = s.day; }
   return weatherInfo(s); }
 function weatherInfo(s){
   const type = clamp(Math.floor(s.weather.type) || 0, 0, WEATHERS.length - 1);
@@ -4487,33 +4487,62 @@ const FLAVOR_LINES = [ // 橋接 kFlavorLines 15句（flavor_index 對位）
   '廟口的石獅子淋過雨，腳邊積著一小灘香灰水。','騎樓天花板滴著水，正好落在便利商店的傘架旁。',
   '河堤邊的芒草晃著，遠處橋墩下有人生過火的痕跡。','老公寓樓梯間堆著回收紙箱，牆上日曆停在很久以前。',
   '菜市場遮雨棚下還滴水，攤位鐵架上掛著一把秤。'];
-// 探查環境句（6.17.87 同步實機 explore_ambient.h）：方向×天氣×
-// 縣市×深度帶四維子句組一句，seed 同日同格同方向穩定。池與
-// hash 與正典逐字一致（由正典程式化產生，勿手改分叉）。
-const AMBIENT_DIR_LINES = [["往北的騎樓下堆著倒下的機車", "北邊巷口的招牌斜斜掛著", "往北看，公車站牌被藤蔓爬滿", "北邊的早餐店鐵捲門拉到一半"], ["往東的騎樓滴著水", "東邊巷子裡停著一排沒氣的腳踏車", "往東看，檳榔攤的玻璃櫃空著", "東邊的廟口石獅子淋得濕亮"], ["往南的路邊芒草長得比人高", "南邊騎樓下塑膠椅排得整整齊齊", "往南看，夜市的攤車還停在原地", "南邊的柑仔店招牌歪了一邊"], ["往西的巷子堆著回收紙箱", "西邊的河堤邊有人生過火", "往西看，老公寓的窗戶全黑著", "西邊菜市場的遮雨棚還滴著水"]];
-const AMBIENT_WEATHER_LINES = [["日頭曬得路面發亮", "陽光落在空街道上，影子很短", "天很藍，遠處的山看得很清楚"], ["天陰陰的，風裡有潮濕的味道", "雲壓得很低，街道暗了一截", "陰天沒風，連招牌都不晃"], ["梅雨下個不停，騎樓邊全是水痕", "雨絲斜斜的，鞋底早就濕了", "水溝邊的水流得很慢，帶著落葉"], ["雷陣雨說來就來，雨點打得鐵皮直響", "雷聲在遠處滾，雨把街尾遮住了", "雨下得又急又大，排水孔的水打著轉"], ["颱風的風推著人走，招牌晃個不停", "風雨打在臉上，眼睛都睜不開", "路邊的樹被吹彎了腰，落葉滿天飛"], ["霧把街尾吞了，只看得見近處", "霧氣貼著地面，腳步聲變得很悶", "能見度很低，招牌只剩一個影子"]];
-const AMBIENT_COUNTY_LINES = [["桃園的埤塘邊水鳥驚起又落下", "桃園的風帶著機場那邊的味道", "這一帶的豆干店招牌還亮著一半"], ["新竹的風大得推人，米粉攤的帆布直抖", "這一帶的貢丸湯招牌褪了色", "新竹的巷子裡還飄著淡淡的米香"], ["苗栗的山就在路邊，霧氣繞著山頭", "這一帶的粄條店門口停著舊機車", "苗栗的田邊水溝映著天光"], ["台中騎樓寬得能躲雨，太陽餅招牌還在", "這一帶的夜市攤位排到巷子底", "台中的街道很寬，空得聽得見回音"], ["彰化的肉圓攤鐵鍋冷了，招牌還很新", "這一帶的田野一望無際，風吹過整片田", "彰化的老街騎樓下掛著紅燈籠"], ["雲林的田邊種滿花生，土裡有雨的味道", "這一帶的布袋戲台還搭在廟口", "雲林的風帶著海邊的鹹味"], ["嘉義的火雞肉飯招牌一間接一間", "這一帶的小火車軌道長滿了草", "嘉義的午後悶熱，樹影下才涼快一點"], ["台南巷子彎來彎去，老屋牆曬得發燙", "牛肉湯招牌還掛著，鍋早就冷了", "台南的廟口香灰積了厚厚一層"]];
-const AMBIENT_DEPTH_LINES = [["少波說這一帶他熟，腳步放得很輕", "離安全屋不遠，少波走得還算放鬆", "少波邊走邊看，說先摸清這一帶", "這一帶還算安靜，少波偶爾回頭確認"], ["少波壓低聲音，說越往裡越要小心", "街道越來越空，少波把手放在槍邊", "少波走走停停，耳朵一直聽著動靜", "痕跡變多了，少波停下腳步看"], ["少波的呼吸放得很慢，說這裡不對勁", "深處安靜得過分，少波連話都不說了", "少波握緊了槍，示意放輕腳步", "抓痕又深又新，少波臉色沉了下來"]];
+// 探查方向句 v2（162 句池，T-004 待裁改為採用）：方向句＋第二句（場景帶／天氣／縣市／少波深度）。
+// 句庫與抽句規則跟實機 explore_ambient.h v2 逐字一致，由同一份 direction_pool_v2.json 產生，勿手改分叉。
+// h：時段 m 晨5–9 d 白天6–18 e 黃昏16–19 n 夜18–5；w:'dry' 只在晴／陰出現。
+const AMBIENT_V2 = {"dir":[[{"t":"向北走，風迎面吹來，騎樓下的招牌輕輕搖晃。","h":"","w":""},{"t":"往北的路口堆著沙包，少波側身從縫隙間穿過。","h":"","w":""},{"t":"北邊樓群越來越密，巷子裡的回音也變得清楚。","h":"","w":""},{"t":"向北經過公車站，站牌時刻表被雨水沖得模糊。","h":"","w":""},{"t":"往北走，行道樹落葉鋪滿人行道，踩上去沙沙響。","h":"","w":""},{"t":"北向的地下道口積著水，水面映著閃爍的燈管。","h":"","w":""},{"t":"向北繞開倒塌棚架，碎木與鐵皮散在路中央。","h":"","w":""},{"t":"往北的街道還留著車流痕跡，斑馬線被磨得發亮。","h":"","w":""},{"t":"北邊傳來遠遠的鐵軌聲，少波抬頭望了一眼。","h":"","w":""},{"t":"向北沿著騎樓走，每扇鐵捲門都關得緊緊的。","h":"","w":""}],[{"t":"向東走，晨光從樓縫漏進來，騎樓柱影一格格退到身後。","h":"m","w":"dry"},{"t":"往東的巷子漸漸上坡，牆邊停滿落灰的機車與腳踏車。","h":"","w":""},{"t":"東邊傳來鐵捲門輕響，少波停步聽完，才繼續往前。","h":"","w":""},{"t":"向東繞過倒下的路牌，柏油路裂縫裡冒出細小的草。","h":"","w":""},{"t":"往東走，透天厝的陽台晾著褪色衣物，風一吹輕輕晃。","h":"","w":""},{"t":"東側的排水溝水聲變急，溝蓋上堆著枯葉與塑膠袋。","h":"","w":""},{"t":"向東穿過窄巷，兩旁冷氣室外機滴水，地面一片濕亮。","h":"","w":""},{"t":"往東的路口沒有車，紅綠燈還在無聲地輪流亮著。","h":"","w":""},{"t":"東邊山影壓在屋頂後，街道越走越安靜，只剩腳步聲。","h":"","w":""},{"t":"向東貼著牆走，招牌的影子斜斜蓋住半條人行道。","h":"","w":""}],[{"t":"向南走，熱氣從柏油路往上蒸，騎樓下還留一點涼。","h":"d","w":"dry"},{"t":"往南的省道筆直延伸，路邊檳榔攤的燈箱早已熄了。","h":"","w":""},{"t":"南邊風裡帶著稻田水氣，少波把袖口往上捲了捲。","h":"","w":""},{"t":"向南經過加油站，空油槍掛在島邊，地面有淡淡油味。","h":"","w":""},{"t":"往南走，工廠鐵皮屋頂反著光，圍牆邊野草長得很高。","h":"","w":""},{"t":"南向的橋面風大，河水在橋下慢慢推著漂流的樹枝。","h":"","w":""},{"t":"向南穿過村落，廟口廣場空著，香爐裡只剩冷灰。","h":"","w":""},{"t":"往南的路越走越寬，路肩停著爆胎的貨車與三角錐。","h":"","w":""},{"t":"南邊雲層低低壓著，遠處田野間立著一排電線桿。","h":"","w":""},{"t":"向南沿著水圳走，圳邊水泥路被曬得微微發白。","h":"d","w":"dry"}],[{"t":"向西走，夕光斜進騎樓，把柱子和影子拉得很長。","h":"e","w":"dry"},{"t":"往西的街道通向河堤，風裡漸漸有了潮濕的土味。","h":"","w":""},{"t":"西邊天空泛著橘紅，少波瞇起眼，腳步沒有放慢。","h":"e","w":"dry"},{"t":"向西繞過廢棄車輛，碎玻璃在鞋底下輕輕作響。","h":"","w":""},{"t":"往西走，鐵皮加蓋的屋簷下堆著紙箱與舊輪胎。","h":"","w":""},{"t":"西側巷口掛著褪色布條，風一過，布角啪地翻起。","h":"","w":""},{"t":"向西穿過空地，雜草擦過褲管，留下細小的草籽。","h":"","w":""},{"t":"往西的路燈一盞盞亮著，燈下飛蟲繞成一小團。","h":"n","w":""},{"t":"西邊傳來海風的鹹味，路旁鐵門被鹽分鏽得發紅。","h":"","w":""},{"t":"向西貼著圍牆前進，牆上舊海報被雨泡得捲了邊。","h":"","w":""}]],"band":[[{"t":"騎樓下地磚凹凸不平，少波避開積水，貼著柱子走。","h":"","w":""},{"t":"公車站牌旁的長椅落滿灰，時刻表還停在舊班次。","h":"","w":""},{"t":"騎樓深處傳來滴水聲，一滴一滴敲在鐵桶蓋上。","h":"","w":""},{"t":"站牌邊的垃圾桶翻倒了，飲料杯滾到路緣停住。","h":"","w":""},{"t":"騎樓柱上貼滿舊廣告，邊角被風掀得啪啪作響。","h":"","w":""},{"t":"沿著騎樓往前，藥局玻璃門後還亮著微弱燈光。","h":"","w":""},{"t":"公車亭的遮雨棚破了一角，雨水沿著破口往下淌。","h":"","w":""},{"t":"騎樓轉角堆著花盆，枯掉的枝葉垂在牆邊。","h":"","w":""}],[{"t":"超商自動門開著一條縫，冷氣早停了，只剩悶熱。","h":"","w":""},{"t":"市場入口的鐵門半掩，裡頭傳出淡淡的魚腥味。","h":"","w":""},{"t":"超商騎樓下停著送貨推車，紙箱被雨泡得發軟。","h":"","w":""},{"t":"菜市場攤位蓋著帆布，帆布下露出空籃與秤盤。","h":"","w":""},{"t":"超商招牌閃了兩下熄滅，玻璃上全是灰與手印。","h":"","w":""},{"t":"市場巷裡水溝蓋鬆動，踩上去發出空空的響聲。","h":"","w":""},{"t":"超商後門堆著空瓶籃，瓶身在風裡互相輕碰。","h":"","w":""},{"t":"市場邊的雜貨店拉下鐵門，門縫裡塞著一張紙條。","h":"","w":""}],[{"t":"夜市攤車排在巷邊，油鍋冷了，棚布還留著煙味。","h":"","w":""},{"t":"停車場格線褪得發白，幾輛車的車窗蒙著厚灰。","h":"","w":""},{"t":"巷弄裡掛著一串燈泡，多數熄了，剩幾顆還亮。","h":"","w":""},{"t":"夜市入口的拱門歪著，字牌缺了一角，輕輕晃。","h":"","w":""},{"t":"停車場角落堆著三角錐與斷掉的柵欄桿。","h":"","w":""},{"t":"巷子越走越窄，兩旁牆面留著攤位靠過的油痕。","h":"","w":""},{"t":"夜市地面黏著糖漬與油漬，鞋底走起來微微發澀。","h":"","w":""},{"t":"停車場出口的繳費機螢幕黑著，投幣口塞滿落葉。","h":"","w":""}],[{"t":"捷運入口的電扶梯停著，少波沿著階梯慢慢往下。","h":"","w":""},{"t":"地下街店鋪多半拉下鐵門，走道只剩緊急燈亮著。","h":"","w":""},{"t":"月台邊黃線磨得發亮，隧道深處傳來低低風聲。","h":"","w":""},{"t":"地下街轉角的販賣機還亮著，玻璃後排著空罐。","h":"","w":""},{"t":"捷運站出口的欄杆鏽了，階梯上散著濕報紙。","h":"","w":""},{"t":"地下通道牆面貼著舊廣告，人物笑臉被水漬泡花。","h":"","w":""},{"t":"車站大廳空蕩蕩，廣播喇叭偶爾發出細小雜音。","h":"","w":""},{"t":"地下街的地板反著冷光，腳步聲在走廊裡迴盪。","h":"","w":""}]],"weather":[[{"t":"太陽曬得柏油發軟，少波沿著屋簷陰影往前走。","h":"d","w":"dry"},{"t":"晴空下街道亮得刺眼，遠處熱氣讓景物微微晃動。","h":"d","w":"dry"},{"t":"陽光落在騎樓柱上，灰塵在光裡慢慢飄著。","h":"d","w":"dry"},{"t":"天氣晴朗，行道樹影子清楚地鋪滿人行道。","h":"d","w":""},{"t":"曬熱的鐵皮屋頂散著氣味，巷子裡悶得安靜。","h":"d","w":""},{"t":"少波抬手遮了遮光，低聲說走陰影裡。","h":"d","w":""}],[{"t":"雲層壓得很低，街道顏色像被水洗淡了一層。","h":"","w":""},{"t":"陰天風不大，招牌與布條都垂著不動。","h":"","w":""},{"t":"天光灰灰的，騎樓深處比平常更暗一些。","h":"","w":""},{"t":"雲影慢慢移過屋頂，路面忽明忽暗。","h":"","w":""},{"t":"陰沉天色下，遠處山影只剩一條淡淡輪廓。","h":"","w":""},{"t":"少波望了望天，把雨衣帽子先翻了出來。","h":"","w":""}],[{"t":"梅雨下得細密，騎樓邊緣不斷滴著水珠。","h":"","w":""},{"t":"牆面返潮發暗，空氣裡全是霉味與濕氣。","h":"","w":""},{"t":"雨絲斜斜飄進巷子，地面濕得反著微光。","h":"","w":""},{"t":"少波抖了抖傘面，水珠沿著傘骨往下滾。","h":"","w":""},{"t":"梅雨季的排水溝漲滿，落葉貼在溝蓋上。","h":"","w":""},{"t":"衣角被潮氣浸得發沉，腳步也跟著慢下來。","h":"","w":""}],[{"t":"雷聲滾過屋頂，雨點忽然密密砸在鐵皮棚上。","h":"","w":""},{"t":"午後暴雨來得急，路邊水流沿著路緣往下沖。","h":"","w":""},{"t":"少波閃進騎樓，聽雨聲把街道蓋得只剩一片白。","h":"","w":""},{"t":"閃電亮起的瞬間，空蕩路口被照得清清楚楚。","h":"","w":""},{"t":"雷陣雨打落一地葉子，排水孔邊捲起小小漩渦。","h":"","w":""},{"t":"雨勢稍歇，熱氣混著濕氣從地面往上冒。","h":"","w":""}],[{"t":"颱風的風推著人走，招牌晃個不停。","h":"","w":""},{"t":"風雨打在臉上，眼睛都睜不開。","h":"","w":""},{"t":"路邊的樹被吹彎了腰，落葉滿天飛。","h":"","w":""},{"t":"雨橫著打進騎樓，地上的水一路往低處流。","h":"","w":""},{"t":"鐵皮屋頂被風掀得砰砰響，碎片飛過路口。","h":"","w":""},{"t":"少波貼著牆走，每一步都先踩穩了才換腳。","h":"","w":""}],[{"t":"霧從河面漫上街道，路燈只剩一圈圈模糊光暈。","h":"","w":""},{"t":"前方樓影隱進霧裡，腳步聲聽起來格外近。","h":"","w":""},{"t":"少波放慢速度，伸手撥開垂在眼前的濕霧。","h":"","w":""},{"t":"霧氣貼著地面流動，鞋尖一會兒就看不清了。","h":"","w":""},{"t":"遠處傳來模糊聲響，方向在霧裡難以分辨。","h":"","w":""},{"t":"霧中的騎樓一格格延伸，像走不完的長廊。","h":"","w":""}]],"afterTyphoon":[{"t":"颱風過後，路樹倒在人行道上，枝葉還帶著雨水。","h":"","w":""},{"t":"招牌被風扯歪了，鐵架在餘風裡輕輕作響。","h":"","w":""},{"t":"路面散著碎瓦與樹枝，少波一步步挑著乾處走。","h":"","w":""},{"t":"積水退去後留下泥痕，牆腳標出曾經的水位。","h":"","w":""},{"t":"電線垂在巷口上方，少波抬頭確認後才通過。","h":"","w":""},{"t":"颱風後的空氣很清，遠處山稜線看得格外清楚。","h":"","w":""}],"monsoon":[{"t":"東北季風迎面刮來，騎樓下的布條被吹得筆直。","h":"","w":""},{"t":"風從巷口灌進來，落葉貼著地面快速打轉。","h":"","w":""},{"t":"少波拉緊外套拉鍊，逆著風一步步往前。","h":"","w":""},{"t":"季風吹得鐵捲門輕響，整條街像在低聲呼吸。","h":"","w":""},{"t":"乾燥冷風帶走濕氣，嘴唇很快就變得發乾。","h":"","w":""},{"t":"風勢一陣強過一陣，路牌在桿子上微微震動。","h":"","w":""}],"county":[[{"t":"桃園的工業區道路很長，貨櫃車停在路肩不動。","h":"","w":""},{"t":"機場捷運高架橋下陰影很長，橋墩邊長著雜草。","h":"","w":""},{"t":"老街溪沿岸步道濕滑，欄杆上掛著被沖來的布條。","h":"","w":""},{"t":"桃園台地上的紅土路沾鞋，路邊工廠一間接一間。","h":"","w":""},{"t":"航空城空地圍著鐵皮，風吹得圍籬輕輕作響。","h":"","w":""},{"t":"桃園的眷村巷子窄窄的，紅門上的門牌還在。","h":"","w":""}],[{"t":"新竹風大，騎樓下的塑膠椅被吹得東倒西歪。","h":"","w":""},{"t":"新竹的老城區巷子很細，門口還晾著米粉架。","h":"","w":""},{"t":"新竹的海風從西邊灌進來，路樹全往東斜。","h":"","w":""},{"t":"新竹的寬馬路兩旁是玻璃大樓，窗面映著灰雲。","h":"","w":""},{"t":"新竹巷口的貢丸店招牌還在，湯鍋早已見底。","h":"","w":""},{"t":"頭前溪河堤上風聲不斷，芒草整片往同一邊倒。","h":"","w":""}],[{"t":"苗栗山坡上的茶園一層層退遠，霧卡在稜線邊。","h":"","w":""},{"t":"通霄海邊風車慢慢轉著，海風帶著鹽與沙。","h":"","w":""},{"t":"苗栗的舊鐵道沿著山腰走，隧道口長滿蕨類。","h":"","w":""},{"t":"客庄夥房前曬穀場空著，紅磚牆被太陽曬得發燙。","h":"d","w":"dry"},{"t":"苗栗丘陵路彎彎曲曲，路邊柑橘園落了一地果。","h":"","w":""},{"t":"後龍溪橋下水聲低沉，橋墩邊堆著漂流木。","h":"","w":""}],[{"t":"台中綠川水岸階梯濕滑，水面漂著落葉與紙杯。","h":"","w":""},{"t":"梧棲漁港卸魚台空著，冰塊融成一灘灘水。","h":"","w":""},{"t":"台中騎樓寬敞，百貨外牆的廣告布被風掀起一角。","h":"","w":""},{"t":"大甲溪橋面風大，河床砂石在陽光下發白。","h":"d","w":"dry"},{"t":"台中的重劃區空地很大，路燈整排站著沒人。","h":"","w":""},{"t":"台中盆地熱氣悶著，遠山被霾壓成淡淡一層。","h":"d","w":"dry"}],[{"t":"彰化平原一望無際，稻田間電線桿排向遠方。","h":"","w":""},{"t":"彰化的山坡樹影很密，石階縫裡長著青苔。","h":"","w":""},{"t":"彰化海邊的泥灘一路退開，風裡全是潮水味。","h":"","w":""},{"t":"彰化的市場邊騎樓低矮，蒸籠疊在牆邊落灰。","h":"","w":""},{"t":"濁水溪北岸風沙細細，路邊芭樂園圍著防風網。","h":"","w":""},{"t":"彰化的老巷紅磚牆還在，門環在風裡輕輕敲著。","h":"","w":""}],[{"t":"雲林蒜田邊土味很重，曬蒜的竹簍堆在路旁。","h":"","w":""},{"t":"西螺大橋紅色鋼架橫過濁水溪，橋面空無一車。","h":"","w":""},{"t":"虎尾糖廠五分車軌道生鏽，甘蔗葉散在路邊。","h":"","w":""},{"t":"雲林平原風吹花生田，低矮作物整片起伏。","h":"","w":""},{"t":"雲林的鄉道兩旁是農舍，屋簷下吊著曬乾的菜。","h":"","w":""},{"t":"雲林海邊風很大，遠處煙囪的影子一動不動。","h":"","w":""}],[{"t":"嘉義森林鐵路道班房邊，枕木在潮氣裡發暗。","h":"","w":""},{"t":"嘉義的養殖池一格格排開，水車停著不轉。","h":"","w":""},{"t":"嘉義平原稻浪起伏，農路邊水圳流得很慢。","h":"","w":""},{"t":"嘉義往山上的公路雲霧低垂，路牌被水氣蒙住。","h":"","w":""},{"t":"嘉義市區圓環空著，噴水池裡積著雨水與落葉。","h":"","w":""},{"t":"嘉義沿海的鹽田荒著，廢棄鹽倉屋頂破了一角。","h":"","w":""}],[{"t":"台南老屋騎樓連成一線，木門上的春聯早已褪色。","h":"","w":""},{"t":"台南的窄巷掛著燈籠，多數已經熄了。","h":"","w":""},{"t":"台南的老街路面留著炮屑，牆角堆著燒過的竹架。","h":"","w":""},{"t":"台南海邊風帶著鹽味，老城牆根長滿野草。","h":"","w":""},{"t":"台南巷弄裡小吃招牌一塊接一塊，店門都關著。","h":"","w":""},{"t":"曾文溪畔沙洲寬闊，水鳥在遠處低低飛過。","h":"","w":""}]],"depth":[[{"t":"少波說這一帶他熟，腳步放得很輕。","h":"","w":""},{"t":"離安全屋不遠，少波走得還算放鬆。","h":"","w":""},{"t":"少波邊走邊看，說先摸清這一帶。","h":"","w":""},{"t":"這一帶還算安靜，少波偶爾回頭確認。","h":"","w":""}],[{"t":"少波壓低聲音，說越往裡越要小心。","h":"","w":""},{"t":"街道越來越空，少波把手放在槍邊。","h":"","w":""},{"t":"少波走走停停，耳朵一直聽著動靜。","h":"","w":""},{"t":"痕跡變多了，少波停下腳步看。","h":"","w":""}],[{"t":"少波的呼吸放得很慢，說這裡不對勁。","h":"","w":""},{"t":"深處安靜得過分，少波連話都不說了。","h":"","w":""},{"t":"少波握緊了槍，示意放輕腳步。","h":"","w":""},{"t":"抓痕又深又新，少波臉色沉了下來。","h":"","w":""}]]};
+const AMBIENT_DIR_LINES = AMBIENT_V2.dir.map(g => g.map(x => x.t));
+const AMBIENT_WEATHER_LINES = AMBIENT_V2.weather.map(g => g.map(x => x.t));
+const AMBIENT_COUNTY_LINES = AMBIENT_V2.county.map(g => g.map(x => x.t));
+const AMBIENT_DEPTH_LINES = AMBIENT_V2.depth.map(g => g.map(x => x.t));
+const AMBIENT_KEYS = ['騎樓','鐵捲門','招牌','站牌','巷','路燈','落葉','柱','積水','鐵皮','風','雨','霧','河堤','溪','海','少波'];
 function exploreDepthBand(depth){ return depth <= 3 ? 0 : (depth <= 9 ? 1 : 2); }
-function ambientHash(day, depth, dir, node, weather, salt){
-  let x = (salt ^ Math.imul(day, 2654435761) ^
-    Math.imul(depth + 64, 2246822519) ^ Math.imul(dir + 8, 3266489917) ^
-    Math.imul(node + 16, 668265263) ^ Math.imul(weather + 4, 374761393)) >>> 0;
+function ambientHash(day, depth, dir, node, weather, hour3, salt){
+  let x = (salt ^ Math.imul(day, 2654435761) ^ Math.imul(depth + 64, 2246822519) ^
+    Math.imul(dir + 8, 3266489917) ^ Math.imul(node + 16, 668265263) ^
+    Math.imul(weather + 4, 374761393) ^ Math.imul(hour3 + 32, 2654435769)) >>> 0;
   x ^= x >>> 16; x = Math.imul(x, 0x7feb352d);
   x ^= x >>> 15; x = Math.imul(x, 0x846ca68b);
   x ^= x >>> 16; return x >>> 0; }
-function composeExploreAmbient(day, depth, dir, weather, node){
+function ambientHourOk(tag, hr){ if (!tag) return true; if (tag === 'd') return hr >= 6 && hr < 18;
+  if (tag === 'm') return hr >= 5 && hr < 9; if (tag === 'e') return hr >= 16 && hr < 19;
+  if (tag === 'n') return hr >= 18 || hr < 5; return true; }
+function ambientClash(a, b){ return AMBIENT_KEYS.some(k => a.includes(k) && b.includes(k)); }
+function ambientPick(list, hf, salt, hr, wx, avoid){
+  let ok = list.filter(x => ambientHourOk(x.h, hr) && (x.w !== 'dry' || wx <= 1)); if (!ok.length) return null;
+  if (avoid){ const nc = ok.filter(x => !ambientClash(x.t, avoid)); if (nc.length) ok = nc; }
+  const i = hf(salt) % ok.length;
+  if (ok[i].t.includes('少波') && hf(salt + 1) % 3){ const no = ok.filter(x => !x.t.includes('少波'));
+    if (no.length) return no[hf(salt + 2) % no.length].t; }
+  return ok[i].t; }
+// st: { day, depth, dir 0北1東2南3西, node 0–7, weather 0晴1陰2梅雨3雷陣雨4颱風5霧, tempBand 0–5, hour 0–23, lastTyphoonDay }
+function composeExploreAmbient(st){
   const clampIdx = (v, n) => v < 0 ? 0 : (v >= n ? n - 1 : v);
-  const d = clampIdx(dir | 0, 4), nd = clampIdx(node | 0, 8);
-  const w = clampIdx(weather | 0, 6), band = exploreDepthBand(depth);
-  const pick = (salt, n) => ambientHash(day >>> 0, depth, d, nd, w, salt) % n;
-  return AMBIENT_DIR_LINES[d][pick(0x9e3779b9, AMBIENT_DIR_LINES[d].length)] + '，' +
-    AMBIENT_WEATHER_LINES[w][pick(0x85ebca6b, AMBIENT_WEATHER_LINES[w].length)] + '；' +
-    AMBIENT_COUNTY_LINES[nd][pick(0xc2b2ae35, AMBIENT_COUNTY_LINES[nd].length)] + '，' +
-    AMBIENT_DEPTH_LINES[band][pick(0x27d4eb2f, AMBIENT_DEPTH_LINES[band].length)] + '。'; }
-function exploreAmbientForState(s, dir){
-  return composeExploreAmbient(s.day, s.depth, dir,
-    clamp(Math.floor(s.weather.type) || 0, 0, 5), cityIndex(s)); }
+  const day = st.day >>> 0, depth = st.depth | 0, dir = clampIdx(st.dir | 0, 4), node = clampIdx(st.node | 0, 8);
+  const wx = clampIdx(st.weather | 0, 6), hr = clampIdx(st.hour | 0, 24), tb = st.tempBand | 0;
+  const hf = salt => ambientHash(day, depth, dir, node, wx, Math.floor(hr / 3), salt);
+  const base = ambientPick(AMBIENT_V2.dir[dir], hf, 0x9e3779b9, hr, wx);
+  const band = Math.min(3, Math.floor(depth / 6));
+  const ld = st.lastTyphoonDay | 0;
+  const afterTy = wx !== 4 && ld > 0 && day - ld >= 1 && day - ld <= 2;
+  let wxList = AMBIENT_V2.weather[wx];
+  if (afterTy) wxList = AMBIENT_V2.afterTyphoon;
+  else if ((wx === 0 || wx === 1) && tb <= 1) wxList = AMBIENT_V2.monsoon;
+  const notable = afterTy || wx >= 2 || wxList === AMBIENT_V2.monsoon;
+  const kinds = notable ? ['weather','weather','band','county'] : ['band','band','county','weather'];
+  if (!base.includes('少波')) kinds.push('depth');
+  const kind = kinds[hf(0x85ebca6b) % kinds.length];
+  let extra = null;
+  if (kind === 'weather') extra = ambientPick(wxList, hf, 0xc2b2ae35, hr, wx, base);
+  if (kind === 'county') extra = ambientPick(AMBIENT_V2.county[node], hf, 0x27d4eb2f, hr, wx, base);
+  if (kind === 'depth') extra = ambientPick(AMBIENT_V2.depth[exploreDepthBand(depth)], hf, 0x165667b1, hr, wx, base);
+  if (!extra) extra = ambientPick(AMBIENT_V2.band[band], hf, 0xd3a2646c, hr, wx, base);
+  return base + '\n' + extra; }
+function exploreAmbientForState(s, dir, now){
+  now = now || new Date();
+  return composeExploreAmbient({ day:s.day, depth:s.depth, dir,
+    weather:clamp(Math.floor(s.weather.type) || 0, 0, 5), tempBand:s.weather.tempBand | 0,
+    node:cityIndex(s), hour:now.getHours(), lastTyphoonDay:s.weather.lastTyphoonDay | 0 }); }
 function handleCell(s, cell, rng){
   if (cell.kind === 'horde'){ s.pendingHorde = true;
     return { kind:'horde', msg:'屍潮逼近！迎擊還是逃跑？' }; }
@@ -5517,7 +5546,7 @@ function nightSettlement(s, now, rng){
   s.weather.real = false;
   s.weather.type = weatherFor(s.day, cityIndex(s));
   s.weather.tempBand = temperatureFor(s.day, s.weather.type);
-  if (s.weather.type === 4) s.weather.typhoonSeen = true;
+  if (s.weather.type === 4){ s.weather.typhoonSeen = true; s.weather.lastTyphoonDay = s.day; }
   s.todaySteps = 0; s.exploreSpent = 0; s.battleSpent = 0; s.exploreStepBase = 0;
   s.today = { steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 };
   s.searchDayNum = s.day; s.searchByDepth = {}; s.spotCells = {}; s.spotCellKey = -1; s.spots = [];
@@ -6095,7 +6124,7 @@ const PetEngine = {
   pendingHumanView, resolveHuman,
   goOut, goHome, advance, feedExploreSteps, holdExploreSteps, searchSpot, spotLoot, tiltPeek, ensureSpots, spotCellKeyOf,
   AMBIENT_DIR_LINES, AMBIENT_WEATHER_LINES, AMBIENT_COUNTY_LINES,
-  AMBIENT_DEPTH_LINES, composeExploreAmbient, exploreAmbientForState,
+  AMBIENT_DEPTH_LINES, AMBIENT_V2, composeExploreAmbient, exploreAmbientForState,
   feedSteps, chargeHordeSteps, exploreNextCellSteps, loot, rollLoot, rollBiasedLoot,
   discoverCodex, codexList, codexEnemies, T053_CONTENT, T054_CONTENT, T060_CONTENT, T061_CONTENT,
   startBattle, battleStepAttack, battleAttack, battleAbility, battleUseItem,

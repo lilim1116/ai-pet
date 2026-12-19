@@ -6,6 +6,7 @@
 
 ## 2026-12-19
 
+- T-093 探索方向句換 162 句池：探索四方向的環境句從 70 句換成 162 句池（連同少波深度句共 180 句），第一句方向句、第二句依場景／天氣／縣市／少波深度挑，時段與天氣不合的句子不會出現，颱風後 1–2 天才有颱風後句；同一天同一格同方向三小時內句子固定。實機同句庫掛 T-004 燒錄前重 build。
 - T-087 Android App 收尾（網頁專屬）：Health Connect 今日步數改 queryAggregated 每日加總（Health Connect 自行去重，手錶＋手機雙來源不重複計）；Android Chrome 計步面板（設定計步區＋手機步數面板）加「下載 Android App」按鈕，連到 GitHub Release 最新版 ai-pet.apk，關螢幕走的步數在 App 裡也算。
 - 桃園安全屋 Lv2 密度收斂 v2：Lv2 裝飾明顯多於 Lv3 收斂版，拿掉串燈、春聯、地毯與多餘檯燈盆栽，工具牆只留 2 件、檯燈 1 盞、盆栽 1 盆、罐頭減量、層架半空，密度低於 Lv3；直版／寬版×日／夜共 4 張外置圖覆蓋同名資產（house_exquisite_stage2／house_exquisite_day_stage2／house_wide_stage2／house_wide_day_stage2），index 不動。實機 410×502 同圖掛 T-004。
 - T-雲端同步修正（T-091，網頁專屬）：打卡紀錄 checkin.days 陣列裡的陣列讓 Firestore 拒收整份存檔，雲端同步一直失敗（進度在本機）；上雲改存表、拿回還原，新舊版互通、雜湊一致不假衝突，遊戲核心未動。
