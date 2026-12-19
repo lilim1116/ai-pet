@@ -265,22 +265,26 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
    bg 元素高=場景高、寬依雙 tile 比例 11840/832，background-size 50% 100% 不拉伸；translateX -50% = 一張長 tile，28s 一循環線性慢捲，低重複。
    道路帶在母圖底部約 16%（人行道約 15%），bg 不裁切故車輪/路牌柱腳以場景 % 對齊。 */
 #drive-scene{height:min(46dvh,360px);min-height:250px;container-type:inline-size}
-#drive-bg{left:0;right:auto;top:0;bottom:auto;height:100%;width:auto;aspect-ratio:11840/832;background-repeat:repeat-x;background-size:50% 100%;background-position:0 0;animation:driveScroll 28s linear infinite;will-change:transform}
+#drive-bg{left:0;right:auto;top:0;bottom:auto;height:100%;width:auto;aspect-ratio:11840/832;background-repeat:repeat-x;background-size:50% 100%;background-position:0 0;animation:driveScrollV2 9s linear 1 forwards;will-change:transform} /* T-100 v2 與路牌共用行進曲線 */
 @keyframes driveScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+/* T-100 v2 共用行進距離 s(t)：0-4.5s 巡航 16cqw/s（s=72）、4.5-6.5s 線性減速至 0（s=88）、6.5-9s 停妥停留 2.5s。背景/路牌同速，前景視差 1.4x、路面 1.2x */
+@keyframes driveScrollV2{0%{transform:translateX(0)}50%{transform:translateX(-72cqw)}55.56%{transform:translateX(-79cqw)}61.11%{transform:translateX(-84cqw)}66.67%{transform:translateX(-87cqw)}72.22%,100%{transform:translateX(-88cqw)}}
 #drive-car{width:min(360px,64cqw);height:auto;aspect-ratio:260/161;bottom:4.5%} #drive-car-bg{background-size:contain;background-position:center bottom;animation:none}
 @media (min-aspect-ratio:1/1) and (min-width:900px){#drive-car{width:min(380px,34cqw)}#drive-scene{height:min(52dvh,420px)}}
-#drive-fg{position:absolute;left:0;right:0;bottom:0;height:26%;z-index:1;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 86px,rgba(38,44,40,.55) 86px 92px,transparent 92px 180px);background-size:180px 100%;animation:driveFg 2.4s linear infinite;mask-image:linear-gradient(transparent,#000 55%);-webkit-mask-image:linear-gradient(transparent,#000 55%)}
+#drive-fg{position:absolute;left:0;right:0;bottom:0;height:26%;z-index:1;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 86px,rgba(38,44,40,.55) 86px 92px,transparent 92px 180px);background-size:180px 100%;animation:driveFgV2 9s linear 1 forwards;mask-image:linear-gradient(transparent,#000 55%);-webkit-mask-image:linear-gradient(transparent,#000 55%)}
 @keyframes driveFg{from{background-position-x:0}to{background-position-x:-180px}}
-#drive-road{display:none;position:absolute;left:0;right:0;bottom:4%;height:10px;z-index:1;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(250,244,214,.9) 0 44px,transparent 44px 88px);background-size:88px 100%;animation:driveRoad .45s linear infinite;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+@keyframes driveFgV2{0%{background-position-x:0}50%{background-position-x:-100.8cqw}55.56%{background-position-x:-110.6cqw}61.11%{background-position-x:-117.6cqw}66.67%{background-position-x:-121.8cqw}72.22%,100%{background-position-x:-123.2cqw}}
+#drive-road{display:none;position:absolute;left:0;right:0;bottom:4%;height:10px;z-index:1;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(250,244,214,.9) 0 44px,transparent 44px 88px);background-size:88px 100%;animation:driveRoadV2 9s linear 1 forwards;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 @keyframes driveRoad{from{background-position-x:0}to{background-position-x:-88px}}
+@keyframes driveRoadV2{0%{background-position-x:0}50%{background-position-x:-86.4cqw}55.56%{background-position-x:-94.8cqw}61.11%{background-position-x:-100.8cqw}66.67%{background-position-x:-104.4cqw}72.22%,100%{background-position-x:-105.6cqw}}
 .drive-roadsign{position:absolute;bottom:15%;left:0;z-index:3;pointer-events:none;animation:driveSignPass 9s linear 1 forwards;will-change:transform}
 .drive-roadsign.sign-final{animation:none;transform:translateX(calc(100cqw - 100% - 4cqw));visibility:visible} /* T-100 結尾定格：路牌完整入鏡 */
 .drive-roadsign .board{background:linear-gradient(160deg,#1d7a55,#0f5136);border:3px solid #f5f8f0;border-radius:12px;color:#fff;text-align:center;padding:7px 18px 6px;box-shadow:0 8px 20px rgba(0,0,0,.45);white-space:nowrap}
 .drive-roadsign .county{font-size:27px;font-weight:900;letter-spacing:.2em;line-height:1.15;text-shadow:0 2px 4px rgba(0,0,0,.35)}
 .drive-roadsign .land{font-size:12px;opacity:.94;letter-spacing:.06em}
 .drive-roadsign .pole{width:7px;height:74px;margin:0 auto;background:linear-gradient(90deg,#6b6f6d,#3f4442);border-radius:3px}
-/* T-100：路牌 5.2s 進場、6.48s 完整入鏡、停留至 9s 結束（完整停留 2.52s）；舊版排在 28s 循環 89.29%≈25s，9s 結束前永遠看不到 */
-@keyframes driveSignPass{0%,57.7%{transform:translateX(106cqw);visibility:hidden}58%{transform:translateX(106cqw);visibility:visible}72%,100%{transform:translateX(calc(100cqw - 100% - 4cqw));visibility:visible}}
+/* T-100 v2：路牌是路邊固定物，x=停妥位置+(88-s(t))cqw，與背景同速由右往左接近，4.5-6.5s 隨車減速，6.5s 車停路牌旁、路牌完整入鏡停留 2.5s 至 9s 結束；不得綁車相對座標 */
+@keyframes driveSignPass{0%{transform:translateX(calc(100cqw - 100% - 4cqw + 88cqw))}50%{transform:translateX(calc(100cqw - 100% - 4cqw + 16cqw))}55.56%{transform:translateX(calc(100cqw - 100% - 4cqw + 9cqw))}61.11%{transform:translateX(calc(100cqw - 100% - 4cqw + 4cqw))}66.67%{transform:translateX(calc(100cqw - 100% - 4cqw + 1cqw))}72.22%,100%{transform:translateX(calc(100cqw - 100% - 4cqw))}}
 @media (prefers-reduced-motion:reduce){#drive-bg,#drive-fg,#drive-road,.drive-roadsign,#drive-car{animation:none}.drive-roadsign{left:6%;visibility:visible}.drive-roadsign.sign-final{transform:none}}
 @keyframes drivePan{from{background-position-x:42%}to{background-position-x:58%}}
 #drive-tint{position:absolute;inset:0;pointer-events:none;transition:background .8s}
@@ -294,7 +298,12 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 @keyframes driveSignIn{from{opacity:0;transform:translateX(-50%) translateY(-16px)}to{opacity:1;transform:translateX(-50%)}}
 #drive-signbox .county{font-size:26px;font-weight:900;letter-spacing:.22em;text-shadow:0 2px 4px rgba(0,0,0,.35)}
 #drive-signbox .land{font-size:13px;opacity:.92;letter-spacing:.08em}
-#drive-car{animation:driveBob .34s ease-in-out infinite alternate;z-index:2}
+#drive-car{animation:driveBob .34s ease-in-out 18 alternate forwards;z-index:2} /* T-100 v2 車停妥後不再震動 */
+/* T-100 v2 提早結束定格：整場停妥狀態（背景/前景/路面/車/路牌全停） */
+#drive-scene.drive-stopped #drive-bg{animation:none;transform:translateX(-88cqw)}
+#drive-scene.drive-stopped #drive-fg{animation:none;background-position-x:-123.2cqw}
+#drive-scene.drive-stopped #drive-road{animation:none;background-position-x:-105.6cqw}
+#drive-scene.drive-stopped #drive-car{animation:none;margin-bottom:0}
 @keyframes driveShake{from{margin-bottom:0}to{margin-bottom:2px}}
 @keyframes driveBob{from{margin-bottom:0}to{margin-bottom:3px}}
 #drive-cats{position:absolute;inset:0;pointer-events:none;z-index:2} #drive-decos{z-index:1}
@@ -562,7 +571,14 @@ main.view{min-height:0;overflow:hidden}
 #depart-overlay{position:fixed;inset:0;z-index:55;display:none;background:#14100c;overflow:hidden}
 #depart-overlay.open{display:block}
 #depart-overlay img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#depart-sign{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);background:rgba(24,17,11,.72);color:#fff6e3;border:2px solid #fff6e3;border-radius:14px;padding:14px 26px;font-size:clamp(26px,7vw,44px);letter-spacing:.2em;display:none;text-align:center}
+#depart-sign{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);animation:departSignPass 3.6s linear 1 forwards;background:rgba(24,17,11,.72);color:#fff6e3;border:2px solid #fff6e3;border-radius:14px;padding:14px 26px;font-size:clamp(26px,7vw,44px);letter-spacing:.2em;display:none;text-align:center}
+/* T-100 v2 跨縣市：路牌自右緣隨行進往左移入（0-1.6s 減速至停妥置中）、背景同步 pan 減速至停，停留 2.0s 才結束 */
+@keyframes departSignPass{0%{left:118%}22.22%{left:67%}33.33%{left:54.3%}44.44%,100%{left:50%}}
+#depart-overlay.depart-arriving img.bg{animation:departBgPan 3.6s linear 1 forwards}
+@keyframes departBgPan{0%{transform:translateX(3%) scale(1.07)}22.22%{transform:translateX(.75%) scale(1.07)}33.33%{transform:translateX(.2%) scale(1.07)}44.44%,100%{transform:translateX(0) scale(1.07)}}
+#depart-overlay.depart-final #depart-sign{animation:none;left:50%}
+#depart-overlay.depart-final img.bg{animation:none;transform:scale(1.07)}
+@media (prefers-reduced-motion:reduce){#depart-sign,#depart-overlay.depart-arriving img.bg{animation:none}}
 #depart-caption{position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(92vw,560px);text-align:center;color:#fff6e3;font-size:17px;text-shadow:0 2px 6px #000}
 #depart-skip{position:absolute;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));border:2px solid #fff6e3;border-radius:999px;background:rgba(24,17,11,.6);color:#fff6e3;padding:8px 18px;font-size:15px}
 </style></head><body>
@@ -8663,15 +8679,16 @@ function startDepartAnim(){
   departAnimActive=true; departSignShown=false; $('route-gate-card').classList.remove('open');
   const from=gi.node, to=gi.node+1, ov=$('depart-overlay'); departToNode=to;
   const bg=$('depart-bg'), sign=$('depart-sign'), cap=$('depart-caption');
-  ov.classList.add('open'); sign.style.display='none';
+  ov.classList.add('open'); ov.classList.remove('depart-arriving','depart-final'); sign.style.display='none';
   bg.src=departWideBg(from); cap.textContent='離開'+E.ROUTE[from][0]+'，往南的路還很長。';
   feedback('step');
   departAnimTimer=setTimeout(()=>{ bg.src=A('assets/drive/drive_bg_band'+(to%4+1)+'.png');
     cap.textContent='窗外是廢墟和田。少波握著方向盤，偶爾看你一眼。';
     departAnimTimer=setTimeout(()=>{ bg.src=departWideBg(to);
       sign.textContent=E.ROUTE[to][0]; sign.style.display='block'; departSignShown=true;
+      ov.classList.add('depart-arriving'); sign.style.animation='none'; void sign.offsetWidth; sign.style.animation=''; /* T-100 v2 路牌移入+背景pan減速 */
       cap.textContent='路牌出現了：'+E.ROUTE[to][0]+'。';
-      departAnimTimer=setTimeout(finishDepartAnim,2400); /* T-100 路牌停留 2.4s 看清楚才結束 */
+      departAnimTimer=setTimeout(finishDepartAnim,3600); /* T-100 v2 路牌移入1.6s+停妥停留2.0s 才結束 */
     },1700);
   },1600); }
 $('rg-depart').onclick=()=>{ s.autoDepartAsked=true; feedback('tap'); startDepartAnim(); };
@@ -8681,6 +8698,7 @@ $('depart-skip').onclick=()=>{ feedback('tap');
   if(departAnimActive&&!departSignShown){ /* T-100 跳過先跳到路牌最後畫面停留 1.8s，再點才結束 */
     clearTimeout(departAnimTimer);
     $('depart-bg').src=departWideBg(departToNode);
+    $('depart-overlay').classList.add('depart-final'); /* T-100 v2 跳過定格停妥狀態 */
     const sign=$('depart-sign'); sign.textContent=E.ROUTE[departToNode][0]; sign.style.display='block';
     $('depart-caption').textContent='路牌出現了：'+E.ROUTE[departToNode][0]+'。';
     departSignShown=true; departAnimTimer=setTimeout(finishDepartAnim,1800); return; }
@@ -10342,8 +10360,9 @@ function startDriveView(destNode,arrival){
   $('narrative-drive').textContent=arrival
     ?'路牌出現了：'+county+'。少波把車停好，深吸一口氣。'
     :'窗外是廢墟和田。少波握著方向盤，偶爾看你一眼。';
-  const signEl=$('drive-roadsign'); /* T-100 每入口重播路牌結尾動畫 */
-  signEl.classList.remove('sign-final'); signEl.style.animation='none'; void signEl.offsetWidth; signEl.style.animation='';
+  const signEl=$('drive-roadsign'); /* T-100 v2 每入口重播共用行進曲線（背景/前景/路面/車/路牌同步） */
+  $('drive-scene').classList.remove('drive-stopped'); signEl.classList.remove('sign-final');
+  ['drive-bg','drive-fg','drive-road','drive-car','drive-roadsign'].forEach(id=>{ const el=$(id); el.style.animation='none'; void el.offsetWidth; el.style.animation=''; });
   driveStartedAt=Date.now(); driveSignHeld=false;
   feedback('step'); showView('drive'); render();
   clearTimeout(driveTimer);
@@ -10352,7 +10371,7 @@ function startDriveView(destNode,arrival){
 function endDriveView(){
   /* T-100 提早點結束：先定格路牌最後畫面停留 1.8s 再結束（再點一次立即結束）；正常播放 9s 已含完整停留 2.52s */
   if(curView==='drive'&&!driveSignHeld&&Date.now()-driveStartedAt<8280){
-    driveSignHeld=true; $('drive-roadsign').classList.add('sign-final');
+    driveSignHeld=true; $('drive-roadsign').classList.add('sign-final'); $('drive-scene').classList.add('drive-stopped'); /* T-100 v2 定格停妥狀態 */
     clearTimeout(driveTimer); driveTimer=setTimeout(()=>{ if(curView==='drive') endDriveView(); },1800); return; }
   clearTimeout(driveTimer);
   const r=E.endDrive(s,Math.random);
