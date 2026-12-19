@@ -1,10 +1,11 @@
-# T-087：repo 根 .github/workflows/build-apk.yml
-# 路徑以 repo 根為準：index.html + assets/ + icon-512.png（現行 Pages 版，已含 native bridge）
-# 不需要 web-demo/：CI 直接把根目錄 index.html 與 assets/ 複製進 android-app/www/
+# T-087／T-096：repo 根 .github/workflows/build-apk.yml
+# T-096 起 App 打開線上網頁版（capacitor.config.json server.url），www/ 只留
+# offline.html，不再複製 index.html＋assets；只改網頁版不用重包 App。
+# 圖示仍用 repo 根 icon-512.png（patch-android.py 產生 mipmap）。
 # 修正（2026-12-19）：原觸發只有 workflow_dispatch + push tags v*，推 main 不會跑，
 # 故 70 檔推完後 Actions 沒有任何 Build Android APK run（非 build 失敗，是未觸發）。
 # 改為 main 上 android-app/ 或本 workflow 有變更時自動跑；tag 推播不受 paths 過濾影響，
-# 打 v* tag 仍會建置並發 Release。只改遊戲內容（index.html/assets）要重包時手動 Run workflow。
+# 打 v* tag 仍會建置並發 Release。只改遊戲內容（index.html/assets）不用重包。
 name: Build Android APK
 on:
   workflow_dispatch:
@@ -71,4 +72,4 @@ jobs:
           files: ai-pet.apk
           body: |
             AI 寵物｜顏少波 Android 版。下載 ai-pet.apk 安裝（需允許「安裝不明應用程式」）。
-            覆蓋安裝即可更新，存檔會保留。與網頁版互通靠遊戲內匯出/匯入備份。
+            覆蓋安裝即可更新，存檔會保留。App 打開線上網頁版，雲端登入與網頁版同一份存檔。
