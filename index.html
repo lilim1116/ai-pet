@@ -495,20 +495,22 @@ img.thumb.silhouette{filter:brightness(0);opacity:.32}
 /* ===== 一屏版面：每頁高度一致、免下滑（頂狀態欄/底版權不動） =====
    body 鎖 100dvh 不捲；main.view 吃剩餘高度；場景圖區彈性縮放吸收高度差，
    按鈕/間距微調。長列表面板(sheet/card)維持區內捲動，頁面本身不捲。 */
-html,body{height:100dvh;overflow:hidden;overscroll-behavior:none}
+html,body{height:100svh;max-height:100svh;overflow:hidden;overscroll-behavior:none}
 body{min-height:0}
 #topbar,#subbar,#routebar,#copyright{flex:none}
 main.view{min-height:0;overflow:hidden}
 #stage{min-height:0}
-#view-explore .ex-head{padding:7px 14px 3px}
-#ex-scene{flex:1 1 auto;min-height:124px;height:auto}
+#view-explore .ex-head{padding:7px 14px 3px;flex:none}
+#ex-scene{flex:1 1 auto;min-height:56px;height:auto}
+#view-explore .ex-sub-actions,#view-explore .actions{flex:none}
+#ex-caption{flex:none}
 #ex-walker{height:min(172px,92%)}
 #ex-cat{height:min(76px,44%)}
 #ex-caption{padding:5px 12px 0}
 #chips{padding:7px 12px 2px}
 .chip{padding:4px 2px}
 .chip img{width:38px;height:38px}
-#narrative{margin:7px 12px;padding:9px 12px;min-height:0;max-height:23dvh;flex:0 1 auto;overflow:auto}
+#narrative{margin:7px 12px;padding:9px 12px;min-height:44px;max-height:23svh;flex:0 1 auto;overflow:auto}
 .ex-sub-actions button{padding:8px 4px}
 .actions,.grid2{padding:8px 12px 10px}
 .actions button,.grid2 button{padding:12px 6px}
@@ -9719,7 +9721,7 @@ function renderExplore(){
   const cost=E.cellCost(s), avail=E.exploreAvail(s);
   const block=E.pendingBlockReason(s);
   const why=advancing?'正在前進…':s.battle?'戰鬥中':block?E.BLOCK_REASON_TEXT[block]
-    :E.exploreNextCellSteps(s)>0?'步數不足，再走走':'';
+    :E.exploreNextCellSteps(s)>0?'步數不足，還差'+E.exploreNextCellSteps(s)+'步':'';
   setGrey($('btn-advance'),'前進',why);
   const peekWhy=E.tiltPeekDepth===s.depth?'這一格已經窺探過了':'';
   setGrey($('btn-peek'),'窺探前方',peekWhy);
