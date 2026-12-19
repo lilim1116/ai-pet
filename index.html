@@ -2038,10 +2038,9 @@ function sanitizePending(s){ // 待決物件：形狀壞掉就清掉，不讓 re
   if (s.drive != null &&
       (!isPlainObj(s.drive) || finNum(s.drive.destNode) == null ||
        s.drive.destNode < 0 || s.drive.destNode > 7)) s.drive = null;
-  if (s.shooting != null &&
-      (!isPlainObj(s.shooting) ||
-       !['elite','horde','armory','generic'].includes(s.shooting.kind)))
-    s.shooting = null;
+  // T-099：射擊遊戲物件不入存檔，還原出的 shooting 標記無法續打，
+  // 一律清掉，避免 pendingBlockReason 把探索永久擋住（軟鎖）。
+  if (s.shooting != null) s.shooting = null;
   if (s.pendingSummary != null && !isPlainObj(s.pendingSummary))
     s.pendingSummary = null;
 }
@@ -2481,6 +2480,10 @@ function lootBonus(s){ // CurrentLootBonus（拾荒者技能少波無=1；心情
   return bonus;
 }
 function pendingBlockReason(s){
+  // T-099：射擊進行中也算待處理中斷。菁英/屍潮選射擊時 pending 已先清、
+  // battle 又為 null，不納入的話射擊期間步數不被 holdExploreSteps 記入
+  // 探索基準，回探索第一步就一次推格換掉四方向（已按狀態被重置）。
+  if (s.shooting) return 'pendingShooting';
   if (s.pendingEventId >= 0) return 'pendingEvent';
   if (s.pendingEventBattle >= 0) return 'pendingBattle';
   if (s.pendingHorde || s.pendingHordeOffer) return 'pendingHorde';
@@ -2489,7 +2492,8 @@ function pendingBlockReason(s){
   if (s.pendingStall >= 0) return 'pendingStall';
   return null;
 }
-const BLOCK_REASON_TEXT = { pendingEvent:'事件還沒處理完', pendingBattle:'事件戰鬥還沒開始',
+const BLOCK_REASON_TEXT = { pendingShooting:'射擊還沒結束',
+  pendingEvent:'事件還沒處理完', pendingBattle:'事件戰鬥還沒開始',
   pendingHorde:'屍潮還沒處理完', pendingElite:'菁英抉擇還沒決定',
   pendingHuman:'人類遭遇還沒處理完', pendingStall:'攤位還沒玩完' };
 
