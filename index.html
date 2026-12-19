@@ -9576,10 +9576,11 @@ Object.assign(HOUSE_COUNTY_ASSETS,{"house_c6_s4":"assets/house_c6_s4.jpg","house
 Object.assign(HOUSE_COUNTY_ASSETS,{"house_c7_s4":"assets/house_c7_s4.jpg","house_wide_c7_s4":"assets/house_wide_c7_s4.jpg","house_c7_s4_day":"assets/house_c7_s4_day.jpg","house_wide_c7_s4_day":"assets/house_wide_c7_s4_day.jpg","house_c7_s5":"assets/house_c7_s5.jpg","house_wide_c7_s5":"assets/house_wide_c7_s5.jpg","house_c7_s5_day":"assets/house_c7_s5_day.jpg","house_wide_c7_s5_day":"assets/house_wide_c7_s5_day.jpg","house_c7_s6":"assets/house_c7_s6.jpg","house_wide_c7_s6":"assets/house_wide_c7_s6.jpg","house_c7_s6_day":"assets/house_c7_s6_day.jpg","house_wide_c7_s6_day":"assets/house_wide_c7_s6_day.jpg"}); /* T-073 台南c7 Lv4/Lv5/Lv6 直/寬×日/夜12張，實機410x502同圖掛T-004 */
 Object.assign(HOUSE_COUNTY_ASSETS,{"house_c4_s4":"assets/house_c4_s4.jpg","house_wide_c4_s4":"assets/house_wide_c4_s4.jpg","house_c4_s4_day":"assets/house_c4_s4_day.jpg","house_wide_c4_s4_day":"assets/house_wide_c4_s4_day.jpg","house_c4_s5":"assets/house_c4_s5.jpg","house_wide_c4_s5":"assets/house_wide_c4_s5.jpg","house_c4_s5_day":"assets/house_c4_s5_day.jpg","house_wide_c4_s5_day":"assets/house_wide_c4_s5_day.jpg"}); /* T-070 彰化c4 Lv4/Lv5 直/寬×日/夜8張，實機410x502同圖掛T-004 */
 function lettersPanel(){ // 書信＝探索撿到的別人故事，與少波自己的日記分開
-  const sets=['撿到的日記','情書','郵差的信'];
+  const sets=['撿到的日記','情書','郵差的信','桃園的信','新竹的信','苗栗的信','台中的信','彰化的信','雲林的信','嘉義的信','台南的信']; /* T-098 set3-10縣市信補列，否則計未讀卻點不到、徽章永遠不消 */
   const list=E.lettersView(s);
+  const setIds=[...new Set(list.map(l=>l.set))].sort((a,b)=>a-b); /* T-098 以實際信件組別為準，未來新增組別自動列出 */
   openPanel('letters','書信','<p class="note">探索時撿到的信，是別人留下的故事。</p>' +
-    sets.map((name,set)=>{
+    setIds.map(set=>{ const name=sets[set]||'沿途的信';
       const anyGot=list.some(l=>l.set===set&&l.got); // 爆雷：整組未拿到不揭示主題
       return '<h3 style="margin:14px 0 4px">'+(anyGot?esc(name):'？？？')+'</h3>'
       +list.filter(l=>l.set===set).map(l=>rowBtn({
