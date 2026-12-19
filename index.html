@@ -8860,7 +8860,9 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
      +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、'):'',restCellWhy)
      +cell('open-market','市集','',restCellWhy)
      +cell('open-giant','屍王',(()=>{const v=E.bossLandmarkView(s);return v.defeated?'已打倒':(v.savedHp?'剩血 '+v.savedHp:'');})(),restCellWhy)
-     +cell('open-car','車庫',E.carColorReady(s)?'車色可兌換！':'',restCellWhy,E.carColorReady(s)))
+     +cell('open-car','車庫',E.carColorReady(s)?'車色可兌換！':'',restCellWhy,E.carColorReady(s))
+     +((window.NativeBridge&&NativeBridge.isNative())||/android/i.test(navigator.userAgent||'')
+       ? cell('open-health','步數同步','沒開遊戲走的也算','') : ''))
    +group('東西',
       cell('open-bag','背包','')
      +cell('open-equip','裝備','')
@@ -8932,7 +8934,7 @@ function renderSettings(){
         act:'walk-mode',label:walkMode?'開著':'開啟',reason:walkMode?'已經開著了':''})
      +'<p class="note">關螢幕就計不到，出門走路開步行模式。</p>'
      +(window.NativeBridge&&NativeBridge.isNative()
-       ? rowBtn({title:'Health Connect 步數',sub:'只讀步數；關螢幕走的也算',
+       ? rowBtn({title:'Android 步數同步',sub:'只讀步數；關螢幕走的也算',
            act:'health-sync',label:NativeBridge.getHealthState()==='on'?'重新同步':'開啟並同步'})
        : ios
          ? rowBtn({title:'iPhone 步數同步',
@@ -10922,7 +10924,9 @@ function enterGame(){
 }
 function showStartDenied(){
   $('start-diag').textContent=diagText();
-  $('btn-start-health').style.display=isIOSDevice()?'':'none'; // 健康步數只給 iOS
+  const _bh=$('btn-start-health'), _nat=window.NativeBridge&&NativeBridge.isNative();
+  _bh.style.display=(isIOSDevice()||_nat||/android/i.test(navigator.userAgent||''))?'':'none';
+  _bh.textContent=_nat?'Android：同步 Health Connect 步數':isIOSDevice()?'iPhone：連上健康步數':'Android：步數同步（下載 App）';
   $('start-denied').style.display='block';
 }
 $('btn-start').onclick=function(){ ensureAudio(); feedback('tap');
@@ -11610,7 +11614,7 @@ if(window.NativeBridge&&NativeBridge.isNative()){
     ? 'App v'+NativeBridge.APP_VERSION+'・同步至實機 '+NativeBridge.SYNC_FIRMWARE
     : '同步至實機 '+NativeBridge.SYNC_FIRMWARE);
   $('start-card').appendChild(ver);
-  if(!isIOSDevice()) $('btn-start-health').style.display='none'; // 健康步數只給 iOS
+  if(!isIOSDevice()&&!(window.NativeBridge&&NativeBridge.isNative())&&!/android/i.test(navigator.userAgent||'')) $('btn-start-health').style.display='none';
   render();
   if(loadedSave.notice) setTimeout(()=>toast(loadedSave.notice),600);
   if(saveErrorMsg) setTimeout(()=>toast(saveErrorMsg),1200);
