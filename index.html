@@ -4541,7 +4541,7 @@ function goOut(s, rng){
   if (s.sleeping) return { ok:false, reason:'睡著了，先叫醒他' };
   if (isResting(s)) return { ok:false, reason:'休息中' };
   if (s.exploring) return { ok:false, reason:'已經在探索了' };
-  if (s.injured) return { ok:false, reason:'受傷了，先治療' };
+  // T-116 受傷不擋出門：無藥時閘門成軟鎖；受傷只保留治療提示/狀態效果，解除靠藥或睡醒
   if (s.exhausted) return { ok:false, reason:'累癱了，先休息回體力' };
   if (s.weakened || s.satiety <= 0) return { ok:false, reason:'餓著肚子，先吃點東西' };
   if (s.stamina <= 10) return { ok:false, reason:'體力太低了' };
@@ -9008,7 +9008,7 @@ function renderNow(){
   let outWhy='';
   if(s.sleeping) outWhy='睡著了，先叫醒他';
   else if(resting) outWhy='休息中';
-  else if(s.injured) outWhy='受傷了，先治療';
+  // T-116 受傷不灰出門鈕（治療提示由動態格承載）
   else if(s.satiety<=0) outWhy='餓到沒力氣出門';
   else if(s.stamina<=10) outWhy='體力太低，不能出門';
   else if(E.pendingBlockReason(s)) outWhy=E.BLOCK_REASON_TEXT[E.pendingBlockReason(s)];
