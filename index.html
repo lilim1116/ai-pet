@@ -963,6 +963,7 @@ const TEMP_BANDS = DATA.weather.tempBands; // idx: 0酷寒..5酷熱
 const SCENE_BIT = { home:1, explore:2, search:4, afterBattle:8, bedtime:16 };
 const MOOD_PCT = DATA.exploration.moodInteractGainPct; // [100,100,75,50,25,17,8,0]
 const REST_MINUTES = 3;
+const REST_HP_DAILY_CAP = 36; // T-114 小睡每日回血上限（前3次滿額，之後只回體力/心情）
 // 圖鑑 24（T-032 P0：每筆 county=-1 不限縣市、rarity=kCommon 為預設，P1 起逐縣新增時再標）：名稱/來歷不在 PET_DATA（橋接層 pet_spot_defs.h kFoundItemNames/Lore，
 // sync_data 已註記缺口），在此照正本原文嵌入；發現邏輯照 pet_app DiscoverRandomIdx。
 const CODEX = [{"name": "一朵小花", "lore": "它開在便利商店門口的裂縫裡，顏色很淡，淡到差點沒人看見。不知道是誰撒的種子，也不知道它在這裡等了多久，才等到一個願意蹲下來、靜靜看它一眼的人。", "county": -1, "rarity": "kCommon"}, {"name": "亮晶晶的石頭", "lore": "它躺在河堤邊的石頭堆裡，表面磨得很亮，像被人反覆握在手心裡。撿它的人大概只是覺得好看，順手放進外套口袋，後來換了衣服，就把它忘在裡面，再也沒想起來。", "county": -1, "rarity": "kCommon"}, {"name": "一根羽毛", "lore": "它卡在機車置物箱的縫隙裡，輕得幾乎沒有重量。主人大概是騎車經過公園時沾上的，風一吹就掉了，也沒人會為了這樣一根羽毛，再騎回頭去找。天黑之前，還有很多路要趕。", "county": -1, "rarity": "kCommon"}, {"name": "舊照片", "lore": "照片裡是一家人站在夜市門口，笑得很開，背後是模糊的燈牌。照片被折過兩次，邊角都磨白了，像是常被拿出來看，又常常被小心地收回去。相紙背面寫的字，也早就暈開了。", "county": -1, "rarity": "kCommon"}, {"name": "一張統一發票", "lore": "日期停在那一天，號碼沒有對中過。買的人大概只是順手把發票塞進口袋，想著回家再對，結果那天之後，很多事都沒有「回家再」了。開獎那天，電視還在播，家裡卻沒有人對獎了。", "county": -1, "rarity": "kCommon"}, {"name": "一隻藍白拖（單隻）", "lore": "只有左腳，右腳不知道掉在哪個路口。它的主人跑得一定很急，穿過夜市的人群，急到少了一隻拖鞋也沒回頭。另一隻也許還在某個騎樓下，等一個不會再來的人。", "county": -1, "rarity": "kCommon"}, {"name": "小貝殼", "lore": "它躺在漁港邊的沙灘上，紋路還很完整，裡面還有一點海的味道。撿它的人大概想帶回家，放在書桌上當擺飾，後來卻把它留在原地了。潮聲還在很遠的地方。", "county": -1, "rarity": "kCommon"}, {"name": "夜市遊戲代幣", "lore": "代幣上印著夜市的名字，邊緣磨得發亮，像被很多手握過。贏它的人大概換了獎品就走了，只留下這一枚，在外套口袋深處，靜靜等到天亮。天亮了，攤子也收了。", "county": -1, "rarity": "kCommon"}, {"name": "一張褪色的電影票根", "lore": "票根上的電影名字已經褪色，只剩日期還看得清楚。看電影的人大概是約了誰，散場後還在捷運站多站了一會兒，後來就各自回家了。電影演什麼，票根上已經看不出來了。", "county": -1, "rarity": "kCommon"}, {"name": "半張車票", "lore": "車票被撕成一半，另一半不知道去了哪裡。搭車的人大概是從台中一路往南走，車窗外的田一格一格過去，後來就沒有然後了。月台的廣播聲，現在也聽不見了。", "county": -1, "rarity": "kCommon"}, {"name": "一枚舊硬幣", "lore": "硬幣的年份很舊，邊緣磨得圓圓的，像在很多人的口袋裡待過。它大概買過茶葉蛋、搭過公車，最後一次被花掉，是在一間早餐店。零錢找開之後，就換了下一個主人。", "county": -1, "rarity": "kCommon"}, {"name": "一張超商集點貼紙", "lore": "貼紙上印著集點活動的圖案，只差一格就能換到贈品。集它的人大概每天都去同一間超商，後來缺的那一格，再也沒有貼上去。超商的燈還亮著，門口卻沒有人排隊了。", "county": -1, "rarity": "kCommon"}, {"name": "一個空的養樂多瓶", "lore": "瓶子洗得很乾淨，瓶身還有一點甜甜的味道。它大概是某個小孩的早餐，喝完之後捨不得丟，放在書包側袋，後來就留在那裡了。吸管還插在上面，早就乾了。", "county": -1, "rarity": "kCommon"}, {"name": "一把生鏽的小鑰匙", "lore": "鑰匙鏽得很厲害，齒紋幾乎看不出來了。它大概開過一間租屋的鐵門，房東換了鎖之後，就被隨手放在抽屜裡，再也沒有用過。門後的那間屋子，現在也空著。", "county": -1, "rarity": "kCommon"}, {"name": "一支斷掉的自動鉛筆", "lore": "筆芯斷在裡面，筆身還有一道裂痕。它大概是某個學生的文具，寫到一半斷掉，塞進筆袋最底層，後來就換了一支新的。考卷上的字，寫到一半就停了，再也沒寫下去。", "county": -1, "rarity": "kCommon"}, {"name": "一顆鈕扣", "lore": "鈕扣是深藍色的，背面還有一點線頭。它大概是從一件制服上掉下來的，掉在教室走廊，或是公車座位上，沒人發現，也沒人去找。衣服的主人，也早就走遠了。", "county": -1, "rarity": "kCommon"}, {"name": "褪色的平安符", "lore": "布面曬得發白，紅線還繫著結。廟口的阿婆總說，出遠門要帶著，過香爐三圈才算數。它在口袋裡待了很久，久到字都看不清，只剩一點香灰味。", "county": -1, "rarity": "kCommon"}, {"name": "玻璃彈珠", "lore": "透明玻璃裡封著一抹藍綠色，像小時候雜貨店門口彈珠台滾出來的那顆。握在手心會慢慢變暖，舉到光下看，裡面的色帶像一小片安靜的海。", "county": -1, "rarity": "kCommon"}, {"name": "空紅包袋", "lore": "袋口還留著膠水的痕跡，燙金的字只剩一半。過年時它在餐桌上傳過一圈，大人說吉祥話，小孩偷偷捏厚度。如今是空的，摺痕卻很整齊。", "county": -1, "rarity": "kCommon"}, {"name": "木曬衣夾", "lore": "木頭被太陽曬出細紋，彈簧有點鏽。陽台上晾衣服的人總會多夾一個，怕午後雷陣雨把襯衫吹下樓。它夾過很多件衣服，自己倒是一直留在欄杆上。", "county": -1, "rarity": "kCommon"}, {"name": "摺紙鶴", "lore": "紙邊有點毛，翅膀摺得不對稱。課堂上傳紙條的人順手摺的，或是醫院走廊裡誰等報告時摺的，已經分不清。放在窗邊，風來時會輕輕晃一下。", "county": -1, "rarity": "kCommon"}, {"name": "薄荷糖鐵盒", "lore": "盒蓋的圖案磨花了，搖起來還有一點聲響。以前搭長途客運，鄰座的人會遞一顆過來，說含著就不暈車。盒子空了大半，薄荷味倒還在。", "county": -1, "rarity": "kCommon"}, {"name": "機車鑰匙圈", "lore": "塑膠吊牌印著車行電話，邊角磨得發亮。騎樓下停滿機車的年代，每串鑰匙都有自己的聲音，轉彎進巷子，老遠就聽得出來是誰回來了。", "county": -1, "rarity": "kCommon"}, {"name": "一截粉筆", "lore": "只剩小指長，斷口很平。教室後排的粉筆盒裡總有幾截這樣的，老師寫到一半換新的，舊的就留在講桌邊。指尖沾一點白，像剛下課一樣。", "county": -1, "rarity": "kCommon"}];
@@ -1933,6 +1934,7 @@ function newState(now){
     // 計步對帳基準（健康匯入高水位；雲端 sanitize 會剝掉、pull 時本機補回）
     healthImport:{ dateKey:'', steps:0, pending:false },
     shooting:null, restJustDone:false,
+    restHpToday:0, restLastHpGain:0, restLastStaminaGain:0, // T-114 小睡每日回血封頂36（實際回血計入）
     diaries:[], dayLog:defaultDayLog(1, dateKey(now)), // 日記（上限60）＋當天實際累積
     lifeStats:defaultLifeStats(), // 趣味統計累計（物資/休息/睡眠）
     baseSeed:(Math.floor(Math.random()*4294967296)>>>0)||1, // 每存檔隨機種子（實機 rng_seed）
@@ -2315,7 +2317,8 @@ function migrate(raw, now){
         s.affectionToday[k] = clamp(s.affectionToday[k], 0, AFFECTION_CAPS[k] || 99);
     ['todaySteps','totalSteps','exploreSpent','battleSpent','mileageM','noise',
      'bestDepth','blessCount','catGapCells','moodInteractToday','petCountToday',
-     'homeEventToday','recipeRollCount','companionBuffCdMin'].forEach(k => {
+     'homeEventToday','recipeRollCount','companionBuffCdMin','restHpToday',
+     'restLastHpGain','restLastStaminaGain'].forEach(k => {
        s[k] = Math.max(0, Math.floor(s[k])); });
     s.depth = Math.max(0, Math.floor(s.depth));
     s.exploreRemainder = ci(s.exploreRemainder, 0, 99);
@@ -2332,6 +2335,9 @@ function migrate(raw, now){
       ? ((src.car.decoOnMask >>> 0) & s.car.decoMask) : s.car.decoMask;
     s.stamina = clamp(s.stamina, 0, maxStamina(s));
     s.hp = clamp(s.hp, 0, maxHp(s));
+    s.restHpToday = clamp(s.restHpToday, 0, REST_HP_DAILY_CAP); // T-114 舊檔缺欄補0、壞值夾回
+    s.restLastHpGain = clamp(s.restLastHpGain, 0, 12);
+    s.restLastStaminaGain = clamp(s.restLastStaminaGain, 0, 25);
     for (const key of ['bag','carried']){
       for (const id of Object.keys(s[key])){
         const n = Math.floor(Number(s[key][id]));
@@ -2787,6 +2793,7 @@ function resetDailyCapsOnce(s, fromCalendar, prevKey){
   s.affectionToday = {care:0,together:0,event:0,bedtime:0}; s.affectionTotalToday = 0;
   s.events.homeEventsToday = 0; s.homeEventToday = 0;
   s.hordeToday = false; s.moodInteractToday = 0; s.petCountToday = 0;
+  s.restHpToday = 0; // T-114 小睡回血額度跨日重置（換日/夜結算）
   s.capResetDateKey = s.dateKey; s.capResetBySettlement = !fromCalendar;
   return true;
 }
@@ -2841,10 +2848,19 @@ function tick(s, now){
   if (s.restUntil && now.getTime() >= s.restUntil){
     s.restUntil = 0;
     if (!s.exploring && !s.sleeping){
+      const staminaBefore = s.stamina;
       s.stamina = clamp(s.stamina + 25, 0, maxStamina(s));
+      s.restLastStaminaGain = Math.max(0, s.stamina - staminaBefore);
       s.satiety = clamp(s.satiety - 4, 0, 100);
       s.mood = clamp(s.mood + 2, 0, 100);
-      if (s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + (SHAOBO.regen_per_hour > 0 ? 12 : 8));
+      // T-114 小睡 HP+12 寫明＋每日封頂36：以實際回血計入額度，額度用完只回體力/心情
+      const restHpNominal = SHAOBO.regen_per_hour > 0 ? 12 : 8;
+      const restHpAllowed = Math.max(0, Math.min(restHpNominal,
+        REST_HP_DAILY_CAP - clamp(Math.floor(Number(s.restHpToday) || 0), 0, REST_HP_DAILY_CAP),
+        Math.max(0, maxHp(s) - s.hp)));
+      s.hp = Math.min(maxHp(s), s.hp + restHpAllowed);
+      s.restHpToday = clamp(Math.floor(Number(s.restHpToday) || 0), 0, REST_HP_DAILY_CAP) + restHpAllowed;
+      s.restLastHpGain = restHpAllowed;
       s.restJustDone = true; ensureDayLog(s).rests++;
       ensureLifeStats(s).restCompleted++; updateZeroStates(s);
     }
@@ -2965,13 +2981,15 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
     const fav = SHAOBO.fav_foods.includes(itemId);
     s.mood = clamp(s.mood + 5 + (fav ? 5 : 0), 0, 100);
     if (d.aux > 0) s.stamina = clamp(s.stamina + d.aux, 0, maxStamina(s));
-    if (d.power >= 30 && s.hp < maxHp(s)) s.hp = Math.min(maxHp(s), s.hp + 5);
+    const hpGain = Math.min(foodHpGain(itemId), Math.max(0, maxHp(s) - s.hp)); // T-114 分級回血（實際值）
+    s.hp = Math.min(maxHp(s), s.hp + hpGain);
     addAffection(s,'care', fav ? 2 : 1);
     logPush(ensureDayLog(s).fed, { id:itemId, name:d.name, fav });
     updateZeroStates(s);
     return { ok:true, msg:'吃了'+d.name+'，飽食 +'+d.power
+      +(hpGain > 0 ? '，血量 +'+hpGain : '')
       +(d.aux > 0 ? '，精神好一點' : ''),
-      satietyGain:d.power, staminaGain:Math.max(0,d.aux||0), fav };
+      satietyGain:d.power, staminaGain:Math.max(0,d.aux||0), hpGain, fav };
   }
   if (d.cat === 'kMedical' || d.cat === 'kMedicine'){ // T-109 兩類同結算
     if (s.hp >= maxHp(s) && !s.injured) return { ok:false, reason:'沒傷沒病，不用藥' };
@@ -3015,7 +3033,8 @@ function rest(s, now){
   now = now || new Date();
   if (s.restUntil && now.getTime() >= s.restUntil){
     tick(s, now); // 睡滿結算，不順手再開一輪（按的是取消休息）
-    return { ok:true, completed:true, msg:'睡醒了。' }; }
+    return { ok:true, completed:true, msg:restDoneText(s),
+      hpGain:s.restLastHpGain || 0, staminaGain:s.restLastStaminaGain || 0 }; }
   if (s.sleeping) return { ok:false, reason:'睡著了，先叫醒他' };
   if (s.exploring) return { ok:false, reason:'回家才能休息' };
   if (s.restUntil && now.getTime() < s.restUntil){
@@ -3028,6 +3047,11 @@ function rest(s, now){
 }
 function restLeftMin(s, now){ now = now || new Date();
   return s.restUntil ? Math.max(0, Math.ceil((s.restUntil - now.getTime())/60000)) : 0; }
+function restDoneText(s){ // T-114 小睡結果寫明實際增益；血量段為0時不顯示（不預告代價條件）
+  const parts = [];
+  if (s.restLastStaminaGain > 0) parts.push('體力 +' + s.restLastStaminaGain);
+  if (s.restLastHpGain > 0) parts.push('血量 +' + s.restLastHpGain);
+  return '睡醒了。' + (parts.length ? parts.join('・') : ''); }
 
 // ---------- 安全屋 / 背包 ----------
 const SLOT_NAMES = ['床','工作台','儲藏','燈','植物','牆面'];
@@ -3378,13 +3402,28 @@ function cookReady(s){ return recipeList(s).some(r => r.canCook); }
 // T-055 食物/料理效果說明：數值單一來源（ITEM_DEFS power/aux、recipeSatiety、
 // recipeStaminaGain、食譜 buff），餵食/背包/戰鬥/料理面板共用同一份文字，
 // 與 useItem/cookRecipe 實際結算一致；改數值只改資料/結算，說明自動跟上。
+function foodHpGain(itemId){ // T-114 即食分級回血（結算與說明共用單一來源；飲品/小零食不回血）
+  const d = ITEM_DEFS[itemId];
+  if (!d || d.cat !== 'kFood' || !d.ready_food) return 0;
+  const base = d.power < 15 ? 0 : d.power < 25 ? 3 : d.power < 35 ? 6
+    : d.power < 45 ? 9 : 12;
+  return base > 0 && d.rarity === 'kRare' ? base + 2 : base; }
+function recipeHpGain(recipeId){ // T-114 料理回血：飽食/6 夾3~14，稀有食材且飽食>=24 再+2（上限16）
+  const r = RECIPES[recipeId]; if (!r) return 0;
+  const satiety = recipeSatiety(recipeId);
+  let gain = clamp(Math.round(satiety / 6), 3, 14);
+  const hasRare = r.ingredients.some(ing => {
+    const d = ITEM_DEFS[ing.item]; return !!(d && d.rarity === 'kRare'); });
+  if (hasRare && satiety >= 24) gain = Math.min(16, gain + 2);
+  return gain; }
 function foodEffectText(itemId){ const d = ITEM_DEFS[itemId];
   if (!d || d.cat !== 'kFood') return '';
   if (!d.ready_food) return d.power > 0
     ? '生食材・料理後飽食 +'+d.power+'/份' : '生食材・料理用';
   const parts = ['飽食 +'+d.power];
   if (d.aux > 0) parts.push('體力 +'+d.aux);
-  if (d.power >= 30) parts.push('血量 +5');
+  const hp = foodHpGain(itemId);
+  if (hp > 0) parts.push('血量 +'+hp);
   return parts.join('・'); }
 // T-102 背包說明：食物沿既有效果格式，其餘分類定性說明（不預告代價/條件、不寫數值）
 function itemDescText(itemId){ const d = ITEM_DEFS[itemId]; if (!d) return '';
@@ -3399,6 +3438,8 @@ function recipeEffectText(recipeId){ const r = RECIPES[recipeId]; if (!r) return
   const parts = ['飽食 +'+recipeSatiety(recipeId)];
   const st = recipeStaminaGain(recipeId);
   if (st > 0) parts.push('體力 +'+st);
+  const hp = recipeHpGain(recipeId);
+  if (hp > 0) parts.push('血量 +'+hp);
   parts.push(BUFF_NAMES[r.buff]+' +'+r.magnitude
     +(r.buff === 'kEnergyCap' ? '' : '%')+'／'+r.minutes+' 分鐘');
   return parts.join('・'); }
@@ -3421,7 +3462,8 @@ function bagList(s){
       count:s.bag[id], power:d ? d.power : 0, aux:d ? d.aux : 0,
       county:(d && d.county != null ? d.county : -1),
       rarity:(d && d.rarity) || 'kCommon',
-      readyFood:!!(d && d.ready_food), usable, reason, effect:foodEffectText(+id), desc:itemDescText(+id),
+      readyFood:!!(d && d.ready_food), usable, reason, hpGain:foodHpGain(+id),
+      effect:foodEffectText(+id), desc:itemDescText(+id),
       useHint:itemUseHint(s,+id) }; })
     .sort((a,b)=>a.id-b.id);
 }
@@ -3444,7 +3486,7 @@ function recipeList(s){
     const can = unlocked && missing.length === 0 && !s.exploring && !s.sleeping && !isResting(s);
     return { id:r.id, name:r.name, buff:r.buff, buffName:BUFF_NAMES[r.buff],
       magnitude:r.magnitude, minutes:r.minutes, unlockNode:r.unlock_node,
-      satiety:recipeSatiety(r.id), staminaGain:recipeStaminaGain(r.id),
+      satiety:recipeSatiety(r.id), staminaGain:recipeStaminaGain(r.id), hpGain:recipeHpGain(r.id),
       effect:recipeEffectText(r.id), unlocked, canCook:can, missing,
       ingredients:r.ingredients.map(ing=>({ item:ing.item, name:itemName(ing.item),
         count:ing.count, have:bagCount(s,ing.item) })),
@@ -3474,12 +3516,15 @@ function cookRecipe(s, recipeId){
   const staminaGain = recipeStaminaGain(recipeId);
   if (staminaGain > 0)
     s.stamina = clamp(s.stamina + staminaGain, 0, maxStamina(s));
+  const hpGain = Math.min(recipeHpGain(recipeId), Math.max(0, maxHp(s) - s.hp)); // T-114 料理回血（實際值）
+  s.hp = Math.min(maxHp(s), s.hp + hpGain);
   addBuff(s, r.buff, r.magnitude, r.minutes, r.id);
   addAffection(s,'care',1); logPush(ensureDayLog(s).cooked, r.name);
   updateZeroStates(s);
   return { ok:true, msg:'煮了'+r.name+'，飽食 +'+satiety
+      +(hpGain > 0 ? '，血量 +'+hpGain : '')
       +(staminaGain > 0 ? '，精神好一點' : ''),
-    satiety, staminaGain, buff:r.buff,
+    satiety, staminaGain, hpGain, buff:r.buff,
     magnitude:r.magnitude, minutes:r.minutes };
 }
 function discoverRecipeRoll(s, rng, opts){ // DiscoverRecipeRoll：探索中、每日上限8、40%
@@ -5259,7 +5304,9 @@ function battleUseItem(s, itemId, rng){
   if (!(isReadyFood(itemId) || d.cat === 'kMedical' || d.cat === 'kMedicine')) // T-109
     return { ok:false, reason:'戰鬥中只能吃即食或用藥' };
   bagRemove(s,itemId,1);
-  if (d.cat === 'kMedical' || d.cat === 'kMedicine'){ s.hp = Math.min(maxHp(s), s.hp + d.power); // T-109
+  let hpGain = 0;
+  if (d.cat === 'kMedical' || d.cat === 'kMedicine'){ hpGain = Math.min(d.power, Math.max(0, maxHp(s) - s.hp)); // T-109 兩類同結算
+    s.hp = Math.min(maxHp(s), s.hp + hpGain);
     if (d.aux === 1) s.injured = false; addAffection(s,'care',1);
     ensureDayLog(s).medicine++; }
   else { logPush(ensureDayLog(s).fed,
@@ -5268,11 +5315,12 @@ function battleUseItem(s, itemId, rng){
     const fav = SHAOBO.fav_foods.includes(itemId);
     s.mood = clamp(s.mood + 5 + (fav ? 5 : 0), 0, 100);
     if (d.aux > 0) s.stamina = clamp(s.stamina + d.aux, 0, maxStamina(s));
-    if (d.power >= 30) s.hp = Math.min(maxHp(s), s.hp + 5); } // 戰鬥吃食物不給好感（只有用藥）
-  const counter = enemyStrike(s, rng);
-  if (s.hp <= 0) return { ok:true, lose:true, taken:counter.taken,
+    hpGain = Math.min(foodHpGain(itemId), Math.max(0, maxHp(s) - s.hp)); // T-114 與在家同分級
+    s.hp = Math.min(maxHp(s), s.hp + hpGain); } // 戰鬥吃食物不給好感（只有用藥）
+  const counter = enemyStrike(s, rng); // T-114 維持用後反擊，不改戰鬥節奏
+  if (s.hp <= 0) return { ok:true, lose:true, taken:counter.taken, hpGain,
     settlement:resolveBattleLose(s) };
-  return { ok:true, taken:counter.taken, enemyHp:s.battle.hp, hp:s.hp };
+  return { ok:true, taken:counter.taken, enemyHp:s.battle.hp, hp:s.hp, hpGain };
 }
 function battleFlee(s, rng, legacyEnemy){
   rng = rng || Math.random;
@@ -5675,6 +5723,7 @@ function wake(s, now, rng){
     L.sleepCount++; L.sleepMinutesTotal += sleepMinutes;
     L.lastSleepMinutes = sleepMinutes; }
   s.sleeping = false; s.sleepSettled = false; s.pendingSummary = null;
+  s.restHpToday = 0; // T-114 喚醒清零小睡回血額度
   s.sleepStartedAt = 0; s.wakeAt = 0;
   s.exploring = false; s.depth = 0; s.carried = {};
   s.satiety = 100; s.mood = 100; s.stamina = maxStamina(s);
@@ -6191,12 +6240,12 @@ const PetEngine = {
   cellCost, foodStock, readyFoodStock, foodWeight, foodLootWeight,
   foodProductionFactor, lootBonus, pendingBlockReason, BLOCK_REASON_TEXT,
   addAffection, affectionStage, moodGainPct, noteConversation,
-  feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES, isResting,
+  feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES, REST_HP_DAILY_CAP, restDoneText, isResting,
   cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, ruoshuiView, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, armorPct, mitigate, DIFFICULTY, COUNTY_FLOOR,
   difficultyOf, setDifficulty, enemyLevelFor, countyRouteProgress, BOSS_NAMES, bossKey, crystalId, bossState, bossLandmarkView, startGiantBoss,
   recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
-  foodEffectText, itemDescText, recipeStaminaGain, recipeEffectText,
+  foodEffectText, itemDescText, recipeStaminaGain, recipeEffectText, foodHpGain, recipeHpGain,
   discoverRecipeRoll, buffList, buffSum,
   catList, feedCat, catFeedWaiting, petCat, playCat, catMoodLabel, CAT_TOY_MOOD, CAT_FAV_TOY,
   catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
@@ -6519,7 +6568,8 @@ const STATE_FIELDS = [
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
-  'shooting','restJustDone','diaries','dayLog','lifeStats','baseSeed','checkin'];
+  'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
+  'diaries','dayLog','lifeStats','baseSeed','checkin'];
 const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
 // 解析前先掃括號深度（跳過字串內容）：超深直接拒，不讓 JSON.parse 爆堆疊。
 function jsonDepthOk(text, maxDepth){
@@ -7254,7 +7304,8 @@ const CLOUD_STATE_FIELDS = [
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
-  'shooting','restJustDone','diaries','dayLog','lifeStats','baseSeed','checkin'];
+  'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
+  'diaries','dayLog','lifeStats','baseSeed','checkin'];
 const MAX_SANITIZE_DEPTH = 32;
 // 2026-12-19 雲端同步修正：Firestore 不收「陣列裡的陣列」（如 checkin.days 8×5），
 // 整份存檔會被拒。上雲時把「陣列裡的陣列」改存成 {"0":…,"1":…,_arr:長度} 的表，
@@ -8893,7 +8944,7 @@ function renderNow(){
     setGrey($('btn-wake'),'喚醒少波',wg.ok?'':wg.reason); }
   if(walkMode) $('walk-steps').textContent='今日 '+s.todaySteps+' 步';
   renderMotion();
-  if(s.restJustDone){ s.restJustDone=false; feedback('wake'); say('睡醒了。','happy'); }
+  if(s.restJustDone){ s.restJustDone=false; feedback('wake'); say(E.restDoneText(s),'happy'); }
   if(s.levelUpPending>0){ s.levelUpPending=0;
     track('level_up',{new_level:s.level});
     queueHomeAnim('level',{level:s.level}); }
