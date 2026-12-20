@@ -581,6 +581,37 @@ main.view{min-height:0;overflow:hidden}
 @media (prefers-reduced-motion:reduce){#depart-sign,#depart-overlay.depart-arriving img.bg{animation:none}}
 #depart-caption{position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(92vw,560px);text-align:center;color:#fff6e3;font-size:17px;text-shadow:0 2px 6px #000}
 #depart-skip{position:absolute;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));border:2px solid #fff6e3;border-radius:999px;background:rgba(24,17,11,.6);color:#fff6e3;padding:8px 18px;font-size:15px}
+/* T-111 v3 APK WebView 誤斷行：Android 系統字體縮放(textZoom)會放大字級。
+   狀態欄不整組換行，改字級隨寬度縮放(clamp 上限=原字級，寬版不變)，
+   360-412px 放大 x1.3 後約回原字級、單行如網頁端；短詞不拆不裁。
+   按鈕區維持 v1 不拆；長文字維持正常換行 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#topbar{flex-wrap:nowrap;font-size:clamp(8.5px,2.88vw,14px)}
+#topbar>*{flex:none;white-space:nowrap;word-break:keep-all}
+#topbar .sp{flex:1 1 0;min-width:0}
+#day-pill{font-size:clamp(8.5px,2.88vw,14px)}
+#clock,#top-steps{font-size:clamp(8.5px,2.88vw,14px)}
+.pill{white-space:nowrap;word-break:keep-all;font-size:clamp(8px,2.68vw,13px)}
+#motion-label{font-size:clamp(8px,2.68vw,13px)}
+#subbar{flex-wrap:nowrap;font-size:clamp(9px,3.20vw,16px)}
+#subbar b{font-size:clamp(10.5px,3.68vw,18px);white-space:nowrap;word-break:keep-all;flex:none}
+#subbar .stage{font-size:clamp(8px,2.68vw,14px);white-space:nowrap;word-break:keep-all;flex:none}
+#dots{flex:none;flex-wrap:nowrap;font-size:clamp(7.5px,2.49vw,13px)}
+#dots .d{white-space:nowrap;word-break:keep-all;font-size:clamp(7.5px,2.49vw,13px)}
+#routebar{flex-wrap:nowrap;font-size:clamp(9px,3.04vw,14px)}
+#routebar>*{white-space:nowrap;word-break:keep-all;flex:none;font-size:clamp(9px,3.04vw,14px)}
+#routebar .sp{flex:1 1 0;min-width:0}
+#route-track{flex:1 1 24px;min-width:14px}
+#dock,#quickbar,#chips,.ex-sub-actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+#quickbar{grid-template-columns:repeat(5,minmax(0,1fr))}
+.actions{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.grid2,.menu-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}
+.menu-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dock-btn,#quickbar button,.actions button,.grid2 button,.menu-grid button,.menu-bottom button,.ex-sub-actions button,.chip .dir,.chip .nm,.chip .st,.row button,.sv-main,.sv-plain,.diary-nav button{word-break:keep-all}
+.dock-btn,#quickbar button,.menu-grid button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#copyright{word-break:keep-all}
+@media (max-width:340px){#quickbar{gap:5px;padding-left:8px;padding-right:8px}#quickbar button{padding-left:0;padding-right:0}}
+@media (max-width:480px){#topbar{gap:4px;padding-left:7px;padding-right:7px}#day-pill{padding:2px 7px}.pill{padding:3px 7px}.pill .dot{margin-right:4px}#subbar{gap:5px;padding-left:8px;padding-right:8px}#dots{gap:6px}#routebar{gap:5px;padding-left:8px;padding-right:8px}}
 </style></head><body>
 
 <div id="walk"><div class="dim">
