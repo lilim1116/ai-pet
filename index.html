@@ -2058,6 +2058,15 @@ function sanitizePending(s){ // 待決物件：形狀壞掉就清掉，不讓 re
   // T-099：射擊遊戲物件不入存檔，還原出的 shooting 標記無法續打，
   // 一律清掉，避免 pendingBlockReason 把探索永久擋住（軟鎖）。
   if (s.shooting != null) s.shooting = null;
+  // T-103：待選抉擇 id 壞掉（表外/非數字）會讓 pendingEventView 讀不到 def、
+  // 開機重跳失敗且 pendingBlock 永久擋探索（卡住）。壞 id 清掉放行；
+  // 合法待選一律保留，開機/還原自動再跳同一抉擇。
+  if (s.pendingEventId != null &&
+      (finNum(s.pendingEventId) == null ||
+       (s.pendingEventId >= 0 && !EVENT_DEFS[s.pendingEventId]))){
+    s.pendingEventId = -1; s.pendingEventScene = ''; }
+  if (s.pendingStall != null && finNum(s.pendingStall) == null)
+    s.pendingStall = -1;
   if (s.pendingSummary != null && !isPlainObj(s.pendingSummary))
     s.pendingSummary = null;
 }
@@ -8500,15 +8509,41 @@ function refreshPanel(){ const k=panelKind; if(!k) return;
     letters:lettersPanel,diary:diaryPanel,checkin:checkinPanel,ruoshui:ruoshuiPanel,status:statusPanel,menu:menuPanel,weather:weatherPanel,health:healthPanel,saves:savesPanel,settings:settingsPanel};
   if(builders[k]) builders[k](); }
 let cardOnClose=null;
-function openCard(o){ $('card-title').textContent=o.title||'';
+let cardMustChoose=false; // T-103：未選抉擇卡不可誤關
+function pendingChoiceKind(){ if(s.pendingEventId>=0) return 'event';
+  if(s.pendingHuman) return 'human'; if(s.pendingElite) return 'elite';
+  if(s.pendingHorde||s.pendingHordeOffer) return 'horde'; return ''; }
+function updatePendingEntry(){ if(typeof s==='undefined'||!s) return; let b=$('pending-entry');
+  if(!b){ b=document.createElement('button'); b.id='pending-entry';
+    b.className='main-btn'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:170px;z-index:999;width:auto;padding:12px 22px;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+    b.textContent='有抉擇還沒決定，點我回去選';
+    b.onclick=()=>{ feedback('tap'); resumePendingChoice(); };
+    document.body.appendChild(b); }
+  const show=!!pendingChoiceKind()&&!$('overlay-card').classList.contains('open');
+  b.style.display=show?'block':'none'; }
+function resumePendingChoice(){ // T-103：開機/還原/入口共用，回到同一抉擇
+  if(s.pendingEventId>=0){ showPendingEvent(); return true; }
+  if(s.pendingHuman){ showHuman(); return true; }
+  if(s.pendingElite){ showElite(null); return true; }
+  if(s.pendingHorde||s.pendingHordeOffer){
+    showHordeChoice(s.pendingHordeOffer?'hordeOffer':'horde'); return true; }
+  return false; }
+function openCard(o){ cardMustChoose=!!o.mustChoose;
+  $('card-close').style.display=cardMustChoose?'none':'';
+  $('card-title').textContent=o.title||'';
   const img=$('card-img'); img.onerror=()=>{ img.style.display='none'; };
   if(o.img){ img.src=o.img; img.style.display='block'; } else img.style.display='none';
   $('card-body').textContent=o.body||'';
   $('card-actions').innerHTML=o.actionsHtml||'<button class="main-btn" data-act="card-ok">知道了</button>';
-  cardOnClose=o.onClose||null; $('overlay-card').classList.add('open'); }
+  cardOnClose=o.onClose||null; $('overlay-card').classList.add('open');
+  updatePendingEntry(); }
 function closeCard(){ $('overlay-card').classList.remove('open');
-  const f=cardOnClose; cardOnClose=null; if(f) f(); pumpHomeAnims(); }
-$('card-close').onclick=()=>{ feedback('tap'); closeCard(); };
+  cardMustChoose=false; $('card-close').style.display='';
+  const f=cardOnClose; cardOnClose=null; if(f) f(); pumpHomeAnims();
+  updatePendingEntry(); }
+$('card-close').onclick=()=>{ if(cardMustChoose){ feedback('deny');
+    toast('先做選擇，或按「先放著」稍後回來選'); return; }
+  feedback('tap'); closeCard(); };
 
 let bubbleAct=null;
 let lastSayAt=0;
@@ -8657,7 +8692,7 @@ let pendingShownFor='';
    連點不吞不排隊。無 pointerdown 的呼叫（排程/鍵盤/程式）同步重繪。
    切背景/關頁前 flush，確保存檔不漏。 */
 let renderQueued=false;
-function render(){ if(Date.now()-lastPointerDownAt>120){ flushRender(); renderNow(); return; }
+function render(){ updatePendingEntry(); if(Date.now()-lastPointerDownAt>120){ flushRender(); renderNow(); return; }
   if(renderQueued) return; renderQueued=true;
   const run=()=>{ if(!renderQueued) return; renderQueued=false; renderNow(); };
   if(window.requestAnimationFrame) requestAnimationFrame(run); else setTimeout(run,16); }
@@ -9058,7 +9093,8 @@ function applyState(ns,msg){ expireRealWeather(ns); s=ns; save();
   if(s.battle){ renderBattle(); showView('battle'); }
   else if(s.exploring){ showView('explore'); renderExplore(); }
   else showView('home');
-  render(); if(msg){ say(msg,'happy'); toast(msg); } }
+  render(); if(msg){ say(msg,'happy'); toast(msg); }
+  resumePendingChoice(); updatePendingEntry(); } // T-103 還原後回到同一抉擇
 function a2hsHtml(){
   if(isStandalone()) return '<p class="note">已加到主畫面，從主畫面開遊戲，紀錄不會被 Safari 的 7 天清理清掉。</p>';
   let steps=isIOS()
@@ -9896,7 +9932,8 @@ function showPendingEvent(){
   const v=E.pendingEventView(s); if(!v) return;
   track('event_triggered',{event_id:String(v.id),event_category:v.scene||'unknown',
     event_rarity:v.rarity==='kUltraRare'?'ultra_rare':v.rarity==='kRare'?'rare':'common'});
-  openCard({title:v.name,body:v.line,
+  save(); // T-103：待選一出現就存檔，重開必回到同一抉擇
+  openCard({mustChoose:true,title:v.name,body:v.line,
     actionsHtml:v.choices.map(c=>'<button class="choice-btn'+(c.available?'':' grey')
       +'" data-act="event-choice" data-arg="'+esc(c.index)+'"'
       +(c.available?'':' data-reason="'+esc(c.reason)+'" aria-disabled="true"')
@@ -9939,7 +9976,7 @@ function showHuman(){
   const btn=(act,label,why)=>'<button class="choice-btn'+(why?' grey':'')+'" data-act="'+esc(act)+'"'
     +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')+'>'+esc(label)
     +(why?'<small>'+esc(why)+'</small>':'')+'</button>';
-  openCard({title:'遇到人類：'+v.name,
+  save(); openCard({mustChoose:true,title:'遇到人類：'+v.name,
     body:'對方也在這片廢墟裡討生活。交換、繞路，還是開打？',
     actionsHtml:btn('human-exchange','交換',v.exchange.reason)
       +(v.specialAction?btn('human-special',v.specialAction.kind==='scare'?'虛張聲勢':'幫忙搬木頭',v.specialAction.reason):'')
@@ -9953,7 +9990,7 @@ function showElite(r){
     +(why?'<small>'+why+'</small>':'')+'</button>';
   const isBoss=!!(s.pendingElite&&s.pendingElite.bossKind);
   const elv=E.enemyLevelFor(s,E.cityIndex(s));
-  openCard({title:isBoss?'屍王出現！':'菁英出現！',
+  save(); openCard({mustChoose:true,title:isBoss?'屍王出現！':'菁英出現！',
     body:((r&&r.msg)||'菁英喪屍擋在前面。怎麼迎擊？')+'（Lv'+elv+'）',
     img:A('assets/scenes/zombie3.png'),
     actionsHtml:btn('elite-melee','近身戰鬥')+(isBoss?btn('elite-bypass','繞開'):btn('elite-shoot','射擊迎擊'))});
@@ -9962,7 +9999,7 @@ function showHordeChoice(kind){
   hordeStartedAt=Date.now();
   track('zombie_wave_start',{wave_level:E.cityIndex(s)+1});
   const offer=kind==='hordeOffer'||s.pendingHordeOffer;
-  openCard({title:'屍潮逼近！',img:A('assets/scenes/zombie3.png'),
+  save(); openCard({mustChoose:true,title:'屍潮逼近！',img:A('assets/scenes/zombie3.png'),
     body:offer?'遠處傳來屍潮的動靜。迎擊，還是繞開？':'一整群往這邊來了。射擊迎擊，還是搖晃逃跑？',
     actionsHtml:'<button class="choice-btn" data-act="horde-shoot">射擊迎擊</button>'
       +'<button class="choice-btn" data-act="horde-escape">搖晃逃跑</button>'
@@ -10981,10 +11018,7 @@ function enterGame(){
   setTimeout(ssMaybeIntro,1500);
   if(window.NativeBridge&&NativeBridge.isNative())
     NativeBridge.checkUpdate().then(u=>{ if(u) toast('有新版 App v'+u.version+'，到選單「存檔與備份」旁的下載處更新，存檔會保留'); });
-  if(s.pendingEventId>=0) showPendingEvent();
-  else if(s.pendingHuman) showHuman();
-  else if(s.pendingElite) showElite(null);
-  else if(s.pendingHorde||s.pendingHordeOffer) showHordeChoice(s.pendingHordeOffer?'hordeOffer':'horde');
+  if(resumePendingChoice()){ /* T-103 重開自動回到同一抉擇 */ }
   else if(s.pendingStall>=0) startStallGame(s.pendingStall);
   else if(!s.sleeping&&!s.exploring){
     const aff=E.fireAffectionStageEvent(s,Math.random);
@@ -11452,10 +11486,14 @@ document.addEventListener('click',e=>{
              (r.cat&&r.cat.joined))?'success':'neutral'});
         $('overlay-card').classList.remove('open'); cardOnClose=null;
         afterEventResolved(r); render(); }); break; }
-    case 'event-dismiss': { const r=E.dismissPendingEvent(s);
-      feedback(r.ok?'tap':'deny',btn);
+    case 'event-dismiss': { // T-103：先放著只關卡、待選保留不抑制，
+      // 畫面留「有抉擇還沒決定」入口，隨時點回同一抉擇（舊版 dismiss
+      // 會清 pending 並抑制當天，主線線索被誤關就消失卡住）。
+      feedback('tap',btn); save();
       $('overlay-card').classList.remove('open'); cardOnClose=null;
-      render(); if(s.exploring) renderExplore(); break; }
+      cardMustChoose=false; $('card-close').style.display='';
+      toast('事件先放著，點下方按鈕隨時回來選');
+      render(); if(s.exploring) renderExplore(); updatePendingEntry(); break; }
     case 'human-exchange': case 'human-detour': case 'human-special': case 'human-fight': {
       const action=act.replace('human-','');
       const r=E.resolveHuman(s,action,Math.random);
