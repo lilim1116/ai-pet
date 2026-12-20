@@ -127,7 +127,11 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 .choice-btn{width:100%;text-align:left;background:#fff;border:2px solid #2b2118;border-radius:14px;padding:13px 14px;font-size:16px;font-weight:600;margin-top:9px;line-height:1.45}
 .sheet{position:fixed;inset:auto 0 0 0;width:100%;max-width:480px;margin:0 auto;overflow-x:hidden;background:#fffaf0;color:#2b2118;border-top:2px solid #2b2118;border-radius:18px 18px 0 0;z-index:25;display:none;padding:14px 16px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));max-height:84dvh;overflow:auto;box-shadow:0 -8px 30px rgba(0,0,0,.3)}
 .sheet.open{display:block}
-.sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.sheet-head{display:flex;align-items:center;gap:10px;margin:-14px 0 6px;padding:14px 0 6px;position:sticky;top:-14px;background:#fffaf0;z-index:3} /* T-115 標題黏頂，捲動不被切掉 */
+#panel[data-kind="cats"] .cat-act-row{flex-wrap:nowrap} /* T-115 標籤固定寬、按鈕均分剩餘寬，灰底長理由在鈕內換行不蓋標籤不溢出 */
+#panel[data-kind="cats"] .cat-act-row .grow{flex:0 0 42px}
+#panel[data-kind="cats"] .cat-act-row button{flex:1 1 0;min-width:0;max-width:none;padding:9px 4px;white-space:normal;word-break:break-word;line-height:1.35}
+#panel[data-kind="cats"] .cat-act-row button small{display:block;font-size:11px;font-weight:600;line-height:1.35;margin-top:2px}
 .sheet-head h3{margin:0;font-size:19px;flex:1}
 .sheet-head .close{background:#fffaf0;border:2px solid #2b2118;border-radius:999px;padding:5px 14px;font-size:14px}
 #panel-body{min-width:0;overflow-x:hidden}
@@ -363,6 +367,11 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
   transform:translate(-50%,-50%) rotate(-32deg) scaleX(.2);opacity:0;animation:fxSlash .34s ease-out forwards}
 @keyframes fxSlash{0%{opacity:0;transform:translate(-70%,-90%) rotate(-32deg) scaleX(.2)}
   35%{opacity:1}100%{opacity:0;transform:translate(-30%,-10%) rotate(-32deg) scaleX(1.15)}}
+.fx-claw,.fx-footprint{position:absolute;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 3px rgba(43,33,24,.45));animation:fxCatMark 1.15s ease forwards} /* T-115 QQ爪痕/Dora・Mina腳印，照既有反應節奏短暫顯示 */
+@keyframes fxCatMark{0%{opacity:0;transform:translate(-50%,-50%) scale(.55) rotate(-10deg)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.1) rotate(2deg)}35%{transform:translate(-50%,-50%) scale(1) rotate(0)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-54%) scale(1.04)}}
+.fx-shaobo-chip{position:absolute;right:12px;top:104px;width:96px;height:124px;pointer-events:none;background:rgba(255,250,240,.94);border:2px solid #2b2118;border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.35);overflow:hidden;animation:fxShaoboChip 1.15s ease forwards} /* T-115 v2 面板開啟少波不可見時浮出少波小像，爪痕/腳印疊其身上 */
+.fx-shaobo-chip img{position:absolute;left:50%;bottom:0;height:118px;transform:translateX(-50%);object-fit:contain}
+@keyframes fxShaoboChip{0%{opacity:0;transform:translateY(8px) scale(.92)}18%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}
 .fx-blush{position:absolute;width:34%;height:15%;border-radius:50%;pointer-events:none;
   background:radial-gradient(ellipse,rgba(255,120,140,.75),transparent 70%);transform:translate(-50%,-50%)}
 #fx-city{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.9);z-index:56;pointer-events:none;
@@ -1913,7 +1922,7 @@ function generateDiary(s, now, rng){
 
 // ---------- 狀態 ----------
 function defaultCats(){ const o = {}; CAT_IDS.forEach(id => {
-  o[id] = { joined:false, stage:0, trust:0, hasteTier:0, satiety:70, mood:70, energy:100,
+  o[id] = { joined:false, stage:0, trust:0, hasteTier:0, satiety:70, mood:70, energy:100, petToday:0, petDayKey:'', // T-115 同日摸摸計數（掙脫門檻）
     hp: DATA.companions.find(c=>c.id===id).max_hp }; }); return o; }
 function newState(now){
   now = now || new Date();
@@ -2384,6 +2393,8 @@ function migrate(raw, now){
       c.satiety = clamp(c.satiety == null ? (c.hasteTier >= 2 ? 100 : c.hasteTier >= 1 ? 80 : 60) : Number(c.satiety) || 0, 0, 100);
       c.mood = clamp(c.mood == null ? 70 : Number(c.mood) || 0, 0, 100); // T-056 貓心情 migrate
       c.energy = clamp(Number(c.energy) || 0, 0, 100);
+      c.petToday = ci(Number(c.petToday) || 0, 0, 999); // T-115
+      if (typeof c.petDayKey !== 'string') c.petDayKey = '';
       c.hp = clamp(Number(c.hp) || 0, 0, cap);
     }
     const node = cityIndex(s);
@@ -2825,6 +2836,7 @@ function resetDailyCapsOnce(s, fromCalendar, prevKey){
   s.events.homeEventsToday = 0; s.homeEventToday = 0;
   s.hordeToday = false; s.moodInteractToday = 0; s.petCountToday = 0;
   s.restHpToday = 0; // T-114 小睡回血額度跨日重置（換日/夜結算）
+  for (const id of CAT_IDS) if (s.cats[id]){ s.cats[id].petToday = 0; s.cats[id].petDayKey = s.dateKey || ''; } // T-115
   s.capResetDateKey = s.dateKey; s.capResetBySettlement = !fromCalendar;
   return true;
 }
@@ -3606,6 +3618,8 @@ function catList(s, now){
 const CAT_FOOD_SATIETY = { 64:15, 65:30, 66:35, 67:40, 68:10, 69:10 }; // 小餅乾/魚乾/肉泥/湯罐/貓薄荷/木天蓼（T-048 兩端同表）
 const CAT_TOY_MOOD = { 80:14, 81:10, 82:12 }; // 逗貓棒/貓抓板/鈴鐺球心情增益（T-056 兩端同表）
 const CAT_FAV_TOY = { qq:81, dora:80, mina:82 }; // QQ 貓抓板/Dora 逗貓棒/Mina 鈴鐺球，最愛 x1.5
+const CAT_QQ_BELLY_MOOD = -6; // T-115 摸 QQ 肚子她不開心：心情 -6（原 +1），反應文案本來就是翻身走開
+const CAT_PET_ESCAPE_AT = 8; // T-115 Dora/Mina 同日第 8 下摸摸起掙脫：對齊少波摸摸遞減表 MOOD_PCT[100,100,75,50,25,17,8,0] 第 8 次增益歸零的節奏
 function catMoodLabel(mood){ const m = mood == null ? 70 : Number(mood) || 0;
   return m >= 80 ? '很開心' : m >= 55 ? '平穩' : m >= 30 ? '有點悶' : m > 10 ? '低落' : '很低落'; }
 function isCatToy(id){ const d = ITEM_DEFS[id]; return !!(d && d.cat === 'kCatToy'); }
@@ -3682,12 +3696,22 @@ function petCat(s, catId, part, rng){ // 摸貓反應（批八文案；part=head
   const kindMap = { head:'kPetHead', back:'kPetBack', chin:'kPetChin', belly:'kPetBelly' };
   const def = DATA.cats[catIndex(catId)];
   const reaction = def.reactions.find(r => r.kind === (kindMap[part] || 'kPetHead'));
-  const moodGain = part === 'belly' ? 1 : 4; // T-056 摸貓心情（肚子 +1/其他 +4）
+  // T-115 同日摸摸計數（換日懶重置；少波 pet() 遞減表不動）
+  if (c.petDayKey !== s.dateKey){ c.petDayKey = s.dateKey; c.petToday = 0; }
+  c.petToday = Math.min(999, (Number(c.petToday) || 0) + 1);
+  const qqBelly = catId === 'qq' && part === 'belly'; // T-115 QQ 肚子禁區
+  const escaped = !qqBelly && (catId === 'dora' || catId === 'mina')
+    && c.petToday >= CAT_PET_ESCAPE_AT; // T-115 摸太多掙脫（QQ 不掙脫）
+  const moodGain = qqBelly ? CAT_QQ_BELLY_MOOD : escaped ? 0
+    : part === 'belly' ? 1 : 4; // T-056 摸貓心情（肚子 +1/其他 +4）；掙脫那下不加心情
   c.mood = clamp((c.mood == null ? 70 : Number(c.mood) || 0) + moodGain, 0, 100);
   logPush(ensureDayLog(s).cats, { name:def.charDef.name, kind:'pet' });
-  return { ok:true, mood:Math.round(c.mood), moodGain, msg: reaction ? reaction.reaction : '',
-    shaoboLine: reaction ? reaction.shaobo_line : null,
-    emotion: reaction ? reaction.emotion : 'kNone' };
+  return { ok:true, mood:Math.round(c.mood), moodGain, petToday:c.petToday,
+    escaped, unhappy:qqBelly, effect: qqBelly ? 'claw' : escaped ? 'footprint' : '',
+    msg: escaped ? '摸太多下，' + def.charDef.name + '扭身掙脫，腳掌在你身上留了個印子。'
+      : reaction ? reaction.reaction : '',
+    shaoboLine: escaped ? '夠了啦。' : reaction ? reaction.shaobo_line : null,
+    emotion: escaped || qqBelly ? 'kNone' : reaction ? reaction.emotion : 'kNone' };
 }
 function catHomeLine(s, catId, rng, now){ // 在家貓台詞（條件：雨/晴午後/黃昏/夜）
   if (isResting(s, now)) return null;
@@ -6278,7 +6302,7 @@ const PetEngine = {
   recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
   foodEffectText, itemDescText, recipeStaminaGain, recipeEffectText, foodHpGain, recipeHpGain,
   discoverRecipeRoll, buffList, buffSum,
-  catList, feedCat, catFeedWaiting, petCat, playCat, catMoodLabel, CAT_TOY_MOOD, CAT_FAV_TOY,
+  catList, feedCat, catFeedWaiting, petCat, playCat, catMoodLabel, CAT_TOY_MOOD, CAT_FAV_TOY, CAT_QQ_BELLY_MOOD, CAT_PET_ESCAPE_AT,
   catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
   rollSceneEvent, pendingEventView, resolveEventChoice, dismissPendingEvent,
   EVENT_DEFS, EVENT_FLAG_BITS, MAINLINE_CLUES, hasNamedFlag, mainlineInfo, mainlineRelayClue, // T-077+沿路補發
@@ -8433,6 +8457,32 @@ function catPop(el){ if(!el) return;
   el.classList.remove('cat-popping'); void el.offsetWidth; el.classList.add('cat-popping');
   floatText(el,'呼嚕呼嚕','#ffd9a0',16);
   setTimeout(()=>el.classList.remove('cat-popping'),540); }
+function fxCatMark(kind){ /* T-115 v2 爪痕(claw)/腳印(footprint) SVG 一律疊少波角色圖身上（不疊貓圖），1.15s 消退 */
+  if(!kind) return;
+  const sh=$('shaobo'), r=sh?sh.getBoundingClientRect():null;
+  const panelOpen=!!panelKind; /* 面板開啟時少波被面板遮住：浮出少波小像卡，標記疊小像身上 */
+  const d=document.createElement('div'); d.className='fx-'+kind; d.dataset.on='shaobo';
+  let chip=null;
+  if(panelOpen||!r||!r.width){
+    chip=document.createElement('div'); chip.className='fx-shaobo-chip';
+    const im=document.createElement('img'); im.src=sh?sh.src:''; im.alt='顏少波'; chip.appendChild(im);
+    d.style.left='50%'; d.style.top='64%'; d.style.width='62px'; d.style.height='62px';
+  }else{
+    const layer=$('fx-layer').getBoundingClientRect();
+    const sz=Math.max(76,Math.min(128,r.width*0.8));
+    d.style.left=(r.left-layer.left+r.width/2)+'px';
+    d.style.top=(r.top-layer.top+r.height*0.64)+'px'; /* 少波軀幹 */
+    d.style.width=sz+'px'; d.style.height=sz+'px';
+  }
+  d.innerHTML=kind==='claw'
+    ? '<svg viewBox="0 0 100 100" width="100%" height="100%"><g fill="none" stroke-linecap="round">'
+      +'<path d="M28 8 Q38 42 24 92" stroke="#fff6e3" stroke-width="11"/><path d="M52 4 Q60 40 48 96" stroke="#fff6e3" stroke-width="11"/><path d="M76 10 Q82 44 72 90" stroke="#fff6e3" stroke-width="11"/>'
+      +'<path d="M28 8 Q38 42 24 92" stroke="#c0392b" stroke-width="6"/><path d="M52 4 Q60 40 48 96" stroke="#c0392b" stroke-width="6"/><path d="M76 10 Q82 44 72 90" stroke="#c0392b" stroke-width="6"/></g></svg>'
+    : '<svg viewBox="0 0 100 100" width="100%" height="100%"><g fill="#8a5a33" stroke="#fff6e3" stroke-width="2.5" transform="rotate(-14 50 50)">'
+      +'<ellipse cx="50" cy="64" rx="21" ry="17"/><ellipse cx="24" cy="42" rx="8.5" ry="11" transform="rotate(-18 24 42)"/>'
+      +'<ellipse cx="41" cy="31" rx="8.5" ry="12" transform="rotate(-6 41 31)"/><ellipse cx="59" cy="31" rx="8.5" ry="12" transform="rotate(6 59 31)"/>'
+      +'<ellipse cx="76" cy="42" rx="8.5" ry="11" transform="rotate(18 76 42)"/></g></svg>';
+  if(chip){ chip.appendChild(d); fxAdd(chip,1150); } else fxAdd(d,1150); }
 
 /* ===== FX2 全系統反饋工具（粒子有上限、動畫不擋點擊、可打斷） ===== */
 const FX_MAX=90; let fxCount=0; const fxQueue=[];
@@ -8928,8 +8978,9 @@ function renderNow(){
   if(started&&(curView==='home'||curView==='explore'))
     fxWeather(w.isRain?'rain':w.type===5?'fog':w.type===0?'sun':'none');
   const homeCatList=prefs.companionCat&&!s.sleeping?homeCats():[];
+  const HOME_CAT_SLOT={dora:0,qq:1,mina:2}; // T-115 Dora/QQ 站位互換、Mina 不動（固定 slot，實機同規格併 T-004）
   ['home-cat','home-cat2','home-cat3'].forEach((elId,i)=>{
-    const catEl=$(elId), c=homeCatList[i];
+    const catEl=$(elId), c=homeCatList.find(x=>HOME_CAT_SLOT[x.id]===i);
     if(c){ catEl.style.display='block'; catEl.src=catImg(c.id,'idle',catFrame%8);
       catEl.dataset.cat=c.id; }
     else { catEl.style.display='none'; delete catEl.dataset.cat; } });
@@ -9513,7 +9564,7 @@ function catPanel(){
      const met=c.joined||c.stage>0; // 爆雷：未遇見不顯示名字/最愛/圖
      if(!met) return '<div class="row"><div class="grow"><b>？？？</b>'
        +'<br><span class="note">還沒遇見。</span></div></div>';
-     let h='<div class="row"><img class="thumb" src="'+esc(catImg(c.id,c.joined?'idle':'sleepy',0))+'" alt="">'
+     let h='<div class="row"><img class="thumb" data-cat="'+esc(c.id)+'" src="'+esc(catImg(c.id,c.joined?'idle':'sleepy',0))+'" alt="">'
        +'<div class="grow"><b>'+esc(c.name)+'</b> '+(c.joined?'（已入隊）':'（遇見過，還沒入隊）')
        +(c.joined?'<br><span class="note">飽食 '+c.satiety+'（'+(c.satiety>=80?'吃飽了':c.satiety>=40?'還不餓':c.satiety>0?'有點餓':'餓了，快餵牠')+'）・心情 '+c.mood+'（'+c.moodLabel+'）・體力 '+c.energy+'</span>':'')
        +'<br><span class="note">最愛：'+esc(c.favFoodName)
@@ -9522,13 +9573,13 @@ function catPanel(){
      if(c.joined){
        h+=rowBtn({title:'餵 '+c.name,sub:'',act:'cat-feed-open',arg:c.id,
          label:'餵貓',reason:restingNow()?'休息中':c.away?'牠派遣外出中':s.exploring?'回家才能餵貓':''});
-       h+='<div class="row"><div class="grow">摸摸</div>'
+       h+='<div class="row cat-act-row"><div class="grow">摸摸</div>'
          +[['head','頭'],['back','背'],['chin','下巴'],['belly','肚子']].map(p=>{
            const why=restingNow()?'休息中':c.away?'牠派遣外出中':'';
            return '<button class="plain'+(why?' grey':'')+'" data-act="cat-pet" data-arg="'+esc(c.id)+':'+esc(p[0])+'"'
            +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')+'>'+esc(p[1])
            +(why?'<small>'+esc(why)+'</small>':'')+'</button>'; }).join('')+'</div>';
-       h+='<div class="row"><div class="grow">陪玩</div>'
+       h+='<div class="row cat-act-row"><div class="grow">陪玩</div>'
          +[[80,'逗貓棒'],[81,'貓抓板'],[82,'鈴鐺球']].map(t=>{
            const has=(s.bag[t[0]]||0)>0;
            const why=restingNow()?'休息中':c.away?'牠派遣外出中':s.exploring?'回家才能陪貓玩'
@@ -11303,8 +11354,10 @@ function doPet(){
 $('shaobo').onclick=doPet;
 function petHomeCat(el){ const id=el.dataset.cat; if(!id) return;
   const r=E.petCat(s,id,'head',Math.random);
-  feedback(r.ok?'pet':'deny',el); if(r.ok){ catPop(el); sfx('purr'); fxHearts(el,4); }
-  if(r.ok){ el.src=catImg(id,'happy',0); say(r.msg||'貓瞇起眼睛'); }
+  feedback(r.ok?(r.effect?'deny':'pet'):'deny',el);
+  if(r.ok&&r.effect){ fxCatMark(r.effect); sfx('meow'); } // T-115 掙脫腳印
+  else if(r.ok){ catPop(el); sfx('purr'); fxHearts(el,4); }
+  if(r.ok){ if(!r.effect) el.src=catImg(id,'happy',0); say(r.msg||'貓瞇起眼睛'); }
   else toast(r.reason);
   render(); }
 ['home-cat','home-cat2','home-cat3'].forEach(elId=>{
@@ -11591,9 +11644,11 @@ document.addEventListener('click',e=>{
       render(); break; }
     case 'cat-pet': { const [cid,part]=arg.split(':');
       const r=E.petCat(s,cid,part,Math.random);
-      if(done(r,'pet')){ say((r.shaoboLine?r.shaoboLine+' ':'')+(r.msg||''));
-        sfx('purr'); const th=btn.closest('.row')&&btn.closest('.row').querySelector('img.thumb');
-        catPop(th); fxHearts(th||btn,4); }
+      if(done(r,r.effect?'deny':'pet')){ say((r.shaoboLine?r.shaoboLine+' ':'')+(r.msg||''));
+        refreshPanel(); // T-115 心情即時更新（QQ 肚子下降看得到）
+        const th=document.querySelector('#panel-body img.thumb[data-cat="'+cid+'"]');
+        if(r.effect){ fxCatMark(r.effect); sfx('meow'); toast(r.msg||''); }
+        else { sfx('purr'); catPop(th); fxHearts(th||btn,4); } }
       render(); break; }
     case 'cat-play': { const [cid,iid]=arg.split(':');
       const r=E.playCat(s,cid,+iid);
