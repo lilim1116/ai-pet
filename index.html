@@ -9015,6 +9015,15 @@ function settingsPanel(){
   openPanel('settings','設定','<div id="menu-settings"></div>');
   renderSettings();
 }
+/* T-104：遊戲內容是線上網頁版、自動更新，不用重下載 App；
+   版本顯示用文件 Last-Modified（部署時間）讓玩家看得出是不是最新，
+   不必每推一次就改版號常數。 */
+function webBuildText(){
+  const t=Date.parse(document.lastModified||'');
+  if(!isFinite(t)||t<=0) return '自動更新';
+  const d=new Date(t), p2=n=>String(n).padStart(2,'0');
+  return (d.getMonth()+1)+'/'+d.getDate()+' '+p2(d.getHours())+':'+p2(d.getMinutes())+' 版';
+}
 function renderSettings(){
   const el=$('menu-settings'); if(!el) return;
   const desktop=isDesktopDevice(), ios=isIOSDevice();
@@ -9052,6 +9061,14 @@ function renderSettings(){
      act:'toggle-auto-depart',label:s.autoDepart?'開':'關'})
   +rowBtn({title:'難度',sub:'喪屍有多強，隨時可換',
      act:'cycle-difficulty',label:E.DIFFICULTY[E.difficultyOf(s)].label})
+  +head('版本與更新')
+  +rowBtn({title:'遊戲內容',sub:'線上自動更新，不用重新下載 App',
+     act:'check-update',label:webBuildText()})
+  +rowBtn({title:'檢查更新',sub:(window.NativeBridge&&NativeBridge.isNative())
+       ?'App 本體有新版才需要下載':'網頁版打開就是最新內容',
+     act:'check-update',label:'檢查'})
+  +rowBtn({title:'重新載入最新版',sub:'畫面還是舊的就按這個（存檔會保留）',
+     act:'reload-latest',label:'重新載入'})
   +head('隱私')
   +rowBtn({title:'使用統計',sub:'不送名字和位置',
      act:'toggle-analytics',label:prefs.analytics!==false?'開':'關'})
@@ -9063,7 +9080,9 @@ function renderSettings(){
   +'<p class="note">刪紀錄：到「存檔」，每格都有「刪除」；雲端紀錄登入後刪。</p>'
   +'<p class="note">© 2026 鹿丸子，保留所有權利。</p>'
   +'</details>'
-  +'<p class="note" style="text-align:center;margin-top:12px">同步至實機 '+esc(NativeBridge.SYNC_FIRMWARE)+'</p>';
+  +'<p class="note" style="text-align:center;margin-top:12px">'
+  +((window.NativeBridge&&NativeBridge.isNative())?'App v'+esc(NativeBridge.APP_VERSION)+'・':'')
+  +'網頁版 '+esc(webBuildText())+'・同步至實機 '+esc(NativeBridge.SYNC_FIRMWARE)+'</p>';
 }
 /* ===== 存檔與備份面板（多格/備份/主畫面引導/雲端選配） ===== */
 let pendingConfirm=null, pendingImport=null, rescueCodeShown='', cloudMsg='';
@@ -9133,14 +9152,15 @@ function cloudHtml(){ // 存檔面板「雲端同步」區（簡化版 12/17：�
   const msg=cloudMsg&&cloudMsg!==cloudSyncState.msg?'<p class="sv-tip"><b>'+esc(cloudMsg)+'</b></p>':'';
   if(!cloud.user()){
     return html+'<div class="sv-acts"><button class="sv-main" data-act="cloud-enable">用 Google 登入同步</button></div>'
-      +'<p class="sv-tip">換手機時登入同一個帳號就能接著玩。只存遊戲紀錄。</p>'+msg;
+      +'<p class="sv-tip">App、瀏覽器、主畫面圖示的本機存檔互不相通；兩邊都登入同一個 Google 帳號，才會同步同一份紀錄。只存遊戲紀錄。</p>'
+      +'<p class="sv-tip">遊戲內容會自動更新，不用重新下載；解除安裝 App 會刪掉本機存檔，先登入雲端或匯出備份再刪。</p>'+msg;
   }
   const u=cloud.user();
   html+='<div class="sv-line"><span>'+esc(u.displayName||u.email||'Google 帳號')+'</span>'
     +'<span class="sv-sub">'+(st.lastSyncAt?'上次 '+esc(shortTime(st.lastSyncAt)):'還沒同步過')+'</span></div>'
     +'<div class="sv-acts"><button class="sv-main" data-act="cloud-sync-now">立即同步</button></div>'+msg
     +'<details class="sv-more" id="sv-cloud-more"'+svOpen('sv-cloud-more')+'><summary>更多</summary>'
-    +'<p class="sv-tip">只跟使用中的那格同步。</p>'
+    +'<p class="sv-tip">只跟使用中的那格同步。App、瀏覽器、主畫面圖示要登入同一個帳號才會看到同一份紀錄。</p>'
     +'<div class="sv-acts"><button class="sv-plain" data-act="cloud-disable">關閉同步</button>'
     +'<button class="sv-plain sv-danger" data-act="cloud-delete">刪除雲端紀錄</button></div></details>';
   if(pendingConfirm&&pendingConfirm.kind==='cloud-delete') html+=svConfirmHtml();
@@ -11017,7 +11037,7 @@ function enterGame(){
   ssStartCheck(); /* 從捷徑回來時網頁被重新載入，也收得到步數 */
   setTimeout(ssMaybeIntro,1500);
   if(window.NativeBridge&&NativeBridge.isNative())
-    NativeBridge.checkUpdate().then(u=>{ if(u) toast('有新版 App v'+u.version+'，到選單「存檔與備份」旁的下載處更新，存檔會保留'); });
+    NativeBridge.checkUpdate().then(u=>{ if(u) toast('有新版 App v'+u.version+'，到設定「版本與更新」按檢查更新下載，存檔會保留'); });
   if(resumePendingChoice()){ /* T-103 重開自動回到同一抉擇 */ }
   else if(s.pendingStall>=0) startStallGame(s.pendingStall);
   else if(!s.sleeping&&!s.exploring){
@@ -11348,6 +11368,21 @@ document.addEventListener('click',e=>{
     case 'ss-paste': feedback('tap',btn); ssPaste(); break;
     case 'ss-later': feedback('tap',btn); closePanel(); break;
     case 'health-sync': feedback('tap',btn); nativeSyncSteps(true); break;
+    case 'check-update': feedback('tap',btn);
+      if(window.NativeBridge&&NativeBridge.isNative()){
+        toast('檢查中…');
+        NativeBridge.checkUpdate().then(u=>{
+          if(u){ toast('有新版 App v'+u.version+'，開下載頁覆蓋安裝，存檔會保留');
+            window.open(u.url,'_blank'); }
+          else toast('App 已是最新版 v'+NativeBridge.APP_VERSION+'，遊戲內容會自動更新，不用重新下載');
+        }).catch(()=>toast('檢查不到，網路恢復後再試；遊戲內容會自動更新'));
+      } else toast('網頁版打開就是最新內容（'+webBuildText()+'），不用下載更新');
+      break;
+    case 'reload-latest': feedback('tap',btn); save();
+      toast('重新載入最新版…');
+      setTimeout(()=>{ try{ location.replace(location.pathname+'?v='+Date.now()); }
+        catch(e){ location.reload(); } },350);
+      break;
     case 'download-android-app': feedback('tap',btn);
       window.open('https://github.com/lilim1116/ai-pet/releases/latest/download/ai-pet.apk','_blank'); break;
     case 'open-menu': feedback('tap',btn); menuPanel(); break;
@@ -11723,8 +11758,8 @@ if(window.NativeBridge&&NativeBridge.isNative()){
   const ver=document.createElement('p');
   ver.className='note'; ver.style.marginTop='10px';
   ver.textContent=(window.NativeBridge&&NativeBridge.isNative()
-    ? 'App v'+NativeBridge.APP_VERSION+'・同步至實機 '+NativeBridge.SYNC_FIRMWARE
-    : '同步至實機 '+NativeBridge.SYNC_FIRMWARE);
+    ? 'App v'+NativeBridge.APP_VERSION+'・網頁版 '+webBuildText()+'・同步至實機 '+NativeBridge.SYNC_FIRMWARE
+    : '網頁版 '+webBuildText()+'・同步至實機 '+NativeBridge.SYNC_FIRMWARE);
   $('start-card').appendChild(ver);
   if(!isIOSDevice()&&!(window.NativeBridge&&NativeBridge.isNative())&&!/android/i.test(navigator.userAgent||'')) $('btn-start-health').style.display='none';
   render();
