@@ -6206,7 +6206,7 @@ const PetEngine = {
   feedSteps, chargeHordeSteps, exploreNextCellSteps, loot, rollLoot, rollBiasedLoot,
   discoverCodex, codexList, codexEnemies, T053_CONTENT, T054_CONTENT, T060_CONTENT, T061_CONTENT,
   startBattle, battleStepAttack, battleAttack, battleAbility, battleUseItem,
-  battleFlee, startPendingEliteBattle, resolveHordeOffer,
+  battleFlee, startPendingEliteBattle, resolveHordeOffer, resolveBattleLose, resolveBattleWin,
   stallList, transactStall, tavernIntel, settleTavernPour,
   carInfo, buyCarColor, setCarColor, toggleCarDeco, startDrive, endDrive,
   weatherInfo, setRealWeather, applyOpenMeteo, openMeteoUrl, clearRealWeather,
@@ -8806,7 +8806,7 @@ function renderNow(){
   E.tick(s,new Date());
   if(window.__ssAfterTick) window.__ssAfterTick();
   notifyQuestRewards();
-  if(started&&curView==='explore'&&!s.exploring&&!s.battle) showView('home'); // T-011：畫面跟狀態同步，不卡探索界面
+  if(started) syncViewToState(); // T-011/T-113：畫面跟狀態同步，不卡探索/戰鬥界面
   const now=new Date(), ci=E.cityIndex(s), city=E.ROUTE[ci], w=E.weatherInfo(s);
   $('day-pill').textContent='Day '+s.day;
   $('clock').textContent=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
@@ -9140,7 +9140,17 @@ function lastBackupText(){ const t=store.meta().lastBackupAt;
   return t?'上次備份 '+new Date(t).toLocaleDateString('zh-TW'):'還沒備份過'; }
 function saveMenuSub(){ const t=store.meta().lastBackupAt;
   return t?'上次備份 '+(new Date(t).getMonth()+1)+'/'+new Date(t).getDate():''; }
-function applyState(ns,msg){ expireRealWeather(ns); s=ns; save();
+function normalizeBattleState(){ /* T-113 卡住存檔恢復：HP歸零/敵人已倒卻還掛戰鬥，立即結算不靠重新整理 */
+  if(!s.battle) return false;
+  if(s.hp<=0){ E.resolveBattleLose(s); save(); return true; }
+  if(s.battle.hp<=0){ E.resolveBattleWin(s,Math.random); save(); return true; }
+  return false; }
+function syncViewToState(){ /* T-113 畫面跟狀態同步：不在戰鬥卻停戰鬥畫面等不同步一律切回 */
+  if(curView==='battle'&&!s.battle){ showView(s.exploring?'explore':'home');
+    if(s.exploring) renderExplore(); render(); return true; }
+  if(curView==='explore'&&!s.exploring&&!s.battle){ showView('home'); render(); return true; }
+  return false; }
+function applyState(ns,msg){ expireRealWeather(ns); s=ns; normalizeBattleState(); save();
   if(s.battle){ renderBattle(); showView('battle'); }
   else if(s.exploring){ showView('explore'); renderExplore(); }
   else showView('home');
@@ -10089,7 +10099,7 @@ function renderBattle(){
   const enemySrc=enemyImg(b);
   if($('bt-enemy').getAttribute('src')!==enemySrc) $('bt-enemy').src=enemySrc;
   $('bt-enemy').classList.toggle('boss',!!b.bossKind); // T-084 boss 菁英圖放大＋紅光
-  $('bt-myhp').textContent='HP '+Math.round(s.hp)+' / '+E.maxHp(s);
+  $('bt-myhp').textContent='HP '+Math.max(0,Math.round(s.hp))+' / '+E.maxHp(s); /* T-113 與狀態欄一致不顯負血 */
   $('bt-log').textContent=battleLog;
   const miss=50-E.battleAvail(s); // 唯一攻擊消耗戰鬥步數 50（實機 battle.h），不顯示步數池
   setGrey($('btn-atk'),'攻擊',miss>0?'步數不足，再走走':'');
@@ -10117,7 +10127,7 @@ function battleEnd(r){
     if(drops.length) setTimeout(()=>fxRewardCascade(drops,
       document.querySelector('main.view.open')),450);
     if(s.exploring){ narrate(body); renderExplore(); } else say(body.split('\n')[0],'happy');
-    render();
+    save(); render(); /* T-113 勝利結算即存檔 */
     if(st.afterBattle) setTimeout(()=>showEventResult(st.afterBattle),350);
     return;
   }
@@ -10127,7 +10137,7 @@ function battleEnd(r){
     setTimeout(()=>$('view-home').classList.remove('grey-out'),3200);
     say('撐不住了，拖著傷回安全屋。先治療。','scared');
     toast('被打倒了，先治療');
-    render(); return;
+    $('bt-myhp').textContent='HP 0 / '+E.maxHp(s); save(); render(); return; /* T-113 敗北結算即存檔、血量顯示一致 */
   }
   if(r.fled){ feedback('flee'); sfx('smokepoof'); fxSmoke($('bt-enemy'));
     setTimeout(()=>{ showView(s.exploring?'explore':'home');
@@ -10229,10 +10239,16 @@ function shootLoop(now){
   updateShootFx(rawDt);
   if(dt>0){
     const evs=shootGame.update(dt);
-    evs.forEach(ev=>{ if(ev.type==='bite'){ E.applyShootingBite(s,ev.damage);
+    let biteDown=false;
+    evs.forEach(ev=>{ if(ev.type==='bite'){ const br=E.applyShootingBite(s,ev.damage); if(br.down) biteDown=true;
         shootFx.biteMs=520; shootFx.shake=Math.max(shootFx.shake,9);
         feedback('bite'); spawnFloater(205,150,'被咬了 HP -'+ev.damage,'#ff8a70',22);
         render(); } });
+    if(biteDown){ /* T-113 被咬倒下：結束射擊自動回安全屋，不靠重新整理 */
+      shootGame=null; cancelAnimationFrame(shootRaf); feedback('lose');
+      fxVignette('dark',1,1200); showView('home');
+      say('被撲倒了，拖著傷回安全屋。先治療。','scared'); toast('被撲倒了，先治療');
+      save(); render(); return; }
   }
   drawShoot();
   if(shootGame.done){ settleShoot(); return; }
@@ -10430,7 +10446,7 @@ function hordeProgress(n,fromSteps,pos){
   else if(r.failed||r.caught){ track('zombie_wave_end',{result:'retreat',duration_bucket:hordeDurationBucket()});
     hordeEscape=null; stopHordeFx(); feedback('lose');
     fxVignette('',1,1200); fxFlash('#7a1408',0.5,700);
-    showView('explore'); narrate('被屍潮追上了……拖著傷逃出來。'); renderExplore(); render(); }
+    showView('home'); say('被屍潮衝倒了，拖著傷回安全屋。先治療。','scared'); toast('被屍潮衝倒了，先治療'); save(); render(); } /* T-113 狀態已回家、畫面同步回安全屋 */
 }
 $('btn-horde-tap').onclick=()=>hordeProgress(1,false);
 /* ===== 開車 ===== */
@@ -11067,7 +11083,7 @@ $('walk').addEventListener('click',()=>$('walk').classList.toggle('bright'));
 /* ===== 開始流程（開局自動徵詢權限） ===== */
 function enterGame(){
   if(started) return;
-  started=true; $('start').classList.add('hide'); ensureAudio();
+  started=true; $('start').classList.add('hide'); ensureAudio(); normalizeBattleState(); /* T-113 */
   if(s.battle){ battleLog='戰鬥還沒打完。'; renderBattle(); showView('battle'); }
   else if(s.exploring){ showView('explore'); renderExplore();
     narrate('還在外面。'+bandInfo()[2]); }
@@ -11326,7 +11342,7 @@ $('btn-ex-quests').onclick=()=>{ feedback('tap'); questPanel(); };
 $('btn-atk').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason);
     feedback('deny'); battleLog=this.dataset.reason; renderBattle(); return; }
   const r=E.battleAttack(s,Math.random); // =步數攻擊唯一路徑
-  if(!r.ok){ toast(r.reason); feedback('deny'); battleLog=r.reason; renderBattle(); return; }
+  if(!r.ok){ if(!s.battle){ syncViewToState(); return; } toast(r.reason); feedback('deny'); battleLog=r.reason; renderBattle(); return; } /* T-113 */
   battleTurns++; battleAttacks++; battleEnd(r); };
 $('bt-enemy').onclick=()=>{ if(s.battle) $('btn-atk').click(); };
 $('btn-ability').onclick=function(){ if(this.dataset.reason&&s.battle&&s.battle.abilityUsed){
