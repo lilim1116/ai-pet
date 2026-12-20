@@ -2065,8 +2065,14 @@ function sanitizePending(s){ // 待決物件：形狀壞掉就清掉，不讓 re
       (finNum(s.pendingEventId) == null ||
        (s.pendingEventId >= 0 && !EVENT_DEFS[s.pendingEventId]))){
     s.pendingEventId = -1; s.pendingEventScene = ''; }
-  if (s.pendingStall != null && finNum(s.pendingStall) == null)
+  if (s.pendingStall != null &&
+      (finNum(s.pendingStall) == null ||
+       (s.pendingStall >= 0 && !DATA.stalls[s.pendingStall])))
     s.pendingStall = -1;
+  // T-110：事件戰鬥型別壞掉(表外/非數字)同樣清掉放行,合法待選保留待 resume。
+  if (s.pendingEventBattle != null &&
+      (finNum(s.pendingEventBattle) == null || s.pendingEventBattle > 5))
+    s.pendingEventBattle = -1;
   if (s.pendingSummary != null && !isPlainObj(s.pendingSummary))
     s.pendingSummary = null;
 }
@@ -5398,8 +5404,15 @@ function startPendingEventBattle(s, rng){
   const rb = restBlock(s); if (rb) return rb;
   rng = rng || Math.random;
   if (s.pendingEventBattle < 0) return { ok:false, reason:'沒有待決事件戰鬥' };
+  // T-110:開不了(已在戰鬥/走回家/累癱)不清 pending,留待 resume/入口,不軟鎖不吞戰鬥。
+  if (s.battle) return { ok:false, reason:'戰鬥中' };
+  if (s.walkingHome || s.exhausted)
+    return { ok:false, reason: s.walkingHome ? '正在走回家' : '累癱了' };
   const type = s.pendingEventBattle; s.pendingEventBattle = -1;
-  return { ok:true, battle:startBattle(s, rng, { type, source:'event' }) };
+  const battle = startBattle(s, rng, { type, source:'event' });
+  if (battle && battle.blocked){ s.pendingEventBattle = type;
+    return { ok:false, reason:battle.reason || '事件戰鬥還沒開始' }; }
+  return { ok:true, battle };
 }
 function resolveHordeOffer(s, choice, rng){ // choice: shooting|escape|dodge
   const rb = restBlock(s); if (rb) return rb;
@@ -5435,9 +5448,9 @@ function stallList(s){
       payItem:st.pay_item, payName:st.pay_item ? itemName(st.pay_item) : null,
       payCount:st.pay_count, getItem:st.get_item, getName:itemName(st.get_item),
       getCount:st.get_count, bonusCount:st.bonus_count, free,
-      available: nodeOk && afford && !usedToday && !isResting(s),
+      available: (nodeOk || s.pendingStall === st.id) && afford && !usedToday && !isResting(s), // T-110 事件攤位不受縣市限制
       reason: isResting(s) ? '休息中'
-        : !nodeOk ? (node < st.node_req ? '還沒走到那一帶'
+        : !nodeOk && s.pendingStall !== st.id ? (node < st.node_req ? '還沒走到那一帶'
         : '在'+DATA.routeNodes[st.node_req].county+'，到當地才逛得到')
         : usedToday ? '今天玩過了，明天再來'
         : !afford ? '需要 '+itemName(st.pay_item)+' x'+st.pay_count+
@@ -8512,14 +8525,20 @@ let cardOnClose=null;
 let cardMustChoose=false; // T-103：未選抉擇卡不可誤關
 function pendingChoiceKind(){ if(s.pendingEventId>=0) return 'event';
   if(s.pendingHuman) return 'human'; if(s.pendingElite) return 'elite';
-  if(s.pendingHorde||s.pendingHordeOffer) return 'horde'; return ''; }
+  if(s.pendingHorde||s.pendingHordeOffer) return 'horde';
+  if(s.pendingEventBattle>=0) return 'battle'; // T-110
+  if(s.pendingStall>=0) return 'stall'; return ''; }
 function updatePendingEntry(){ if(typeof s==='undefined'||!s) return; let b=$('pending-entry');
   if(!b){ b=document.createElement('button'); b.id='pending-entry';
     b.className='main-btn'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:170px;z-index:999;width:auto;padding:12px 22px;box-shadow:0 4px 16px rgba(0,0,0,.35)';
-    b.textContent='有抉擇還沒決定，點我回去選';
     b.onclick=()=>{ feedback('tap'); resumePendingChoice(); };
     document.body.appendChild(b); }
-  const show=!!pendingChoiceKind()&&!$('overlay-card').classList.contains('open');
+  const kind=pendingChoiceKind();
+  b.textContent=kind==='battle'?(restingNow()?'事件戰鬥還沒開始，休息結束點我迎戰':'事件戰鬥還沒開始，點我迎戰')
+    :kind==='stall'?'攤位還沒玩完，點我回去'
+    :'有抉擇還沒決定，點我回去選';
+  const show=!!kind&&!s.battle&&panelKind!=='game'
+    &&!$('overlay-card').classList.contains('open');
   b.style.display=show?'block':'none'; }
 function resumePendingChoice(){ // T-103：開機/還原/入口共用，回到同一抉擇
   if(s.pendingEventId>=0){ showPendingEvent(); return true; }
@@ -8527,6 +8546,12 @@ function resumePendingChoice(){ // T-103：開機/還原/入口共用，回到�
   if(s.pendingElite){ showElite(null); return true; }
   if(s.pendingHorde||s.pendingHordeOffer){
     showHordeChoice(s.pendingHordeOffer?'hordeOffer':'horde'); return true; }
+  if(s.pendingEventBattle>=0){ // T-110:重開/還原自動迎戰,開不了留入口
+    if(!s.battle) checkPendingBattle(); updatePendingEntry(); return true; }
+  if(s.pendingStall>=0){ // T-110:還原自動回攤位,不可玩(休息/材料不足)留入口
+    const st=E.stallList(s).find(x=>x.id===s.pendingStall);
+    if(st&&st.available&&!restingNow()) startStallGame(s.pendingStall);
+    updatePendingEntry(); return true; }
   return false; }
 function openCard(o){ cardMustChoose=!!o.mustChoose;
   $('card-close').style.display=cardMustChoose?'none':'';
@@ -9940,6 +9965,7 @@ function showEventResult(ev,extra){
   if(ev.letter) body+='\n收到一封信。';
   if(s.exploring&&body) narrate(body); // T-036：探索結果文字寫回敘事框，關卡後不消失（出門→方向→結果三段描述）
   const stallId=ev.stallId;
+  if(s.pendingEventBattle>=0||s.pendingStall>=0) save(); // T-110 待選即存檔
   openCard({title:ev.name||'事件',body,
     actionsHtml:stallId!=null&&stallId>=0
       ?'<button class="main-btn" data-act="stall-open" data-arg="'+esc(stallId)+'">去攤位看看</button>'
@@ -9961,9 +9987,12 @@ function showPendingEvent(){
       +'<button class="plain-wide" data-act="event-dismiss">先放著</button>'});
 }
 function checkPendingBattle(){
-  if(restingNow()) return;
-  if(s.pendingEventBattle>=0){ const r=E.startPendingEventBattle(s,Math.random);
-    if(r.ok) startBattleView(r.battle,'事件引來了喪屍！'); }
+  if(s.pendingEventBattle<0) return false;
+  if(restingNow()){ toast('休息中，事件戰鬥等休息結束'); return false; }
+  const r=E.startPendingEventBattle(s,Math.random);
+  if(r.ok){ save(); startBattleView(r.battle,'事件引來了喪屍！'); return true; }
+  if(r.reason) toast(r.reason);
+  updatePendingEntry(); return false;
 }
 function afterEventResolved(out){
   let body=out.result||'';
@@ -9982,6 +10011,7 @@ function afterEventResolved(out){
       document.querySelector('main.view.open')),380);
     if(out.cat&&out.cat.joined){ sfx('meow'); celebrate(true); } }
   const stallId=out.stallId, battle=out.battle;
+  if(s.pendingStall>=0) save(); // T-110 待選即存檔
   if(s.exploring&&body) narrate(body); // T-036：抉擇結果同樣留探索敘事框
   openCard({title:'結果',body:body||'……',
     actionsHtml:stallId!=null
@@ -10493,7 +10523,7 @@ function finishStall(stallId,success){
     '<p style="font-size:17px;line-height:1.7">'+(success?'成功！':'沒成功。')
     +(r.ok?esc(r.msg):esc(r.reason))+'</p>'
     +'<button class="main-btn" data-act="open-market">回市集</button>');
-  render(); if(s.exploring) renderExplore();
+  save(); render(); if(s.exploring) renderExplore(); updatePendingEntry();
 }
 function startStallGame(stallId){
   if(restingNow()){ toast('休息中'); feedback('deny'); return; }
@@ -11483,7 +11513,7 @@ document.addEventListener('click',e=>{
         +'<button class="main-btn" data-act="open-market">回市集</button>'); break;
     case 'game-cancel': stopGame(); feedback('tap',btn);
       if(s.pendingStall>=0) s.pendingStall=-1;
-      closePanel(); render(); if(s.exploring) renderExplore(); break;
+      save(); closePanel(); render(); if(s.exploring) renderExplore(); updatePendingEntry(); break;
     case 'play-open': feedback('tap',btn); startCatchBall(); break;
     case 'rest': doRest(); break;
     case 'sleep': doSleep(); break;
