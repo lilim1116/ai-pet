@@ -2569,6 +2569,22 @@ function lootBonus(s){ // CurrentLootBonus（拾荒者技能少波無=1；心情
   if (lb > 0) bonus *= 1 + lb / 100;
   return bonus;
 }
+// T-117 掉落動態加權（提案B，總機 12/20 確認）：低體力/低HP權重倍率＋救援預擲。
+// 實機同邏輯併 T-004（暫停中，註記保留）。
+function isMedicineDef(d){ return !!d && (d.cat === 'kMedical' || d.cat === 'kMedicine'); }
+function bagHasMedicine(s){ for (const id in s.bag){ if (s.bag[id] > 0 && isMedicineDef(ITEM_DEFS[id])) return true; } return false; }
+function lootNeedWeight(s, id){ const d = ITEM_DEFS[id]; if (!d) return 1; let x = 1;
+  if (d.aux >= 15) x *= s.stamina <= 20 ? 3.5 : s.stamina <= 35 ? 2 : 1; // 補體力
+  if (isMedicineDef(d)){ const hpPct = maxHp(s) > 0 ? s.hp / maxHp(s) : 1;
+    x *= (hpPct <= 0.25 || s.injured) ? 3.5 : hpPct <= 0.40 ? 2 : 1; } // 藥品
+  return x; }
+function rescueLoot(s, rng){ // 救援預擲12%：HP先擲，沒掉再擲體力；不受存量曲線稀釋，固定1件
+  const hpPct = maxHp(s) > 0 ? s.hp / maxHp(s) : 1;
+  if ((hpPct <= 0.30 || (s.injured && !bagHasMedicine(s))) && chance(rng, 0.12))
+    return { id: pick(rng, [20,22,149]), count:1 }; // 繃帶/綜合維他命/防水OK繃組
+  if (s.stamina <= 20 && chance(rng, 0.12))
+    return { id: pick(rng, [6,9,7]), count:1 }; // 能量棒/寶特瓶茶飲/罐裝咖啡
+  return null; }
 function pendingBlockReason(s){
   // T-099：射擊進行中也算待處理中斷。菁英/屍潮選射擊時 pending 已先清、
   // battle 又為 null，不納入的話射擊期間步數不被 holdExploreSteps 記入
@@ -4421,6 +4437,7 @@ function rollLoot(s, depth, rng, bonus){ // 回 {id,count}（未入包）
       ? COUNTY_LOCAL_MATERIAL[s.countyNode - 1] : 0;
     if (prevMat && prevMat !== localMat && chance(rng, 0.045))
       return { id:prevMat, count:1 }; }
+  { const rescue = rescueLoot(s, rng); if (rescue) return rescue; } // T-117 救援預擲（在地材料後、縣物品前）
   if (depth >= 2 && chance(rng, 0.04)) // T-056 貓玩具掉落（兩端同表）
     return { id: pick(rng, [80,81,82]), count:1 };
   { const countyItems = DATA.items.filter(d => d.county === cityIndex(s) &&
@@ -4441,12 +4458,14 @@ function rollLoot(s, depth, rng, bonus){ // 回 {id,count}（未入包）
   if (depth >= 8) pool = r < 0.25 ? EX.lootPools.tierC : r < 0.55 ? EX.lootPools.tierB : EX.lootPools.tierA;
   else if (depth >= 4) pool = r < 0.55 ? EX.lootPools.tierB : EX.lootPools.tierA;
   else pool = EX.lootPools.tierA;
-  const w = foodLootWeight(foodStock(s));
+  let w = foodLootWeight(foodStock(s));
+  if (s.satiety <= 25) w = Math.max(w, 0.45); // T-117 飽食低：食物權重下限，不被存量曲線壓太低
   let total = 0;
   const weights = pool.map(id => { const d = ITEM_DEFS[id];
     // T-043 v2：安全屋升級特殊材料掉落權重下調（電子零件13 x0.5、乾電池14 x0.7），
     // 每日任務改為穩定來源，延長升級壽命；兩端同表（實機掛 T-004）。
-    const x = (d && d.cat === 'kFood' ? w : 1) * (id === 13 ? 0.5 : id === 14 ? 0.7 : 1);
+    const x = (d && d.cat === 'kFood' ? w : 1) * (id === 13 ? 0.5 : id === 14 ? 0.7 : 1)
+      * lootNeedWeight(s, id); // T-117 低體力/低HP倍率
     total += x; return x; });
   let x = rng() * total, id = pool[pool.length - 1];
   for (let i = 0; i < pool.length; i++){ x -= weights[i]; if (x < 0){ id = pool[i]; break; } }
@@ -4975,7 +4994,11 @@ function spotLoot(s, rng, spotId, pool){ // SpotLoot（pet_app.cc）52/10/28/10
     if (!usePool.length)
       return { outcome:'empty', drops:[],
         msg: def ? spotEmptyLine(def, rng) : '翻找了一番，沒什麼收穫。' };
-    const id = spotPick(rng, usePool);
+    const id = (() => { // T-117 搜查點同吃低體力/低HP倍率；正常狀態權重全1=原等機率
+      let tot = 0; const ws = usePool.map(x => { const v = lootNeedWeight(s, x); tot += v; return v; });
+      let x = spotRand01(rng) * tot;
+      for (let i = 0; i < usePool.length; i++){ x -= ws[i]; if (x < 0) return usePool[i]; }
+      return usePool[usePool.length - 1]; })();
     const count = id === 31 ? range(rng,1,2) : 1; // 零錢1-2
     grantLoot(s, id, count);
     const lead = exploreLead(def, rng);
@@ -6293,7 +6316,7 @@ const PetEngine = {
   maxHp, maxStamina, cityIndex, mileageNode, routeInfo, mapInfo, routeGateInfo,
   departCounty, stayCounty, setAutoDepart, visitCounty, exploreAvail, battleAvail,
   cellCost, foodStock, readyFoodStock, foodWeight, foodLootWeight,
-  foodProductionFactor, lootBonus, pendingBlockReason, BLOCK_REASON_TEXT,
+  foodProductionFactor, lootBonus, lootNeedWeight, rescueLoot, bagHasMedicine, pendingBlockReason, BLOCK_REASON_TEXT,
   addAffection, affectionStage, moodGainPct, noteConversation,
   feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES, REST_HP_DAILY_CAP, restDoneText, isResting,
   cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, ruoshuiView, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
