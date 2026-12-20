@@ -8514,7 +8514,7 @@ function openPanel(kind,title,html){ $('panel').dataset.kind=kind; const wasOpen
   const sameKind=wasOpen&&panelKind===kind; panelKind=kind;
   $('panel-title').textContent=title; $('panel-body').innerHTML=html;
   $('panel').classList.add('open'); if(!sameKind) $('panel').scrollTop=0; }
-function closePanel(){ $('panel').classList.remove('open'); panelKind=''; pumpHomeAnims(); }
+function closePanel(){ $('panel').classList.remove('open'); panelKind=''; pumpHomeAnims(); updatePendingEntry(); }
 $('panel-close').onclick=()=>{ feedback('tap'); closePanel(); };
 function refreshPanel(){ const k=panelKind; if(!k) return;
   const builders={feed:feedPanel,bag:bagPanel,cook:cookPanel,cats:catPanel,market:marketPanel,
@@ -8536,8 +8536,14 @@ function updatePendingEntry(){ if(typeof s==='undefined'||!s) return; let b=$('p
   const kind=pendingChoiceKind();
   b.textContent=kind==='battle'?(restingNow()?'事件戰鬥還沒開始，休息結束點我迎戰':'事件戰鬥還沒開始，點我迎戰')
     :kind==='stall'?'攤位還沒玩完，點我回去'
+    :kind==='elite'?'菁英抉擇還沒決定，點我回去選'
+    :kind==='human'?'人類遭遇還沒決定，點我回去選'
+    :kind==='horde'?'屍潮抉擇還沒決定，點我回去選'
     :'有抉擇還沒決定，點我回去選';
-  const show=!!kind&&!s.battle&&panelKind!=='game'
+  /* T-112：pending 且抉擇卡沒開著，入口必須常駐可點（同 session 探索畫面
+     尤其）；舊條件 !s.battle／panelKind!=='game' 會在狀態殘留時把入口藏掉，
+     回家/前進灰底又無入口＝卡死。只在戰鬥/射擊/屍潮逃亡進行畫面暫藏。 */
+  const show=!!kind&&curView!=='battle'&&curView!=='shoot'&&curView!=='horde'
     &&!$('overlay-card').classList.contains('open');
   b.style.display=show?'block':'none'; }
 function resumePendingChoice(){ // T-103：開機/還原/入口共用，回到同一抉擇
@@ -8928,6 +8934,7 @@ function showView(name){ curView=name;
     shoot:'射擊中',horde:'屍潮逃亡',drive:'開車中'}[name]||'';
   if(name==='explore') startWalkAnim(); else stopWalkAnim();
   if(name==='home') pumpHomeAnims();
+  updatePendingEntry(); /* T-112 切畫面同步常駐入口 */
 }
 function bandInfo(){ const i=Math.min(3,Math.floor(s.depth/6)); return [i,BANDS[i][0],BANDS[i][1]]; }
 let walkFrame=1, walkTimer=null, catFrame=0, prevReady=null, prevResting=false, prevRestKey='';
@@ -9932,6 +9939,7 @@ function renderExplore(){
   const peekWhy=E.tiltPeekDepth===s.depth?'這一格已經窺探過了':'';
   setGrey($('btn-peek'),'窺探前方',peekWhy);
   setGrey($('btn-home'),'回家',s.walkingHome?'正在走回家':block?E.BLOCK_REASON_TEXT[block]:'');
+  updatePendingEntry(); /* T-112 探索畫面 pending 常駐入口 */
 }
 function dropsText(drops){ return drops&&drops.length?drops.map(d=>d.name+(d.count>1?' x'+d.count:'')).join('、'):''; }
 function handleAdvanceResult(r){
@@ -10031,7 +10039,8 @@ function showHuman(){
     actionsHtml:btn('human-exchange','交換',v.exchange.reason)
       +(v.specialAction?btn('human-special',v.specialAction.kind==='scare'?'虛張聲勢':'幫忙搬木頭',v.specialAction.reason):'')
       +btn('human-detour','繞路避開',v.detour.reason)
-      +btn('human-fight','開打',v.fight.reason)});
+      +btn('human-fight','開打',v.fight.reason)
+      +'<button class="plain-wide" data-act="choice-dismiss">先放著</button>'});
 }
 function showElite(r){
   const why=restingNow()?'休息中':'';
@@ -10043,7 +10052,8 @@ function showElite(r){
   save(); openCard({mustChoose:true,title:isBoss?'屍王出現！':'菁英出現！',
     body:((r&&r.msg)||'菁英喪屍擋在前面。怎麼迎擊？')+'（Lv'+elv+'）',
     img:A('assets/scenes/zombie3.png'),
-    actionsHtml:btn('elite-melee','近身戰鬥')+(isBoss?btn('elite-bypass','繞開'):btn('elite-shoot','射擊迎擊'))});
+    actionsHtml:btn('elite-melee','近身戰鬥')+(isBoss?btn('elite-bypass','繞開'):btn('elite-shoot','射擊迎擊'))
+      +'<button class="plain-wide" data-act="choice-dismiss">先放著</button>'});
 }
 function showHordeChoice(kind){
   hordeStartedAt=Date.now();
@@ -10055,7 +10065,8 @@ function showHordeChoice(kind){
       +'<button class="choice-btn" data-act="horde-escape">搖晃逃跑</button>'
       +'<button class="choice-btn'+(offer?'':' grey')+'" data-act="horde-dodge"'
       +(offer?'':' data-reason="屍潮已經逼近，躲不開了" aria-disabled="true"')
-      +'>繞開'+(offer?'':'<small>屍潮已經逼近，躲不開了</small>')+'</button>'});
+      +'>繞開'+(offer?'':'<small>屍潮已經逼近，躲不開了</small>')+'</button>'
+      +'<button class="plain-wide" data-act="choice-dismiss">先放著</button>'});
 }
 /* ===== 戰鬥 ===== */
 let battleLog='';
@@ -11536,6 +11547,7 @@ document.addEventListener('click',e=>{
       $('overlay-card').classList.remove('open'); cardOnClose=null;
       if(r.event){ const extra=(r.msg||'').split('\n').filter(l=>l&&l!=='翻找時有動靜…').join('\n');
         setTimeout(()=>showEventResult(r.event,extra),300); }
+      else if(r.outcome==='elite'){ narrate(r.msg); showElite(r); } /* T-112 搜查菁英補跳卡 */
       else if(r.battle){ narrate(r.msg); startBattleView(r.battle,r.msg); }
       else if(r.codex){ narrate(r.msg); openCard({title:r.codex.newFind?'發現新收藏！':'收藏',
         img:A('assets/codex/codex_'+String(r.codex.index+1).padStart(2,'0')+'.png'),
@@ -11558,6 +11570,13 @@ document.addEventListener('click',e=>{
       $('overlay-card').classList.remove('open'); cardOnClose=null;
       cardMustChoose=false; $('card-close').style.display='';
       toast('事件先放著，點下方按鈕隨時回來選');
+      render(); if(s.exploring) renderExplore(); updatePendingEntry(); break; }
+    case 'choice-dismiss': { // T-112：菁英/屍王/屍潮/人類先放著只關卡，
+      // pending 保留、探索畫面常駐入口點回同一抉擇，不卡死。
+      feedback('tap',btn); save();
+      $('overlay-card').classList.remove('open'); cardOnClose=null;
+      cardMustChoose=false; $('card-close').style.display='';
+      toast('抉擇先放著，點下方按鈕隨時回來選');
       render(); if(s.exploring) renderExplore(); updatePendingEntry(); break; }
     case 'human-exchange': case 'human-detour': case 'human-special': case 'human-fight': {
       const action=act.replace('human-','');
@@ -11772,7 +11791,9 @@ async function nativeSyncSteps(request){
 if(window.NativeBridge&&NativeBridge.isNative()){
   NativeBridge.onBackButton(()=>{
     if($('panel').classList.contains('open')){ closePanel(); return true; }
-    if($('overlay-card').classList.contains('open')){ closeCard(); return true; }
+    if($('overlay-card').classList.contains('open')){
+      if(cardMustChoose) toast('抉擇先放著，點下方按鈕隨時回來選'); /* T-112 */
+      closeCard(); return true; }
     if($('walk').classList.contains('open')){ exitWalkMode(); return true; }
     if(confirm('離開遊戲？進度已經自動存好了。')) NativeBridge.exitApp();
     return true;
