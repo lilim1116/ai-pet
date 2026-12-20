@@ -212,7 +212,7 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 .codex-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
 .checkin-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:8px 0}
 .checkin-card{background:#fffaf0;border:2px solid #2b2118;border-radius:10px;padding:8px;text-align:left;font:inherit;color:inherit;width:100%}
-.checkin-photo{position:relative;aspect-ratio:1;background:#e8dcc0;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#8a7a5a;font-size:14px}
+.checkin-photo{position:relative;aspect-ratio:3/4;background:#e8dcc0;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#8a7a5a;font-size:14px}
 .checkin-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .checkin-card.locked{opacity:.55}
 .checkin-stamp{display:inline-block;border:2px solid #b3540a;color:#b3540a;border-radius:6px;padding:1px 6px;font-size:12.5px;font-weight:700;transform:rotate(-3deg)}
@@ -3192,7 +3192,7 @@ function houseUpgradeReady(s){ return houseRenovateInfo(s).can; }
 
 // ---------- T-082 打卡照（每縣路上4張20/40/60/80%＋Lv6在家1張，共40張）----------
 const CHECKIN_DEFS = [
- [['青埔高鐵站','最後一班南下的車停在這裡。我們用走的，一樣會到。'],['大溪橋','橋還在，比很多人都撐得久。'],['石門水庫','壩頂風很大，車都還停著，車主不知道去哪了。'],['小烏來天空步道','玻璃裂了，我只敢踩鐵框。瀑布還是很吵，吵得很安心。'],['桃園的安全屋','在桃園的家。紅磚是撿來的，門是自己釘的。']],
+ [['青埔高鐵站','最後一班南下的車停在這裡。我們用走的，一樣會到。'],['大溪老街','牌樓一塊都沒掉，豆干店的鐵門拉下一半。我在門口站了一下，好像還聞得到滷汁。'],['桃園忠烈祠','石燈籠還立著，狛犬也還守著門。爬完石階，我把腳步放輕。'],['小烏來天空步道','玻璃還撐著，底下七十公尺是瀑布。我站在正中間，水聲吵得很安心。'],['桃園的安全屋','在桃園的家。紅磚是撿來的，門是自己釘的。']],
  [['東門城（迎曦門）','城門擋過很多東西，今天也擋住了風。'],['南寮漁港','九降風還是一樣大，只剩一支風車在轉。'],['北埔老街','擂茶店的缽還在，我磨了一點芝麻，聞起來像以前。'],['六福村','雲霄飛車停在最高的地方，再也不會往下衝了。'],['新竹的安全屋','在新竹的家。風從窗縫鑽進來，但吹不熄燈。']],
  [['後龍好望角','今天看得很遠。沒看到人，也沒看到它們。'],['通霄神社','狛犬身上睡著一隻貓。我沒吵牠，只拍了一張。'],['明德水庫吊橋','吊橋少了三塊木板，我跳過去，心跳得比橋還晃。'],['龍騰斷橋','它斷了快一百年，還站著。我們也可以。'],['苗栗的安全屋','在苗栗的家。油桐木板釘的床，睡起來有花香。']],
  [['國家歌劇院','沒有人唱歌了，回音還很好。我唱了一句，又趕快閉嘴。'],['宮原眼科','冰淇淋櫃早就空了。我拿著空甜筒拍，假裝是芋頭口味。'],['彩虹眷村','牆上畫的人都還在笑。顏色淡了，笑容沒有。'],['高美濕地','夕陽跟以前一樣。整個世界壞掉了，這裡還沒。'],['台中的安全屋','在台中的家。榻榻米是從宿舍搬來的，躺下去有太陽的味道。']],
