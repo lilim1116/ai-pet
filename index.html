@@ -631,7 +631,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </div></div>
 
 <div id="sleep-overlay">
-  <div id="sleep-stage"><img id="sleep-bg" alt=""><img id="sleep-layer" alt="少波睡著了"><div id="sleep-bubble" aria-hidden="true"></div></div>
+  <div id="sleep-stage"><canvas id="sleep-bg" width="820" height="1004" aria-hidden="true"></canvas><img id="sleep-layer" alt="少波睡著了"><div id="sleep-bubble" aria-hidden="true"></div></div>
   <div id="sleep-panel">
     <div style="font-size:20px;font-weight:700">少波睡著了</div>
     <p class="note" id="sleep-note" style="color:#b9c4d8;max-width:330px;margin:0">夜裡很安靜。</p>
@@ -9779,11 +9779,11 @@ let sleepSceneStage='';
 function syncSleepScene(){
   const h=E.houseInfo(s); /* T-082 睡覺呈現跟本縣等級 */
   const cs=houseCountyStageIdx(h); /* 背景/副文依本地完好度 T-035 */
-  const key=cs.county+'-'+cs.si; /* T-082 */
+  const bgRes=resolveHouseBg(h); /* T-119 睡覺背景與醒著夜晚同一解析：同縣同等級夜圖＋裝飾疊層/變體整圖/路線圖 */
+  const key=bgRes.signature+'|v'+Math.min(8,E.routeInfo(s).node+1); /* T-119 裝飾或路線變了要重畫 */
   if(key===sleepSceneStage) return; sleepSceneStage=key;
-  const bgKey='house_c'+cs.county+'_s'+(HOUSE_COUNTY_ASSETS['house_c'+cs.county+'_s'+(cs.si+1)]?(cs.si+1):Math.min(3,cs.si+1));
-  const bgSrc=HOUSE_COUNTY_ASSETS[bgKey]||HOUSE_EXQUISITE_ASSETS[HOUSE_STAGES[Math.min(2,cs.si)].bg];
-  $('sleep-bg').src=bgSrc;
+  const bgSrc=HOUSE_COUNTY_ASSETS[bgRes.asset]||HOUSE_EXQUISITE_ASSETS[bgRes.asset]||HOUSE_VARIANT_ASSETS[bgRes.asset]||'';
+  drawHouseScene($('sleep-bg'),true); /* T-119 不另用空房間背景，canvas 疊完再疊睡姿圖層 */
   $('sleep-overlay').style.setProperty('--sleep-bg-img','url("'+bgSrc+'")');
   $('sleep-note').textContent=SLEEP_NOTES[Math.min(5,cs.si)];
   const si=cs.si, layer=$('sleep-layer'),pos=sleepPos('c'+cs.county,si+1); /* T-075 每縣座標 */
