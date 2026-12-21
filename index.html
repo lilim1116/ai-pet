@@ -505,7 +505,8 @@ img.thumb.silhouette{filter:brightness(0);opacity:.32}
 #house-bg.wide{aspect-ratio:4/3}
 @media (min-aspect-ratio:1/1) and (min-width:900px){body,#start{max-width:min(96vw,calc(96vh*4/3))}
 #sleep-overlay,#walk,#fx-layer,#fx-flash,#fx-vignette{max-width:none}
-#sleep-overlay::before{content:'';position:absolute;inset:0;background-image:var(--sleep-bg-img,none);background-size:cover;background-position:center;filter:blur(28px) brightness(.65);transform:scale(1.12);pointer-events:none}
+#sleep-overlay::before{content:none} /* T-122 寬版睡覺改1280寬場景，不再直式舞台置中＋模糊延伸 */
+#sleep-stage{width:min(96vw,calc((100dvh - 196px)*4/3));aspect-ratio:4/3} /* T-122 640x480邏輯場景，canvas 1280x960 */
 #sleep-stage,#sleep-panel{position:relative;z-index:1}}
 #shaobo{height:min(52cqw,48%);bottom:min(4.9cqw,5%)}
 #home-cat{height:25cqw;bottom:3.7cqw}
@@ -8440,7 +8441,7 @@ document.addEventListener('click',e=>{
     if(b){ e.preventDefault(); e.stopPropagation(); b.click(); } }
 },true);
 let fxLayerRect=null; /* fx-layer 是 fixed inset:0，捲動不影響，只需 resize 時失效 */
-window.addEventListener('resize',()=>{ fxLayerRect=null; clearTimeout(window._houseResizeT); window._houseResizeT=setTimeout(()=>{ houseBgSig=''; if(typeof syncHouseBg==='function') syncHouseBg(false); },150); });
+window.addEventListener('resize',()=>{ fxLayerRect=null; clearTimeout(window._houseResizeT); window._houseResizeT=setTimeout(()=>{ houseBgSig=''; if(typeof syncHouseBg==='function') syncHouseBg(false); if(typeof syncSleepScene==='function'&&typeof s!=='undefined'&&s.sleeping) syncSleepScene(); /* T-122 版式切換重畫睡覺場景 */ },150); });
 function fxPos(el){ if(!fxLayerRect) fxLayerRect=$('fx-layer').getBoundingClientRect();
   const layer=fxLayerRect;
   const r=el?el.getBoundingClientRect():layer;
@@ -9775,24 +9776,39 @@ function sleepPos(countyKey,lv){const t=SLEEP_LAYER_POS_COUNTY[countyKey];return
 function sleepBubble(countyKey,lv){const t=SLEEP_BUBBLE_COUNTY[countyKey];return (t&&t[lv])||SLEEP_BUBBLE_POS[Math.min(5,Math.max(0,lv-1))]; /* T-074 六段表 */}
 function sleepLayerTransform(countyKey,lv){const t=(SLEEP_LAYER_ROT_COUNTY[countyKey]||{})[lv];return t?('rotate('+t[0]+'deg)'+(t[1]?' scaleX(-1)':'')):'none';} /* T-094 v5 縱向床覆寫圖層 */ const SLEEP_LAYER_ASSET_COUNTY={"c1": {"1": "assets/sleep_layer_0v.webp", "2": "assets/sleep_layer_1v.webp"}, "c2": {"1": "assets/sleep_layer_0v.webp", "2": "assets/sleep_layer_1v.webp"}, "c3": {"1": "assets/sleep_layer_0v.webp", "2": "assets/sleep_layer_1v.webp"}, "c4": {"1": "assets/sleep_layer_0v.webp", "2": "assets/sleep_layer_1v.webp"}, "c7": {"2": "assets/sleep_layer_1v.webp"}}; /* 縱向床覆寫圖層，未列者用 sleep_layer_<Lv-1>.webp */; function sleepLayerAsset(countyKey,lv){const a=(SLEEP_LAYER_ASSET_COUNTY[countyKey]||{})[lv];return a||('assets/sleep_layer_'+(lv-1)+'.webp');} /* T-094 每縣每級旋轉/翻轉 */
 const SLEEP_NOTES=["風從牆縫灌進來，他裹緊睡袋，睡得很淺。","牆補好了。毯子有點薄，但今晚不用再聽風聲。","被窩暖烘烘的，他睡得很沉，像終於到家了。","雙人床寬敞了，抱枕圍著他，睡得很安穩。","玩偶圍著被窩，他睡得像回到小時候。","大床大被窩，整間房的燈都為他留著。"]; /* T-074 副文六段定稿 */ /* 幸福感隨等級遞進 */
+const SLEEP_WIDE_POS={"c0":{"1":[106.0,283.0,137.0,103.1],"2":[136.0,299.0,122.0,94.0],"3":[23.2,294.3,186.6,128.1],"4":[23.3,305.7,170.8,117.3],"5":[28.5,306.5,171.0,116.5],"6":[20.1,313.3,174.3,106.2]},"c1":{"1":[51.4,276.6,174.9,121.0],"2":[67.8,268.0,217.3,158.5],"3":[49.4,285.9,243.2,167.0],"4":[91.4,291.2,199.9,137.3],"5":[80.6,304.9,206.5,140.7],"6":[84.9,312.1,219.9,134.0]},"c2":{"1":[42.7,290.2,171.8,118.9],"2":[52.9,275.0,211.5,154.2],"3":[39.0,295.8,229.9,157.8],"4":[80.2,302.3,196.6,135.0],"5":[83.4,302.3,191.7,130.6],"6":[89.7,312.5,201.1,122.5]},"c3":{"1":[46.2,294.9,180.3,124.8],"2":[59.8,269.6,240.0,175.1],"3":[60.3,291.7,234.1,160.7],"4":[85.2,307.8,212.4,145.9],"5":[90.8,309.4,204.1,139.0],"6":[94.9,320.8,216.5,131.9]},"c4":{"1":[42.9,296.8,166.3,115.1],"2":[46.8,278.2,208.5,152.1],"3":[40.3,297.2,217.5,149.3],"4":[24.1,294.5,223.4,153.5],"5":[35.9,294.5,222.0,151.3],"6":[28.8,307.0,234.5,142.9]},"c5":{"1":[39.2,331.0,179.6,135.2],"2":[52.1,295.6,199.6,153.7],"3":[56.3,307.6,193.7,133.0],"4":[70.0,314.9,197.5,135.7],"5":[73.9,315.4,197.2,134.4],"6":[80.1,326.1,204.5,124.6]},"c6":{"1":[35.1,361.5,133.0,100.1],"2":[22.7,328.1,154.5,119.0],"3":[29.9,312.8,209.2,143.6],"4":[35.1,327.1,200.8,137.9],"5":[40.9,327.4,199.8,136.1],"6":[35.7,338.7,210.3,128.1]},"c7":{"1":[77.0,271.0,132.0,87.0],"2":[38.7,279.6,166.4,121.3],"3":[22.9,320.3,205.5,141.1],"4":[32.3,323.7,174.6,119.9],"5":[37.9,334.3,173.8,118.4],"6":[34.0,344.6,182.8,111.4]}}; /* T-122 v2 寬版睡姿錨點 640x480，逐縣逐Lv對寬版夜圖床頭-床尾軸線量測，睡袋/被子落床面內 */
+const SLEEP_WIDE_BUBBLE={"c0":{"1":[215.7,302.3],"2":[211.3,323.0],"3":[44.9,319.8],"4":[45.4,320.5],"5":[45.6,325.9],"6":[44.8,324.4]},"c1":{"1":[176.5,292.5],"2":[226.7,306.5],"3":[232.7,311.8],"4":[237.2,304.9],"5":[237.1,322.7],"6":[242.7,321.0]},"c2":{"1":[166.4,307.2],"2":[207.0,311.5],"3":[212.7,321.3],"4":[225.0,317.6],"5":[229.1,320.0],"6":[235.6,323.3]},"c3":{"1":[176.1,312.6],"2":[236.1,312.3],"3":[239.4,321.3],"4":[244.4,328.0],"5":[248.5,332.3],"6":[255.1,336.5]},"c4":{"1":[161.8,312.1],"2":[197.3,311.7],"3":[203.1,319.0],"4":[56.5,317.3],"5":[61.7,322.8],"6":[65.9,326.0]},"c5":{"1":[171.3,348.3],"2":[174.8,337.7],"3":[200.3,326.3],"4":[215.1,329.7],"5":[224.9,335.2],"6":[229.5,338.3]},"c6":{"1":[46.8,377.9],"2":[58.7,365.0],"3":[55.3,343.3],"4":[61.4,349.3],"5":[61.6,354.8],"6":[65.8,358.1]},"c7":{"1":[183.2,291.2],"2":[62.4,308.9],"3":[49.9,345.5],"4":[55.5,338.7],"5":[55.7,354.0],"6":[60.1,357.6]}}; /* T-122 v2 寬版泡泡左上 640x480，泡泡中心對睡姿圖實測鼻尖（含Lv6/台南Lv2） */
+const SLEEP_WIDE_ROT={"c0":{"1":[14.8,1],"2":[7.5,1],"3":[-3.2,0],"4":[6.6,0],"5":[4.2,0],"6":[5.8,0]},"c1":{"1":[-4.9,1],"2":[5.1,1],"3":[-4.8,1],"4":[-12.0,1],"5":[-11.1,1],"6":[-13.2,1]},"c2":{"1":[-3.1,1],"2":[4.4,1],"3":[-3.4,1],"4":[-10.0,1],"5":[-9.2,1],"6":[-9.5,1]},"c3":{"1":[-3.9,1],"2":[4.2,1],"3":[-0.8,1],"4":[-7.5,1],"5":[-6.4,1],"6":[-6.4,1]},"c4":{"1":[-4.2,1],"2":[2.1,1],"3":[-4.9,1],"4":[6.7,0],"5":[4.5,0],"6":[5.7,0]},"c5":{"1":[-0.5,1],"2":[0.4,1],"3":[-4.4,1],"4":[-10.6,1],"5":[-8.2,1],"6":[-8.4,1]},"c6":{"1":[-8.4,0],"2":[-14.4,0],"3":[-3.8,0],"4":[4.0,0],"5":[1.9,0],"6":[2.4,0]},"c7":{"1":[19.0,1],"2":[-8.1,0],"3":[0.3,0],"4":[7.1,0],"5":[4.5,0],"6":[5.0,0]}}; /* T-122 v2 寬版逐縣逐Lv旋轉/翻轉[deg,flip]：床頭右後縣市翻轉，睡姿軸線對齊床軸不再30-40度斜置浮空 */
 let sleepSceneStage='';
 function syncSleepScene(){
   const h=E.houseInfo(s); /* T-082 睡覺呈現跟本縣等級 */
   const cs=houseCountyStageIdx(h); /* 背景/副文依本地完好度 T-035 */
   const bgRes=resolveHouseBg(h); /* T-119 睡覺背景與醒著夜晚同一解析：同縣同等級夜圖＋裝飾疊層/變體整圖/路線圖 */
-  const key=bgRes.signature+'|v'+Math.min(8,E.routeInfo(s).node+1); /* T-119 裝飾或路線變了要重畫 */
+  const wideSleep=window.matchMedia('(min-aspect-ratio:1/1) and (min-width:900px)').matches; /* T-122 電腦橫式走寬場景 */
+  const key=bgRes.signature+'|v'+Math.min(8,E.routeInfo(s).node+1)+(wideSleep?'|wide':'|portrait'); /* T-119/T-122 裝飾、路線或版式變了要重畫 */
   if(key===sleepSceneStage) return; sleepSceneStage=key;
   const bgSrc=HOUSE_COUNTY_ASSETS[bgRes.asset]||HOUSE_EXQUISITE_ASSETS[bgRes.asset]||HOUSE_VARIANT_ASSETS[bgRes.asset]||'';
   drawHouseScene($('sleep-bg'),true); /* T-119 不另用空房間背景，canvas 疊完再疊睡姿圖層 */
   $('sleep-overlay').style.setProperty('--sleep-bg-img','url("'+bgSrc+'")');
   $('sleep-note').textContent=SLEEP_NOTES[Math.min(5,cs.si)];
-  const si=cs.si, layer=$('sleep-layer'),pos=sleepPos('c'+cs.county,si+1); /* T-075 每縣座標 */
+  const si=cs.si, layer=$('sleep-layer');
   layer.src=sleepLayerAsset('c'+cs.county,si+1); /* T-094 v5 縱向床覆寫＋Lv4-6寢具圖層 */
-  layer.style.left=(pos[0]/410*100)+'%'; layer.style.top=(pos[1]/502*100)+'%';
-  layer.style.width=(pos[2]/410*100)+'%'; layer.style.height=(pos[3]/502*100)+'%';
-  layer.style.transform=sleepLayerTransform('c'+cs.county,si+1); layer.style.transformOrigin='center'; /* T-094 不帶床v3每縣每級旋轉/翻轉 */
-  const bub=$('sleep-bubble'),bp=sleepBubble('c'+cs.county,si+1); /* T-075 泡泡對鼻尖 */
-  bub.style.left=(bp[0]/410*100)+'%'; bub.style.top=(bp[1]/502*100)+'%'; }
+  const bub=$('sleep-bubble');
+  if(wideSleep){ /* T-122 v2 寬版：640x480錨點/旋轉/翻轉表，逐縣對夜圖床位 */
+    const pos=SLEEP_WIDE_POS['c'+cs.county][si+1], bp=SLEEP_WIDE_BUBBLE['c'+cs.county][si+1];
+    layer.style.left=(pos[0]/640*100)+'%'; layer.style.top=(pos[1]/480*100)+'%';
+    layer.style.width=(pos[2]/640*100)+'%'; layer.style.height=(pos[3]/480*100)+'%';
+    const wr=SLEEP_WIDE_ROT['c'+cs.county][si+1]; layer.style.transform='rotate('+wr[0]+'deg)'+(wr[1]?' scaleX(-1)':''); layer.style.transformOrigin='center'; /* T-122 v2 */
+    bub.style.width='3.5%';
+    bub.style.left=(bp[0]/640*100)+'%'; bub.style.top=(bp[1]/480*100)+'%';
+  }else{ /* 直式不回歸：410x502原表原變換 */
+    const pos=sleepPos('c'+cs.county,si+1), bp=sleepBubble('c'+cs.county,si+1); /* T-075 每縣座標/泡泡對鼻尖 */
+    layer.style.left=(pos[0]/410*100)+'%'; layer.style.top=(pos[1]/502*100)+'%';
+    layer.style.width=(pos[2]/410*100)+'%'; layer.style.height=(pos[3]/502*100)+'%';
+    layer.style.transform=sleepLayerTransform('c'+cs.county,si+1); layer.style.transformOrigin='center'; /* T-094 */
+    bub.style.width='';
+    bub.style.left=(bp[0]/410*100)+'%'; bub.style.top=(bp[1]/502*100)+'%';
+  } }
 function houseDrawRect(id,si){const r=(HOUSE_PLACEMENTS[si]||{})[id];return r?r.slice():null;}
 /* T-009 背景解析：同一狀態機供網頁主畫面/面板預覽，實機 LVGL 照同一對應表（見設計說明）。
    裝飾變體整圖未產出前 HOUSE_BG_VARIANTS 為空，自動降級為「段圖＋裝飾疊畫＋光影」。 */
@@ -9834,7 +9850,7 @@ function drawHouseScene(cv,night){
  if(!varKey) placed.forEach(id=>{const r=houseDrawRect(id,assetSi);if(r)list.push([HOUSE_FURN_IMG[id],r[0]*SX,r[1]*SY,r[2]*SX,r[3]*SY,r[4]]);});
  list.sort((a,b)=>a[5]-b[5]);
  const paint=()=>{ if(!cv.isConnected) return; /* T-009 v2: 主畫面 house-bg 不依賴安全屋面板 house-room */
-  if(wideMode){if(cv.width!==1200){cv.width=1200;cv.height=900;}cv.classList.add('wide');}else{if(cv.width!==820){cv.width=820;cv.height=1004;}cv.classList.remove('wide');} const ctx=cv.getContext('2d'); ctx.setTransform(cv.width/LW,0,0,cv.height/LH,0,0); ctx.clearRect(0,0,LW,LH);
+  if(wideMode){if(cv.width!==1280){cv.width=1280;cv.height=960;} /* T-122 寬版canvas對齊1280x960資產 */cv.classList.add('wide');}else{if(cv.width!==820){cv.width=820;cv.height=1004;}cv.classList.remove('wide');} const ctx=cv.getContext('2d'); ctx.setTransform(cv.width/LW,0,0,cv.height/LH,0,0); ctx.clearRect(0,0,LW,LH);
   list.forEach(([k,x,y,w,hh])=>{const im=houseRoomImgs[k]; if(im&&im.complete&&im.naturalWidth) ctx.drawImage(im,x,y,w,hh);});
   if(lv>=3){ // T-118 路線圖牆：紙面底板+木框掛右上牆面（直284,16,114x192／寬498,20,126x202），避開少波(中央下半)與貓(底部兩角)；走過亮起、目前紅圈
    const bx=wideMode?498:284,by=wideMode?20:16,bw=wideMode?126:114,bh=wideMode?202:192;
