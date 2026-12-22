@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-12-21T23:59:42.056077+00:00",
+    "generated_at": "2026-12-22T01:10:29.501227+00:00",
     "period": "開服以來累計"
   },
   "cards": [
@@ -9,7 +9,7 @@
       "visible": true,
       "value": "0",
       "unit": "步區間",
-      "detail": "0：338、1_999：253、1000_1999：60、2000_2999：50"
+      "detail": "0：340、1_999：253、1000_1999：60、2000_2999：50"
     },
     {
       "id": "top_recipes",
@@ -100,21 +100,21 @@
       "visible": true,
       "value": "100_299",
       "unit": "件區間",
-      "detail": "累計件數分布：100_299：19、300_999：15、10_49：9、50_99：8"
+      "detail": "累計件數分布：100_299：19、300_999：16、10_49：9、50_99：8"
     },
     {
       "id": "letters_unlocked",
       "visible": true,
       "value": 7.6,
       "unit": "封",
-      "detail": "平均解鎖（67 次結算回報，總封數回報均值 43.2）"
+      "detail": "平均解鎖（68 次結算回報，總封數回報均值 43.5）"
     },
     {
       "id": "diary_count",
       "visible": true,
-      "value": 3.4,
+      "value": 3.5,
       "unit": "篇",
-      "detail": "平均篇數（67 次結算回報，角色：少波）"
+      "detail": "平均篇數（68 次結算回報，角色：少波）"
     },
     {
       "id": "sleep_duration",
@@ -154,9 +154,72 @@
     {
       "id": "bedtime_hour",
       "visible": true,
-      "value": 53.7,
+      "value": 52.9,
       "unit": "%",
-      "detail": "23：30、0：17、1：11、3：4、2：3；共 67 次"
+      "detail": "23：30、0：17、1：11、3：4、2：3；共 68 次"
+    },
+    {
+      "id": "county_taoyuan",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": ""
+    },
+    {
+      "id": "county_hsinchu",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": ""
+    },
+    {
+      "id": "county_miaoli",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": ""
+    },
+    {
+      "id": "county_taichung",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": ""
+    },
+    {
+      "id": "county_changhua",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": ""
+    },
+    {
+      "id": "county_yunlin",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": ""
+    },
+    {
+      "id": "county_chiayi",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": ""
+    },
+    {
+      "id": "county_tainan",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": ""
+    },
+    {
+      "id": "achievement_rates",
+      "visible": false,
+      "value": null,
+      "unit": "",
+      "detail": ""
     }
   ]
 }
