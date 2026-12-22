@@ -234,7 +234,7 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 .codex-cell{background:#fff;border:2px solid #2b2118;border-radius:12px;padding:7px 2px;font-size:12px;text-align:center;line-height:1.3}
 .codex-cell img{width:56px;height:56px;object-fit:contain;display:block;margin:0 auto 3px}
 .codex-cell.locked{background:#9a958c;color:#e8e2d4;border-color:#9a958c}
-.codex-cell.locked img{filter:grayscale(1) brightness(.75);opacity:.6}
+.codex-cell.locked img{filter:brightness(0);opacity:.35} /* T-138 未發現只給剪影 */
 #start{position:fixed;inset:0;z-index:50;background:#2e2118;display:flex;flex-direction:column;align-items:center;max-width:480px;margin:0 auto;overflow:hidden}
 #start.hide{display:none}
 #start-scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;opacity:.92;pointer-events:none}
@@ -1729,8 +1729,10 @@ function achievementsView(s){
   got.three_cats = cats.length > 0 && cats.every(c => c.joined);
   got.all_letters = letters.length > 0 && letters.every(l => l.got);
   got.all_bosses = Object.keys(def).filter(k => def[k]).length >= N * 2;
+  // T-138 爆雷遮罩：未達成不露名稱與條件，只給？？？；達成才顯示。
   return ACHIEVEMENT_DEFS.map(d => ({ id:d.id, county:d.county, group:d.group,
-    title:d.title, how:d.how, got:!!got[d.id] }));
+    title:got[d.id] ? d.title : '？？？', how:got[d.id] ? d.how : '',
+    got:!!got[d.id] }));
 }
 
 // ---------- 日記（少波自己寫的當天紀錄；與探索撿到的書信分開）----------
@@ -3502,12 +3504,12 @@ function countyLevelOf(s, county){
 function countyStageStored(s, county){ return countyLevelOf(s, county); }
 function countyStageOf(s, county){ return countyLevelOf(s, county); } // T-082 不再跨縣繼承外觀
 function houseRewardPreview(s, county, target){
-  const food = itemName(DATA.routeNodes[county].local_food);
-  const recipe = RECIPES[DATA.routeNodes[county].recipe_id];
-  return { 2:food+' ×2、心情 +10', 3:'零錢 ×5、清潔補滿',
-    4:'學會料理「'+(recipe ? recipe.name : '')+'」（已會則送一份材料）',
+  // T-138：整修材料照露（行動所需），未取得的獎勵名稱不先露，只給泛稱。
+  const recipeKnown = recipeUnlocked(s, DATA.routeNodes[county].recipe_id);
+  return { 2:'在地食物 ×2、心情 +10', 3:'零錢 ×5、清潔補滿',
+    4:recipeKnown ? '已會在地料理，送一份材料' : '學會一道在地料理（？？？）',
     5:'貓玩具 ×1、貓夥伴心情 +15',
-    6:itemName(COUNTY_SOUVENIR[county])+' ×1、成就「'+ROUTE[county][0]+'的家」、在家打卡照' }[target] || ''; }
+    6:'？？？ ×1、成就？？？、在家打卡照' }[target] || ''; }
 function houseRenovateInfo(s){
   ensureHouseState(s);
   const county = cityIndex(s), level = countyLevelOf(s, county);
@@ -6757,12 +6759,15 @@ class StepDetector{
 // ---------- T-135 新東西提示全盤（已看集合＋由底層狀態重算計數）----------
 // 原則：計數永遠由底層狀態（擁有/解鎖/未讀/材料是否足夠）重算，不存計數器；
 // seenNew 只存「看過哪些」。狀態型（安全屋可整修/車色可兌換/有料理可煮）
-// 材料不夠自動消失、不寫 seen。舊存檔無 seenNew＝首次基準：現有全部視為
+// T-135重開：看過寫 seenNew.ready（cook:<食譜>/house:<縣>:<目標Lv>/car:<色>，
+// 只認材料齊、忽略探索/休息暫態）即消徽章/NEW；材料變不夠時清除該已看，
+// 下次材料再齊重新提醒。舊存檔無 seenNew＝首次基準：現有全部視為
 // 已看（不誤報整包新），只保留既有未讀書信、打卡 unseen 的最新一天、
 // 狀態型與派遣報告。雲端還原帶 seenNew 時照已看集合走，不復活。
 function defaultSeenNew(){ return { v:1, bag:{}, checkin:{}, ruoshui:{},
   carDeco:{}, carColor:{}, cats:{}, quests:{}, questDay:0, market:{},
-  codex:{}, codexEnemy:{}, ach:{}, diary:{}, recipes:{}, mapNode:0, giant:{} }; }
+  codex:{}, codexEnemy:{}, ach:{}, diary:{}, recipes:{}, mapNode:0, giant:{},
+  ready:{} }; } // T-135重開 狀態型已看（舊 v1 存檔缺欄由 ensure/sanitize 補空）
 function seenBaseline(s, opts){
   opts = opts || {};
   const seen = defaultSeenNew();
@@ -6814,6 +6819,7 @@ function sanitizeSeenNew(raw, s){
   dict('codex', /^\d{1,4}$/); dict('codexEnemy', /^\d{1,4}$/);
   dict('ach', /^[a-z_]{1,40}$/); dict('recipes', /^\d{1,4}$/);
   dict('giant', /^[0-7]$/);
+  dict('ready', /^(cook:\d{1,4}|house:[0-7]:[2-6]|car:[0-4])$/); // T-135重開
   { const src = isPlainObj(raw.diary) ? raw.diary : {};
     for (const k of Object.keys(src))
       if (!DANGEROUS_KEYS[k] && k.length <= 128 && src[k]) seen.diary[k] = 1; }
@@ -6868,8 +6874,30 @@ function markMapSeen(s){
   seen.mapNode = Math.max(seen.mapNode,
     clamp(Math.floor(Number(s.countyNode) || 0), 0, 7));
   return seen; }
+function readyStateKeys(s){ // T-135重開 材料齊的狀態型機會（忽略探索/休息/睡覺暫態）
+  const keys = [];
+  recipeList(s).forEach(r => {
+    if (r.unlocked && r.missing.length === 0) keys.push('cook:' + r.id); });
+  const h = houseRenovateInfo(s);
+  if (h.targetLevel && h.missing.length === 0)
+    keys.push('house:' + h.county + ':' + h.targetLevel);
+  carInfo(s).colors.forEach(c => {
+    if (!c.owned && c.cost && c.cost.every(e => e.have >= e.count))
+      keys.push('car:' + c.index); });
+  return keys; }
+function pruneReadySeen(s){ // 材料不夠＝機會結束，清除已看，下次再齊重新提醒
+  const seen = ensureSeenNew(s), keys = readyStateKeys(s), set = new Set(keys);
+  Object.keys(seen.ready).forEach(k => { if (!set.has(k)) delete seen.ready[k]; });
+  return keys; }
+function isReadyNew(s, key){ return !ensureSeenNew(s).ready[key]; }
+function markReadySeen(s, keys){
+  const seen = ensureSeenNew(s);
+  (keys && keys.length ? keys : readyStateKeys(s))
+    .forEach(k => { seen.ready[k] = 1; });
+  return seen; }
 function newCounts(s){
   const seen = ensureSeenNew(s);
+  pruneReadySeen(s); // T-135重開 先清已結束機會的已看，再計未看機會
   const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
   const letters = lettersView(s).filter(l => l.unread).length;
   const bagItems = bagList(s);
@@ -6883,14 +6911,18 @@ function newCounts(s){
     + ((Math.floor(Number(s.questDay) || 0) > seen.questDay) ? 1 : 0);
   const market = DATA.stalls.filter(st => st.node_req <= node
     && !seen.market[st.id]).length;
-  const houseReady = houseUpgradeReady(s) ? 1 : 0;
+  const hInfo = houseRenovateInfo(s);
+  const houseReady = (hInfo.can
+    && !seen.ready['house:' + hInfo.county + ':' + hInfo.targetLevel]) ? 1 : 0;
   const car = carInfo(s);
   const carNew = car.decos.filter(d => d.unlocked && !seen.carDeco[d.index]).length
     + car.colors.filter(c => c.owned && !seen.carColor[c.index]).length;
-  const carReady = car.colors.some(c => c.canBuy) ? 1 : 0;
+  const carReady = car.colors.some(c => c.canBuy
+    && !seen.ready['car:' + c.index]) ? 1 : 0; // T-135重開 看過即消
   const recipesNew = (s.recipesUnlocked || [])
     .filter(id => !seen.recipes[id]).length;
-  const cookReadyN = cookReady(s) ? 1 : 0;
+  const cookReadyN = recipeList(s).some(r => r.canCook
+    && !seen.ready['cook:' + r.id]) ? 1 : 0; // T-135重開 煮過/看過即消，材料再齊才再亮
   const ruoshui = ruoshuiView(s).sections
     .flatMap(sec => sec.entries).filter(e => e.got && !seen.ruoshui[e.key]).length;
   const checkin = checkinNewKeys(s).length;
@@ -6958,6 +6990,7 @@ const PetEngine = {
   lifeStatsView, LOOT_ACHIEVEMENT_TIERS, achievementsView, ACHIEVEMENT_DEFS, // T-124③
   defaultSeenNew, seenBaseline, sanitizeSeenNew, ensureSeenNew, isNewSeen,
   markSeen, markQuestSeen, markMapSeen, newCounts, checkinNewKeys, syncCheckinUnseen, // T-135
+  readyStateKeys, pruneReadySeen, isReadyNew, markReadySeen, // T-135重開
   mergeDiaries, generateDiary,
   BalanceGame, TimingTapGame, MeasureGame, LotGame, RingTossGame, PourGame,
   TavernPour, CatchBallGame, ShootingGame, startShooting, settleShooting,
@@ -9994,7 +10027,7 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
     +list.filter(a=>a.got).length+'/'+list.length+'）</h3><div class="ach-grid">'
     +list.map(achCard).join('')+'</div>';
   const achHtml='<h3 class="menu-group">在地成就（'+achGot+'/'+ach.length+'）</h3>'
-    +'<p class="note">每個成就只有達成／還沒，不分等級。往南走，慢慢把每一縣過成家。</p>'
+    +'<p class="note">每個成就只有達成／還沒，不分等級；還沒達成的先是？？？，做到才會亮出來。往南走，慢慢把每一縣過成家。</p>'
     +[...new Set(ach.filter(a=>a.group==='local').map(a=>a.county))]
       .map(c=>achGroup(c,ach.filter(a=>a.group==='local'&&a.county===c))).join('')
     +achGroup('旅程',ach.filter(a=>a.group==='journey'));
@@ -10382,12 +10415,13 @@ function feedPanel(){
      :'<p class="note">背包裡沒有食物，出門探索找吧。</p>')
    +'<h3 style="margin:16px 0 4px">料理</h3>'
    +recipes.map(r=>r.unlocked?rowBtn({img:dishImg(r.id),title:r.name,
-      isNew:E.isNewSeen(s,'recipes',r.id)||r.canCook,
+      isNew:E.isNewSeen(s,'recipes',r.id)||(r.canCook&&E.isReadyNew(s,'cook:'+r.id)), // T-135重開
       sub:(r.canCook?'現在可煮！':'')+r.effect+'｜食材 '+r.ingredients.map(x=>x.name+' '+x.have+'/'+x.count).join('、'),
       act:'cook',arg:r.id,label:'煮來吃',reason:r.canCook?'':r.reason})
      :rowBtn({title:'？？？',sub:'還沒學會的料理',
       act:'cook',arg:r.id,label:'未解鎖',reason:'還沒學會'})).join(''));
   markSeenAfter('recipes',recipes.filter(r=>r.unlocked).map(r=>r.id)); // T-135
+  markSeenAfter('ready',recipes.filter(r=>r.canCook).map(r=>'cook:'+r.id)); // T-135重開 看過可煮即消
   markSeenAfter('bag',foods.map(i=>i.id));
 }
 function cookPanel(){ feedPanel(); panelKind='cook'; }
@@ -10475,6 +10509,7 @@ function catFeedPanel(catId){
       reason:restingNow()?'休息中':''})).join('')
      :'<p class="note">背包裡沒有貓食。</p>')
    +'<button class="plain-wide" data-act="open-cats">回貓夥伴</button>');
+  markSeenAfter('bag',foods.map(i=>i.id)); // T-135重開 子面板看到的新貓食算看過
 }
 const GAME_LABEL={kTiltBalance:'傾斜保持',kTimingCatch:'時機敲擊',kDragMeasure:'拖曳量布',
   kShakeLot:'搖籤筒',kRingToss:'套圈圈',kTimingFlip:'時機翻面',kTiltPour:'倒湯',kPickupPour:'倒茶'};
@@ -10592,7 +10627,7 @@ function carPanel(){
       act:'car-color',arg:c.index,label:c.current?'使用中':'換上',
       reason:restingNow()?'休息中':c.current?'已經是這個顏色了':''})
      :rowBtn({title:'？？？',sub:c.canBuy?'材料齊了，可以兌換！':'', // 爆雷：未解鎖車色/條件泛稱
-      isNew:c.canBuy,
+      isNew:c.canBuy&&E.isReadyNew(s,'car:'+c.index), // T-135重開
       act:'car-color',arg:c.index,label:'兌換',
       reason:restingNow()?'休息中':c.canBuy?'':(s.exploring?'回家才能改車':'材料還不夠')})).join('')
    +'<h3 style="margin:16px 0 4px">裝飾</h3>'
@@ -10604,6 +10639,7 @@ function carPanel(){
       act:'car-deco',arg:i,label:'未解鎖',reason:'未解鎖'})).join(''));
   markSeenAfter('carDeco',car.decos.filter(d=>d.unlocked).map(d=>d.index)); // T-135
   markSeenAfter('carColor',car.colors.filter(c=>c.owned).map(c=>c.index));
+  markSeenAfter('ready',car.colors.filter(c=>c.canBuy).map(c=>'car:'+c.index)); // T-135重開
 }
 
 /* ===== 安全屋房間呈現 精緻版（2026-12-15：三段整間一體繪製/第三段南下路線亮起/六槽家具） ===== */
@@ -10678,7 +10714,7 @@ function syncSleepScene(){
     bub.style.width='';
     bub.style.left=(bp[0]/410*100)+'%'; bub.style.top=(bp[1]/502*100)+'%';
   } }
-function houseDrawRect(id,si,county){const band=si<2?0:si===2?1:2;const t=HOUSE_PLACEMENTS_COUNTY[county]||HOUSE_PLACEMENTS_COUNTY[0];const r=((t[band]||t[1]||{})[id])||((HOUSE_PLACEMENTS_COUNTY[0][1]||{})[id]);return r?r.slice():null;} /* T-128 v2 逐縣x三段查表，缺縣/缺段 fallback 桃園Lv3，不靜默漏畫 */
+function houseDrawRect(id,si,county){const band=si<2?0:si===2?1:2;const t=HOUSE_PLACEMENTS_COUNTY[county]||HOUSE_PLACEMENTS_COUNTY[0];const r=((t[band]||t[1]||{})[id])||((HOUSE_PLACEMENTS_COUNTY[0][1]||{})[id]);if(!r)return null;/* T-128 v3 可見性：放大＋底邊夾制410(UI列上方，舊底邊485-500被quickbar/dock蓋住)＋避少波/貓 */const sc=(id===44||id===55)?1.6:id===52?1.3:id===51?1.55:1.35;const dx={50:-55,54:55,53:-30,51:-48}[id]||0;let w=r[2]*sc,h=r[3]*sc,cx=r[0]+r[2]/2+dx,cy=r[1]+r[3]/2;let x=Math.min(Math.max(cx-w/2,2),408-w);let y=Math.min(Math.max(cy-h/2,6),410-h);return [x,y,w,h,r[4]];}
 /* T-009 背景解析：同一狀態機供網頁主畫面/面板預覽，實機 LVGL 照同一對應表（見設計說明）。
    裝飾變體整圖未產出前 HOUSE_BG_VARIANTS 為空，自動降級為「段圖＋裝飾疊畫＋光影」。 */
 const HOUSE_VARIANT_ASSETS={"house_variant_s1-d50_51_52_53_54_44_portrait_night": "assets/house_variant_s1-d50_51_52_53_54_44_portrait_night.jpg", "house_variant_s1-d50_51_52_53_54_44_portrait_day": "assets/house_variant_s1-d50_51_52_53_54_44_portrait_day.jpg", "house_variant_s1-d50_51_52_53_54_44_wide_night": "assets/house_variant_s1-d50_51_52_53_54_44_wide_night.jpg", "house_variant_s1-d50_51_52_53_54_44_wide_day": "assets/house_variant_s1-d50_51_52_53_54_44_wide_day.jpg", "house_variant_s1-d50_51_52_53_54_55_portrait_night": "assets/house_variant_s1-d50_51_52_53_54_55_portrait_night.jpg", "house_variant_s1-d50_51_52_53_54_55_portrait_day": "assets/house_variant_s1-d50_51_52_53_54_55_portrait_day.jpg", "house_variant_s1-d50_51_52_53_54_55_wide_night": "assets/house_variant_s1-d50_51_52_53_54_55_wide_night.jpg", "house_variant_s1-d50_51_52_53_54_55_wide_day": "assets/house_variant_s1-d50_51_52_53_54_55_wide_day.jpg", "house_variant_s2-d0_0_0_0_0_55_portrait_night": "assets/house_variant_s2-d0_0_0_0_0_55_portrait_night.jpg", "house_variant_s2-d0_0_0_0_0_55_portrait_day": "assets/house_variant_s2-d0_0_0_0_0_55_portrait_day.jpg", "house_variant_s2-d0_0_0_0_0_55_wide_night": "assets/house_variant_s2-d0_0_0_0_0_55_wide_night.jpg", "house_variant_s2-d0_0_0_0_0_55_wide_day": "assets/house_variant_s2-d0_0_0_0_0_55_wide_day.jpg", "house_variant_s3-d0_51_0_0_0_0_portrait_night": "assets/house_variant_s3-d0_51_0_0_0_0_portrait_night.jpg", "house_variant_s3-d0_51_0_0_0_0_portrait_day": "assets/house_variant_s3-d0_51_0_0_0_0_portrait_day.jpg", "house_variant_s3-d0_51_0_0_0_0_wide_night": "assets/house_variant_s3-d0_51_0_0_0_0_wide_night.jpg", "house_variant_s3-d0_51_0_0_0_0_wide_day": "assets/house_variant_s3-d0_51_0_0_0_0_wide_day.jpg"};
@@ -10690,7 +10726,7 @@ function resolveHouseBg(h){
  const sig='c'+cs.county+'-s'+(si+1)+'-d'+decorIds.join('.');
  const canonIds=si===1?[0,0,0,0,0,decorIds[5]===55?55:0]:si>=2?[0,decorIds[1]===51?51:0,0,0,0,0]:decorIds;
  const canon='s'+(si+1)+'-d'+canonIds.join('.');
- const variant=cs.county===0&&!!HOUSE_BG_VARIANTS[canon]; /* T-040變體整圖為桃園段圖 */
+ const variant=false; /* T-128 v3 停用變體整圖：命中時烘焙件被排除疊層且底圖整張不同，開關看不出裝飾；改恆用縣市/段圖＋裝飾恆疊 */
  const countyKey='house_c'+cs.county+'_s'+(HOUSE_COUNTY_ASSETS['house_c'+cs.county+'_s'+(si+1)]?(si+1):Math.min(3,si+1)); /* T-067 s4-6圖未到fallback s3不破圖，圖到位自動用新圖 */
  return {county:cs.county,stage:si,level:h.level,decorIds:decorIds,signature:sig,canon:canon,
   asset:variant?HOUSE_BG_VARIANTS[canon].portrait_night:(HOUSE_COUNTY_ASSETS[countyKey]?countyKey:HOUSE_STAGES[si].bg),
@@ -10716,12 +10752,11 @@ function drawHouseScene(cv,night){
  const BG_CAL={scale:1,ox:0,oy:0};
  const cal=([k,x,y,w,hh,z])=>[k,x*BG_CAL.scale+BG_CAL.ox,y*BG_CAL.scale+BG_CAL.oy,w*BG_CAL.scale,hh*BG_CAL.scale,z];
  const wideMode=!!(cv.parentNode&&cv.parentNode.clientWidth>cv.parentNode.clientHeight*1.05); const LW=wideMode?640:410,LH=wideMode?480:502,SX=LW/410,SY=LH/502; const dayKey=(wideMode?'house_wide_day_stage':'house_exquisite_day_stage')+(assetSi+1); const bgRes=resolveHouseBg(h); const varKey=bgRes.variant?HOUSE_BG_VARIANTS[bgRes.canon][(wideMode?'wide':'portrait')+'_'+(night?'night':'day')]:null; const countyKey=(wideMode?'house_wide_c':'house_c')+csx.county+'_s'+(HOUSE_COUNTY_ASSETS[(wideMode?'house_wide_c':'house_c')+csx.county+'_s'+(si+1)+(!night?'_day':'')]?(si+1):(assetSi+1))+(!night?'_day':''); const bgKey=varKey||(HOUSE_COUNTY_ASSETS[countyKey]?countyKey:((!night&&HOUSE_EXQUISITE_ASSETS[dayKey])?dayKey:(wideMode?st.bg.replace('house_exquisite','house_wide'):st.bg))); /* T-035 縣市圖優先，缺圖降級桃園同段 */ const list=[[bgKey,0,0,LW,LH,0]]; /* T-030 白天版；T-040 命中變體用整圖、不再疊裝飾 */
- const baked=varKey?bgRes.canon.split('-d')[1].split('.').map(Number).filter(Boolean):[]; /* T-128 變體整圖已烘焙件不重疊，其餘照疊 */
- placed.forEach(id=>{if(baked.includes(id))return;const r=houseDrawRect(id,si,csx.county);if(r)list.push([HOUSE_FURN_IMG[id],r[0]*SX,r[1]*SY,r[2]*SX,r[3]*SY,r[4],1]);});
+ placed.forEach(id=>{const r=houseDrawRect(id,si,csx.county);if(r)list.push([HOUSE_FURN_IMG[id],r[0]*SX,r[1]*SY,r[2]*SX,r[3]*SY,r[4],1,id]);}); /* T-128 v3 裝飾恆疊，不再烘焙排除 */
  list.sort((a,b)=>a[5]-b[5]);
  const paint=()=>{ if(!cv.isConnected) return; /* T-009 v2: 主畫面 house-bg 不依賴安全屋面板 house-room */
   if(wideMode){if(cv.width!==1280){cv.width=1280;cv.height=960;} /* T-122 寬版canvas對齊1280x960資產 */cv.classList.add('wide');}else{if(cv.width!==820){cv.width=820;cv.height=1004;}cv.classList.remove('wide');} const ctx=cv.getContext('2d'); ctx.setTransform(cv.width/LW,0,0,cv.height/LH,0,0); ctx.clearRect(0,0,LW,LH);
-  list.forEach(([k,x,y,w,hh,z,isFurn])=>{const im=houseRoomImgs[k]; if(!im||!im.complete||!im.naturalWidth) return; if(isFurn&&z>=20){const by=y+hh*(z===34?0.77:0.90);ctx.save();ctx.fillStyle='rgba(20,12,6,0.35)';ctx.beginPath();ctx.ellipse(x+w/2,by,w*0.42,Math.max(3,hh*0.07),0,0,7);ctx.fill();ctx.restore();} ctx.drawImage(im,x,y,w,hh);}); /* T-128 v2 地板/櫃上裝飾接觸陰影貼內容底邊（牆面件 z<20 不加） */
+  list.forEach(([k,x,y,w,hh,z,isFurn])=>{if(isFurn)return;const im=houseRoomImgs[k]; if(!im||!im.complete||!im.naturalWidth) return; ctx.drawImage(im,x,y,w,hh);}); /* T-128 v3 先背景，裝飾移到路線圖+夜幕之後畫（最上層，僅次角色/貓/UI 的 DOM 層） */
   if(lv>=3){ // T-118 路線圖牆：紙面底板+木框掛右上牆面（直284,16,114x192／寬498,20,126x202），避開少波(中央下半)與貓(底部兩角)；走過亮起、目前紅圈
    const bx=wideMode?498:284,by=wideMode?20:16,bw=wideMode?126:114,bh=wideMode?202:192;
    const pts=HOUSE_ROUTE_NODES.map(([name],i)=>[name,bx+30-i*1.3,by+38+i*((bh-50)/7)]);
@@ -10751,9 +10786,10 @@ function drawHouseScene(cv,night){
   if(night){ ctx.fillStyle='rgba(255,190,110,'+((14+light[0]*0.10)/255)+')'; ctx.fillRect(0,0,LW,LH);
   if(light[1]<170){ctx.fillStyle='rgba(30,34,52,'+((170-light[1])*0.55/255)+')';ctx.fillRect(0,0,LW,LH);}
   ctx.fillStyle='rgba(18,24,48,'+(placed.includes(53)?0.08:0.18)+')';ctx.fillRect(0,0,LW,LH); }
-  if(night&&placed.includes(53)){const g=ctx.createRadialGradient(64,206,8,64,206,120);
+  list.forEach(([k,x,y,w,hh,z,isFurn])=>{if(!isFurn)return;const im=houseRoomImgs[k]; if(!im||!im.complete||!im.naturalWidth) return; if(z>=20){const by=y+hh*(z===34?0.77:0.90);ctx.save();ctx.fillStyle='rgba(20,12,6,0.35)';ctx.beginPath();ctx.ellipse(x+w/2,by,w*0.42,Math.max(3,hh*0.07),0,0,7);ctx.fill();ctx.restore();} ctx.save();ctx.shadowColor='rgba(255,238,190,0.85)';ctx.shadowBlur=7;ctx.drawImage(im,x,y,w,hh);ctx.restore();}); /* T-128 v3 裝飾最上層＋暖色描邊光暈，與背景拉開對比 */
+  if(night&&placed.includes(53)){const lr=list.find(e=>e[7]===53);const gx=lr?lr[1]+lr[3]/2:64,gy=lr?lr[2]+lr[4]*0.35:206;const g=ctx.createRadialGradient(gx,gy,8,gx,gy,120); /* T-128 v3 光暈跟夜燈位置（舊固定64,206不在燈上） */
    g.addColorStop(0,'rgba(255,205,120,0.35)');g.addColorStop(1,'rgba(255,205,120,0)');
-   ctx.fillStyle=g;ctx.fillRect(0,80,220,260);} };
+   ctx.fillStyle=g;ctx.fillRect(gx-130,gy-130,260,260);} };
  let pending=0;
  list.forEach(([k])=>{ if(!houseRoomImgs[k]){ pending++;
     const im=new Image(); im.onload=()=>{ if(--pending<=0) paint(); };
@@ -10777,7 +10813,7 @@ function housePanel(){
    +rowBtn({title:'打掃',sub:'',act:'house-clean',label:'打掃',
       reason:restingNow()?'休息中':s.exploring?'回家才能打掃':s.sleeping?'睡著了':''})
    +rowBtn({title:h.renovate.targetLevel?'整修這裡的安全屋到 Lv'+h.renovate.targetLevel:'這裡的安全屋已 Lv6',
-       isNew:!!h.renovate.can,
+       isNew:!!h.renovate.can&&E.isReadyNew(s,'house:'+h.county+':'+h.renovate.targetLevel), // T-135重開
        sub:h.renovate.cost.length?h.renovate.cost.map(x=>x.name+' '+x.have+'/'+x.count).join('、')+'｜獎勵：'+h.renovate.nextReward:'這裡像家了',
        act:'house-renovate',label:'整修',reason:restingNow()?'休息中':h.renovate.can?'':h.renovate.reason})
    +'<h3 style="margin:16px 0 4px">背景樣式</h3>'
@@ -10794,6 +10830,7 @@ function housePanel(){
         isNew:E.isNewSeen(s,'bag',i.id),
         arg:i.id,label:'放上去',reason:restingNow()?'休息中':s.exploring?'回家才能放裝飾':''})).join(''):''));
   markSeenAfter('bag',decors.map(i=>i.id)); // T-135 在安全屋看到的新裝飾算看過
+  if(h.renovate.can) markSeenAfter('ready',['house:'+h.county+':'+h.renovate.targetLevel]); // T-135重開
   drawHouseScene(document.getElementById('house-preview'),!houseIsDay()); /* T-128 預覽與主畫面/睡覺同一疊層 */
 }
 Object.assign(HOUSE_COUNTY_ASSETS,{"house_c5_s1": "assets/house_c5_s1.jpg", "house_wide_c5_s1": "assets/house_wide_c5_s1.jpg", "house_c5_s1_day": "assets/house_c5_s1_day.jpg", "house_wide_c5_s1_day": "assets/house_wide_c5_s1_day.jpg", "house_c5_s2": "assets/house_c5_s2.jpg", "house_wide_c5_s2": "assets/house_wide_c5_s2.jpg", "house_c5_s2_day": "assets/house_c5_s2_day.jpg", "house_wide_c5_s2_day": "assets/house_wide_c5_s2_day.jpg", "house_c5_s3": "assets/house_c5_s3.jpg", "house_wide_c5_s3": "assets/house_wide_c5_s3.jpg", "house_c5_s3_day": "assets/house_c5_s3_day.jpg", "house_wide_c5_s3_day": "assets/house_wide_c5_s3_day.jpg"});Object.assign(HOUSE_COUNTY_ASSETS,{"house_c6_s1": "assets/house_c6_s1.jpg", "house_wide_c6_s1": "assets/house_wide_c6_s1.jpg", "house_c6_s1_day": "assets/house_c6_s1_day.jpg", "house_wide_c6_s1_day": "assets/house_wide_c6_s1_day.jpg", "house_c6_s2": "assets/house_c6_s2.jpg", "house_wide_c6_s2": "assets/house_wide_c6_s2.jpg", "house_c6_s2_day": "assets/house_c6_s2_day.jpg", "house_wide_c6_s2_day": "assets/house_wide_c6_s2_day.jpg", "house_c6_s3": "assets/house_c6_s3.jpg", "house_wide_c6_s3": "assets/house_wide_c6_s3.jpg", "house_c6_s3_day": "assets/house_c6_s3_day.jpg", "house_wide_c6_s3_day": "assets/house_wide_c6_s3_day.jpg"});Object.assign(HOUSE_COUNTY_ASSETS,{"house_c7_s1": "assets/house_c7_s1.jpg", "house_c7_s1_day": "assets/house_c7_s1_day.jpg", "house_c7_s2": "assets/house_c7_s2.jpg", "house_c7_s2_day": "assets/house_c7_s2_day.jpg", "house_c7_s3": "assets/house_c7_s3.jpg", "house_c7_s3_day": "assets/house_c7_s3_day.jpg", "house_wide_c7_s1": "assets/house_wide_c7_s1.jpg", "house_wide_c7_s1_day": "assets/house_wide_c7_s1_day.jpg", "house_wide_c7_s2": "assets/house_wide_c7_s2.jpg", "house_wide_c7_s2_day": "assets/house_wide_c7_s2_day.jpg", "house_wide_c7_s3": "assets/house_wide_c7_s3.jpg", "house_wide_c7_s3_day": "assets/house_wide_c7_s3_day.jpg"}); /* T-052 台南c7 Lv1-3 直/寬×日/夜12張，實機410x502同圖掛T-004 */
@@ -11383,9 +11420,11 @@ function battleItemPanel(){
   const items=E.bagList(s).filter(i=>i.cat==='medical'||(i.cat==='food'&&i.readyFood));
   openPanel('bag','戰鬥中用藥／吃東西',
     items.length?items.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
+      isNew:E.isNewSeen(s,'bag',i.id), // T-135重開
       sub:i.effect||(i.cat==='medical'?'血量 +'+i.power:''),
       act:'battle-item',arg:i.id,label:'使用'})).join('')
     :'<p class="note">背包裡沒有藥或即食食物。</p>');
+  markSeenAfter('bag',items.map(i=>i.id)); // T-135重開 戰鬥清單看到算看過
 }
 /* ===== 射擊（觸控）＋打擊感（網頁專屬強化，手機效能允許） =====
    hitstop/震屏/彈道/粒子/跳字/combo/hitmarker/紅邊；粒子與跳字用固定池，
@@ -12893,13 +12932,15 @@ document.addEventListener('click',e=>{
       battleTurns++; battleEnd(r); break; }
     case 'codex-open': { const x=E.codexList(s).find(v=>v.index===+arg); feedback('tap',btn);
       if(x.found){ E.markSeen(s,'codex',x.index); save(); render(); } // T-135
-      openCard({title:x.name,img:A(x.asset),body:x.lore}); break; }
+      openCard({title:x.name,img:A(x.asset),body:x.lore,
+        onClose:()=>{ if(panelKind==='codex') codexPanel(); render(); }}); break; } // T-135重開
     case 'codex-enemy': { const x=E.codexEnemies(s)[+arg]; feedback('tap',btn);
       if(x.reached){ E.markSeen(s,'codexEnemy',x.index); save(); render(); } // T-135
       openCard({title:x.realName,img:x.artIndex>=0
         ?A('assets/enemies/enemy_'+CITIES[x.node]+'_'+(x.artIndex+1)+'.png')
         :A('assets/scenes/zombie0.png'),
-        body:x.county+(x.human?'的人類':'的在地喪屍')+'。'}); break; }
+        body:x.county+(x.human?'的人類':'的在地喪屍')+'。',
+        onClose:()=>{ if(panelKind==='codex') codexPanel(); render(); }}); break; } // T-135重開
     case 'map-node': { feedback('tap',btn); const r=E.visitCounty(s,+arg);
       if(r.ok){ if(s.visitNode>=0) track('county_move',{move_type:'revisit'}); // T-124② visitCounty
         closePanel(); showView('home'); toast(s.visitNode>=0?'回訪'+r.county:'回到'+r.county); }
@@ -12940,7 +12981,8 @@ document.addEventListener('click',e=>{
           ? bs.crystalName+'持有 ×'+bs.crystalCount+(bs.crystalKept?'（已擊殺巨體，晶核保留）。':'（巨體還沒擊殺，載入時會回收）。')
           : bs.crystalName+'還沒拿到（擊殺巨體才給一顆）。'),
         actionsHtml:v.defeated?'<button class="choice-btn" data-act="card-ok">知道了</button>'
-          :'<button class="choice-btn" data-act="giant-fight">迎擊</button><button class="choice-btn" data-act="card-ok">先離開</button>'}); break; }
+          :'<button class="choice-btn" data-act="giant-fight">迎擊</button><button class="choice-btn" data-act="card-ok">先離開</button>',
+        onClose:()=>{ if(panelKind==='menu') menuPanel(); render(); }}); break; } // T-135重開
     case 'giant-fight': { const r=E.startGiantBoss(s,Math.random);
       if(r.ok) startBattleView(r.battle,'屍王迎擊！隨時可撤退。');
       else { toast(r.reason); feedback('deny',btn); } break; }

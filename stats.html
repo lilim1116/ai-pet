@@ -616,7 +616,7 @@ function renderAchievements() {
     g[1].forEach(function (a) {
       var n = counts[a[0]] || 0, rate = pctOf(n, total);
       var row = el('div', 'row'), left = el('div');
-      left.appendChild(el('div', 'lab', a[1] + '・' + fmt(n) + ' 人'));
+      left.appendChild(el('div', 'lab', '？？？・' + fmt(n) + ' 人')); // T-138 未解鎖不露成就名（全服頁無個人狀態，一律遮罩）
       left.appendChild(bar(rate, 'green'));
       row.appendChild(left);
       row.appendChild(el('div', 'pc', fmt1(rate) + '%'));
