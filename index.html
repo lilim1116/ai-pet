@@ -13,7 +13,7 @@
      XSS 本體靠 esc()+migrate 白名單+匯入清理三層。frame-ancestors 在
      meta 無效故不寫（擋 iframe 嵌入要自有網域+標頭）。WebAudio 合成
      不受 media-src 影響；blob: 給備份檔下載與圖片預覽。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://api.github.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://www.gstatic.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.cloudfunctions.net https://api.github.com https://script.google.com https://script.googleusercontent.com; frame-src https://*.firebaseapp.com https://accounts.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2e2118">
 <meta name="description" content="你的步數，就是他的活路。帶著手機走路，少波就跟著你往南走。">
@@ -1486,10 +1486,153 @@ function ensureLifeStats(s){
 }
 function recordExploreLoot(s,id,count){
   if (!id || !(count > 0)) return;
+  recordCountyLoot(s,id,count); // T-132 每縣物資（與 lifeStats 同口徑）
   const L = ensureLifeStats(s);
   L.lootItems += count;
   L.lootKinds[id] = (Number(L.lootKinds[id]) || 0) + count;
 }
+
+// ---------- T-132 countyStats 每縣記錄＋Lv6 明信片寄 email（桃園先行）----------
+// 規則：countyStats 八縣都記；寄信 MVP 只開桃園（county 0），其餘縣等圖與文案齊了再開。
+// 累加口徑：步數入帳當下所在縣（回訪計回訪縣）；loot 與 lifeStats 同口徑
+// （grantLoot/recordExploreLoot 的撿回來物資，安全屋/任務獎勵不算撿的）。
+// 舊存檔 startedDay＝第一次打開新版的 Day，晚於入縣日＝數據不全，信件走退路句不把 0 當事實。
+const MAIL_POSTCARD_COUNTIES = [0]; // T-132 桃園寄送先行
+const MAIL_CONSENT_VERSION = 1;
+function defaultCountyStat(day){ return { steps:0, events:0, eventIds:{},
+  lootItems:0, lootKinds:{}, battlesWon:0, cooked:0, sleeps:0, affectionGain:0,
+  catsJoined:[], lv6Day:0, decorAtLv6:[], firstDay:0, lastDay:0,
+  startedDay:Math.max(1, Math.floor(Number(day) || 1)) }; }
+function defaultCountyStats(day){
+  return [0,1,2,3,4,5,6,7].map(() => defaultCountyStat(day)); }
+function defaultMailPostcard(){
+  return [0,1,2,3,4,5,6,7].map(() => ({ state:'', day:0, sentAt:0,
+    attempts:0, lastAttemptAt:0 })); }
+function defaultMailConsent(){ return { agreedAt:0, version:0, enabled:true }; }
+function cleanCountyStat(raw, fallbackDay){
+  const d = defaultCountyStat(fallbackDay);
+  if (!isPlainObj(raw)) return d;
+  const num = (v, cap) => Math.min(cap, Math.max(0, Math.floor(Number(v) || 0)));
+  d.steps = num(raw.steps, 10000000); d.events = num(raw.events, 100000);
+  d.lootItems = num(raw.lootItems, 1000000);
+  d.battlesWon = num(raw.battlesWon, 100000); d.cooked = num(raw.cooked, 100000);
+  d.sleeps = num(raw.sleeps, 100000); d.affectionGain = num(raw.affectionGain, 1000000);
+  const cleanDict = (o) => { const out = {};
+    if (!isPlainObj(o)) return out;
+    Object.keys(o).filter(k => /^\d+$/.test(k)).sort((a,b) => Number(a) - Number(b))
+      .slice(0, 512).forEach(k => { const v = num(o[k], 999999); if (v > 0) out[k] = v; });
+    return out; };
+  d.eventIds = cleanDict(raw.eventIds); d.lootKinds = cleanDict(raw.lootKinds);
+  d.catsJoined = Array.isArray(raw.catsJoined)
+    ? [...new Set(raw.catsJoined.filter(id => CAT_IDS.includes(id)))] : [];
+  d.decorAtLv6 = Array.isArray(raw.decorAtLv6) && raw.decorAtLv6.length
+    ? sanitizeDecor(raw.decorAtLv6) : [];
+  d.lv6Day = num(raw.lv6Day, 99999); d.firstDay = num(raw.firstDay, 99999);
+  d.lastDay = num(raw.lastDay, 99999);
+  d.startedDay = raw.startedDay ? num(raw.startedDay, 99999)
+    : Math.max(1, Math.floor(Number(fallbackDay) || 1));
+  return d; }
+function ensureCountyStats(s){
+  if (!Array.isArray(s.countyStats)) s.countyStats = defaultCountyStats(s.day);
+  s.countyStats = [0,1,2,3,4,5,6,7].map(i => cleanCountyStat(s.countyStats[i], s.day));
+  return s.countyStats; }
+function ensureMailState(s){
+  if (!Array.isArray(s.mailPostcard)) s.mailPostcard = defaultMailPostcard();
+  s.mailPostcard = [0,1,2,3,4,5,6,7].map(i => { const raw = s.mailPostcard[i];
+    const d = { state:'', day:0, sentAt:0, attempts:0, lastAttemptAt:0 };
+    if (!isPlainObj(raw)) return d;
+    if (['pending','sent','declined'].includes(raw.state)) d.state = raw.state;
+    d.day = Math.min(99999, Math.max(0, Math.floor(Number(raw.day) || 0)));
+    d.sentAt = Math.max(0, Math.floor(Number(raw.sentAt) || 0));
+    d.attempts = Math.min(999, Math.max(0, Math.floor(Number(raw.attempts) || 0)));
+    d.lastAttemptAt = Math.max(0, Math.floor(Number(raw.lastAttemptAt) || 0));
+    return d; });
+  if (!isPlainObj(s.mailConsent)) s.mailConsent = defaultMailConsent();
+  s.mailConsent = { agreedAt:Math.max(0, Math.floor(Number(s.mailConsent.agreedAt) || 0)),
+    version:Math.max(0, Math.floor(Number(s.mailConsent.version) || 0)),
+    enabled:s.mailConsent.enabled !== false };
+  return s.mailPostcard; }
+function countyStatTouch(s, county){
+  const c = clamp(Math.floor(Number(county) || 0), 0, 7);
+  const st = ensureCountyStats(s)[c];
+  const day = Math.max(1, Math.floor(Number(s.day) || 1));
+  if (!st.firstDay) st.firstDay = day;
+  st.lastDay = Math.max(st.lastDay, day);
+  return st; }
+const COUNTY_STAT_CAPS = { steps:10000000, events:100000, lootItems:1000000,
+  battlesWon:100000, cooked:100000, sleeps:100000, affectionGain:1000000 };
+function countyStatAdd(s, field, n, county){
+  if (!(n > 0) || !(field in COUNTY_STAT_CAPS)) return 0;
+  const st = countyStatTouch(s, county == null ? cityIndex(s) : county);
+  st[field] = Math.min(COUNTY_STAT_CAPS[field], st[field] + Math.floor(n));
+  return st[field]; }
+function recordCountyLoot(s, id, count){
+  if (!id || !(count > 0)) return;
+  const st = countyStatTouch(s, cityIndex(s));
+  st.lootItems = Math.min(COUNTY_STAT_CAPS.lootItems, st.lootItems + Math.floor(count));
+  st.lootKinds[id] = Math.min(999999, (Number(st.lootKinds[id]) || 0) + Math.floor(count)); }
+function recordCountyEvent(s, id){
+  const st = countyStatTouch(s, cityIndex(s));
+  st.events = Math.min(COUNTY_STAT_CAPS.events, st.events + 1);
+  if (Number.isInteger(id) && id >= 0 && Object.keys(st.eventIds).length < 512)
+    st.eventIds[id] = Math.min(999999, (Number(st.eventIds[id]) || 0) + 1); }
+function mailPostcardView(s, county){
+  const c = clamp(Math.floor(Number(county) || 0), 0, 7);
+  ensureMailState(s);
+  const mp = s.mailPostcard[c];
+  return { county:c, countyName:ROUTE[c][0],
+    eligible:MAIL_POSTCARD_COUNTIES.includes(c) && countyLevelOf(s, c) >= 6,
+    houseLevel:countyLevelOf(s, c), state:mp.state, day:mp.day, sentAt:mp.sentAt,
+    attempts:mp.attempts, lastAttemptAt:mp.lastAttemptAt,
+    consentAgreed:!!s.mailConsent.agreedAt,
+    consentEnabled:s.mailConsent.enabled !== false }; }
+function setMailConsent(s, agreed, nowMs){
+  ensureMailState(s);
+  if (agreed){ s.mailConsent.agreedAt = Math.floor(Number(nowMs) || Date.now());
+    s.mailConsent.version = MAIL_CONSENT_VERSION; s.mailConsent.enabled = true; }
+  else s.mailConsent.enabled = false;
+  return s.mailConsent; }
+function markMailPostcard(s, county, state, nowMs){
+  const c = Math.floor(Number(county) || 0);
+  if (!MAIL_POSTCARD_COUNTIES.includes(c)) return null;
+  if (!['pending','sent','declined'].includes(state)) return null;
+  ensureMailState(s);
+  const mp = s.mailPostcard[c];
+  if (mp.state === 'sent' && state !== 'sent') return mp; // 已寄出不退回（每縣去重）
+  mp.state = state; mp.day = Math.max(1, Math.floor(Number(s.day) || 1));
+  if (state === 'sent') mp.sentAt = Math.floor(Number(nowMs) || Date.now());
+  return mp; }
+function noteMailPostcardAttempt(s, county, nowMs){
+  const c = Math.floor(Number(county) || 0);
+  if (!MAIL_POSTCARD_COUNTIES.includes(c)) return null;
+  ensureMailState(s);
+  const mp = s.mailPostcard[c];
+  mp.attempts = Math.min(999, mp.attempts + 1);
+  mp.lastAttemptAt = Math.floor(Number(nowMs) || Date.now());
+  return mp; }
+function mailPostcardPayload(s, county){ // 只送縣別＋數字統計，不送 email/名字/uid（伺服端以 token 為準）
+  const c = clamp(Math.floor(Number(county) || 0), 0, 7);
+  const st = ensureCountyStats(s)[c];
+  ensureMailState(s); ensureLifeStats(s);
+  const entered = (s.events && s.events.mainline
+    && Array.isArray(s.events.mainline.enteredDay))
+    ? Math.floor(Number(s.events.mainline.enteredDay[c]) || 0) : 0;
+  const nextEntered = c < 7 && s.events && s.events.mainline
+    && Array.isArray(s.events.mainline.enteredDay)
+    ? Math.floor(Number(s.events.mainline.enteredDay[c + 1]) || 0) : 0;
+  const startDay = entered || st.firstDay || 1;
+  const days = nextEntered > startDay ? nextEntered - startDay
+    : Math.max(1, Math.max(Math.floor(Number(s.day) || 1), st.lv6Day) - startDay + 1);
+  const cooked = DATA.recipes.filter(r => r.unlock_node === c
+    && Number(s.lifeStats.cookedKinds[r.id]) > 0).map(r => r.id);
+  return { county:c,
+    backfill:!!(st.lv6Day && st.lv6Day < Math.max(1, Math.floor(Number(s.day) || 1))),
+    incomplete:st.startedDay > startDay,
+    stats:{ days, steps:st.steps, events:st.events, lootItems:st.lootItems,
+      battlesWon:st.battlesWon, cooked:st.cooked, sleeps:st.sleeps },
+    cats:CAT_IDS.filter(id => s.cats[id] && s.cats[id].joined),
+    cookedRecipeId:cooked.length ? cooked[0] : 0 }; }
+
 const LOOT_ACHIEVEMENT_TIERS = [10,50,100,300,1000];
 function lifeStatsView(s){
   const L = ensureLifeStats(s);
@@ -2082,6 +2225,8 @@ function newState(now){
     restHpToday:0, restLastHpGain:0, restLastStaminaGain:0, // T-114 小睡每日回血封頂36（實際回血計入）
     diaries:[], dayLog:defaultDayLog(1, dateKey(now)), // 日記（上限60）＋當天實際累積
     lifeStats:defaultLifeStats(), // 趣味統計累計（物資/休息/睡眠）
+    countyStats:defaultCountyStats(1), // T-132 每縣記錄（步數/事件/物資/戰鬥/料理/睡眠/好感/貓）
+    mailPostcard:defaultMailPostcard(), mailConsent:defaultMailConsent(), // T-132 Lv6 明信片寄 email
     baseSeed:(Math.floor(Math.random()*4294967296)>>>0)||1, // 每存檔隨機種子（實機 rng_seed）
   };
   s.weather.type = weatherFor(s.day, 0);
@@ -2581,6 +2726,23 @@ function migrate(raw, now){
   // 有欄位照已看集合清理，雲端還原不復活已看過的提示。
   s.seenNew = sanitizeSeenNew(src.seenNew, s);
   syncCheckinUnseen(s);
+  { // T-132 countyStats/mail migrate：舊檔缺欄補預設（startedDay=今天，數據不全走退路句）、
+    // 已 Lv6 縣補 lv6Day/裝飾快照；壞值清理，不丟進度、不自動寄信（舊玩家打卡頁自按補寄）。
+    s.countyStats = Array.isArray(src.countyStats)
+      ? [0,1,2,3,4,5,6,7].map(i => cleanCountyStat(src.countyStats[i], s.day))
+      : defaultCountyStats(s.day);
+    s.mailPostcard = Array.isArray(src.mailPostcard) ? src.mailPostcard : defaultMailPostcard();
+    s.mailConsent = isPlainObj(src.mailConsent) ? src.mailConsent : defaultMailConsent();
+    ensureMailState(s);
+    for (let c = 0; c < 8; c++){
+      const st = s.countyStats[c];
+      const entered = Math.floor(Number(s.events.mainline.enteredDay[c]) || 0);
+      if (!st.firstDay && entered) st.firstDay = entered;
+      if (countyLevelOf(s, c) >= 6){
+        if (!st.lv6Day) st.lv6Day = Math.floor(Number((s.checkin.days[c] || [])[4]) || 0);
+        if (!st.decorAtLv6.length) st.decorAtLv6 = s.house.decor.slice();
+      }
+    } }
   s.savedAt = now.getTime();
   return s;
 }
@@ -2619,6 +2781,7 @@ function arriveCounty(s, node){ // T-058 抵達結算（depart/autoDepart 共用
   s.countyNode = node; s.visitNode = -1; s.routeGateSnooze = '';
   ensureMainlineState(s); // T-077 記入縣日（主線保底計日）
   if (!s.events.mainline.enteredDay[node]) s.events.mainline.enteredDay[node] = s.day;
+  countyStatTouch(s, node); // T-132 每縣 firstDay/lastDay
   s.nodeArrivalPending = node;
   ensureDayLog(s).arrivedCity = ROUTE[node][0];
   if (node === 2) unlockCarDeco(s,0);
@@ -2751,7 +2914,8 @@ function addAffection(s, src, pts){
     AFFECTION_TOTAL_CAP - s.affectionTotalToday);
   if (allowed <= 0) return 0;
   s.affectionToday[src] += allowed; s.affectionTotalToday += allowed;
-  s.affection += allowed; return allowed;
+  s.affection += allowed; countyStatAdd(s, 'affectionGain', allowed); // T-132
+  return allowed;
 }
 function affectionStage(s){ let st = 0;
   AFFECTION_THRESHOLDS.forEach((t,i)=>{ if (s.affection >= t) st = i; });
@@ -3127,6 +3291,7 @@ function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程�
   const before = cityIndex(s); /* T-067 急修：before 未定義 */
   s.todaySteps += n; s.totalSteps += n; s.today.steps += n;
   ensureDayLog(s).steps += n;
+  countyStatAdd(s, 'steps', n, before); // T-132 步數計入帳當下所在縣
   questOnSteps(s, n); checkQuestClaims(s);
   const total = s.routeRemainder + n * 7; // T-058 里程照累積不消失
   s.mileageM += Math.floor(total / 10); s.routeRemainder = total % 10;
@@ -3407,6 +3572,9 @@ function renovateHouse(s, rng){ const rb = restBlock(s); if (rb) return rb;
   info.cost.forEach(e => bagRemove(s, e.item, e.count));
   ensureHouseState(s);
   s.house.countyLevel[info.county] = info.targetLevel;
+  if (info.targetLevel >= 6){ const cs = countyStatTouch(s, info.county); // T-132 Lv6 快照
+    if (!cs.lv6Day) cs.lv6Day = Math.max(1, Math.floor(Number(s.day) || 1));
+    cs.decorAtLv6 = s.house.decor.slice(); }
   s.house.bestLevel = houseBestLevel(s); s.house.level = s.house.bestLevel;
   s.house.countyStage = s.house.countyLevel.slice();
   const rewards = grantHouseReward(s, info.county, info.targetLevel, rng);
@@ -3732,6 +3900,7 @@ function cookRecipe(s, recipeId){
   addAffection(s,'care',1); logPush(ensureDayLog(s).cooked, r.name);
   { const L = ensureLifeStats(s); // T-124③ 煮成功才記（失敗路徑上面已 return）
     L.cookedKinds[r.id] = (Number(L.cookedKinds[r.id]) || 0) + 1; }
+  countyStatAdd(s, 'cooked', 1); // T-132
   updateZeroStates(s);
   return { ok:true, msg:'煮了'+r.name+'，用掉食材：'
       +Object.keys(need).map(id=>itemName(+id)+' x'+need[id]).join('、')
@@ -4279,6 +4448,7 @@ function fireEvent(s, def, scene, rng, directed){
     else ev.drawsSinceRare = 0;
   }
   s.lastEventId = def.id;
+  recordCountyEvent(s, def.id); // T-132 每縣事件（定向主線也算遇到）
   let letter = null;
   if (def.cond.letter_set >= 0){
     const idx = grantNextLetter(s, def.cond.letter_set);
@@ -4560,8 +4730,11 @@ function tryCatJoinAtHome(s, rng, now){
 }
 function joinCat(s, catId){ const st = s.cats[catId];
   const cdef = DATA.cats[catIndex(catId)];
+  const wasJoined = !!st.joined;
   logPush(ensureDayLog(s).cats, { name:cdef ? cdef.charDef.name : catId, kind:'join' });
-  st.joined = true; st.stage = 3; st.energy = 100; st.satiety = 70; st.mood = 70;
+  st.joined = true;
+  if (!wasJoined){ const cs = countyStatTouch(s, cityIndex(s)); // T-132 貓在哪一縣入隊
+    if (!cs.catsJoined.includes(catId)) cs.catsJoined.push(catId); } st.stage = 3; st.energy = 100; st.satiety = 70; st.mood = 70;
   st.hp = DATA.companions.find(x=>x.id===catId).max_hp;
   s.catJoinedPending = catIndex(catId);
   return { joined:true, catId };
@@ -5661,6 +5834,7 @@ function resolveBattleWin(s, rng){
   // T-136 v2：重擊型打贏是擊退（牠逃走、還會再來），不計擊殺數；巨體才計擊殺。
   if (b.bossKind !== 'heavy') s.today.kills++;
   s.today.battlesWon++;
+  countyStatAdd(s, 'battlesWon', 1); // T-132
   { const L = ensureDayLog(s); L.battlesWon++;
     logPush(L.enemies, b.bossKind === 'heavy' ? b.name + '（擊退）'
       : b.bossKind === 'giant' ? b.name + '（擊殺）' : b.name); }
@@ -6031,6 +6205,7 @@ function wake(s, now, rng){
     ? Math.max(0, Math.round((now.getTime() - s.sleepStartedAt) / 60000)) : 0;
   if (sleepMinutes > 0){ const L = ensureLifeStats(s);
     L.sleepCount++; L.sleepMinutesTotal += sleepMinutes;
+    countyStatAdd(s, 'sleeps', 1); // T-132
     L.lastSleepMinutes = sleepMinutes; }
   s.sleeping = false; s.sleepSettled = false; s.pendingSummary = null;
   s.restHpToday = 0; // T-114 喚醒清零小睡回血額度
@@ -6753,7 +6928,7 @@ const PetEngine = {
   foodProductionFactor, lootBonus, lootNeedWeight, rescueLoot, bagHasMedicine, pendingBlockReason, BLOCK_REASON_TEXT,
   addAffection, affectionStage, moodGainPct, noteConversation,
   feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES, REST_HP_DAILY_CAP, restDoneText, isResting,
-  cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice, ruoshuiView, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
+  cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice, ruoshuiView, MAIL_POSTCARD_COUNTIES, ensureCountyStats, ensureMailState, mailPostcardView, mailPostcardPayload, setMailConsent, markMailPostcard, noteMailPostcardAttempt, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, armorPct, mitigate, DIFFICULTY, COUNTY_FLOOR,
   difficultyOf, setDifficulty, enemyLevelFor, countyRouteProgress, BOSS_NAMES, bossKey, crystalId, bossState, bossLandmarkView, bossStatusView, startGiantBoss, bossSavedHp, shootDamageFor, maybeBossPending,
   recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
@@ -7083,7 +7258,7 @@ const STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew']; // T-135 已看集合入存檔/雲端
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent']; // T-135 已看集合入存檔/雲端
 const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
 // 解析前先掃括號深度（跳過字串內容）：超深直接拒，不讓 JSON.parse 爆堆疊。
 function jsonDepthOk(text, maxDepth){
@@ -7860,7 +8035,7 @@ const CLOUD_STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew']; // T-135 已看集合入存檔/雲端
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent']; // T-135 已看集合入存檔/雲端
 const MAX_SANITIZE_DEPTH = 32;
 // 2026-12-19 雲端同步修正：Firestore 不收「陣列裡的陣列」（如 checkin.days 8×5），
 // 整份存檔會被拒。上雲時把「陣列裡的陣列」改存成 {"0":…,"1":…,_arr:長度} 的表，
@@ -8036,6 +8211,7 @@ function createMockAdapter(){
     async signIn(){ user = { uid:'mock-uid-1', displayName:'模擬玩家', email:'mock@example.com' }; return user; },
     async signOut(){ user = null; },
     currentUser(){ return user; },
+    async getIdToken(){ return user ? 'mock-id-token' : ''; },
     async getDoc(uid, slot){ const d = docs.get(key(uid, slot)); return d ? JSON.parse(JSON.stringify(d)) : null; },
     async putDoc(uid, slot, doc, expectedRevision){
       const cur = docs.get(key(uid, slot));
@@ -8135,6 +8311,8 @@ function createFirebaseAdapter(config, importFn, opts){
     name:'firebase',
     async init(){ await init(); return user; },
     currentUser(){ return user; },
+    async getIdToken(){ await init(); const u = auth && auth.currentUser; // T-132 明信片寄信驗身分
+      return u && u.getIdToken ? await u.getIdToken() : ''; },
     authError(){ return lastAuthError; },
     lastLoginMethod(){ return lastLoginMethod; },
     redirectLoginResult(){ return redirectLoginResult; },
@@ -8421,7 +8599,9 @@ function createCloudSync(opts){
       return { ok:false, code:e.code || 'rescue-failed', msg:e.message || '救援碼登入失敗。' };
     }
   }
-  return { configured, enabled, user, status, enableAndSignIn, disable,
+  function getIdToken(){ return adapter && adapter.getIdToken
+    ? adapter.getIdToken() : Promise.resolve(''); } // T-132
+  return { configured, enabled, user, status, enableAndSignIn, disable, getIdToken,
     initExisting, syncNow, resolveConflict, getConflict, deleteCloud,
     createRescueCode, redeemRescue,
     setAdapter(a){ adapter = a; } }; // 測試注入 mock 用
@@ -9895,6 +10075,9 @@ function renderSettings(){
      act:'toggle-auto-depart',label:s.autoDepart?'開':'關'})
   +rowBtn({title:'難度',sub:'喪屍有多強，隨時可換',
      act:'cycle-difficulty',label:E.DIFFICULTY[E.difficultyOf(s)].label})
+  +rowBtn({title:'少波的明信片 email',sub:'安全屋 Lv6 時寄一封到登入信箱，一縣一封',
+     act:'mail-toggle',label:!s.mailConsent||!s.mailConsent.agreedAt?'未同意'
+       :s.mailConsent.enabled!==false?'開':'關'})
   +head('版本與更新')
   +rowBtn({title:'遊戲內容',sub:'線上自動更新，不用重新下載 App',
      act:'check-update',label:webBuildText()})
@@ -9911,6 +10094,7 @@ function renderSettings(){
   +'<p class="note">雲端同步和 iPhone 步數同步只傳遊戲紀錄和步數總數，不含名字或其他健康資料。</p>'
   +'<p class="note">天氣查的是少波所在的縣市，不是你的位置。</p>'
   +'<p class="note">使用統計只記遊戲裡做了什麼和手機類型；Google 會看出大概在哪個城市，並存一個 cookie。關掉就停止，cookie 也清掉。</p>'
+  +'<p class="note">少波的明信片 email 只寄到你的 Google 登入信箱，一縣一封、不寄廣告；信裡只有你在該縣的遊戲紀錄。上面開關隨時可關。</p>'
   +'<p class="note">刪紀錄：到「存檔」，每格都有「刪除」；雲端紀錄登入後刪。</p>'
   +'<p class="note">© 2026 鹿丸子，保留所有權利。</p>'
   +'</details>'
@@ -10640,7 +10824,7 @@ function checkinPanel(){
   openPanel('checkin','打卡',
     '<p class="note">少波路上拍的明信片（'+view.gotCount+'/40）。點卡片翻到背面看他寫的字。</p>'
    +view.counties.map(sec=>'<h3 style="margin:14px 0 4px">'+esc(sec.countyName)
-      +'（安全屋 Lv'+sec.houseLevel+'）</h3><div class="checkin-grid">'
+      +'（安全屋 Lv'+sec.houseLevel+'）</h3>'+mailCheckinHtml(sec)+'<div class="checkin-grid">'
       +sec.cards.map(card=>card.got
         ? '<button class="checkin-card'+(E.isNewSeen(s,'checkin',sec.county+':'+card.n)?' is-new':'')
           +'" data-act="checkin-flip" data-arg="'+sec.county+':'+card.n+'" aria-label="'+esc(card.place)+'">'
@@ -10655,7 +10839,124 @@ function checkinPanel(){
         : '<div class="checkin-card locked"><div class="checkin-photo">還沒拍到</div>'
           +'<span class="note">'+esc(sec.countyName)+'・'+esc(card.hint)+'</span></div>'
       ).join('')+'</div>').join(''));
+  retryMailPostcardPending(); // T-132 進打卡頁自動重試 pending（每 session 一次）
 }
+
+/* ===== T-132 Lv6 明信片寄 email（桃園先行）：同意卡／補寄／pending 重試 =====
+   收件只用 Google 登入信箱（伺服端以 ID token 為準，前端不送地址）；
+   endpoint 未填＝寄信未開通，狀態留 pending，開通後開遊戲/進打卡頁自動重試。 */
+const MAIL_POSTCARD_ENDPOINT = ''; // Leo 部署 Apps Script 後把 Web App URL 填這裡（推送前填）
+function mailEndpoint(){
+  try{ if(IS_LOCAL_DEV) return localStorage.getItem('ai-pet-mail-endpoint') || MAIL_POSTCARD_ENDPOINT; }catch(e){}
+  return MAIL_POSTCARD_ENDPOINT; }
+let mailSending = false; const mailAutoTried = {};
+function maskedEmail(email){
+  const t = String(email || ''); const at = t.indexOf('@');
+  if(at < 1) return '你的信箱';
+  return t.slice(0, Math.min(2, at)) + '•••' + t.slice(at); }
+function mailCheckinHtml(sec){ // 打卡頁桃園 Lv6 下方：舊玩家自按補寄入口（不自動群發）
+  if(sec.county !== 0 || sec.houseLevel < 6) return '';
+  const v = E.mailPostcardView(s, 0); const u = cloud.user();
+  let title, sub, label, act = 'mail-offer', reason = '';
+  if(v.state === 'sent'){ title = '桃園明信片已寄出';
+    sub = '第 ' + v.day + ' 天寄到你的 Google 登入信箱'; label = '已寄出';
+    reason = '一縣一封，已經寄過了'; }
+  else if(v.state === 'pending'){ title = '桃園明信片還沒寄出';
+    sub = mailEndpoint() ? '點我重寄到登入信箱' : '寄信準備中，開通後會補寄';
+    label = '重寄'; act = 'mail-send'; }
+  else { title = '寄桃園明信片到我的信箱';
+    sub = u && u.email ? '寄到 ' + maskedEmail(u.email)
+      : '登入 Google 後，寄到登入信箱';
+    label = '寄明信片'; }
+  return rowBtn({ title, sub, act, arg:0, label, reason }); }
+function mailPostcardOffer(county){
+  const v = E.mailPostcardView(s, county);
+  if(!v.eligible){ toast(v.countyName + '的安全屋修到 Lv6，少波就會拍明信片'); return; }
+  if(v.state === 'sent'){ openCard({ title:'明信片寄出了',
+    body:'桃園的明信片第 ' + v.day + ' 天就寄到你的信箱了。\n（沒收到先看垃圾郵件匣，寄件者是「顏少波」。）' }); return; }
+  const u = cloud.user();
+  if(v.consentAgreed && v.consentEnabled && u && u.email){ sendMailPostcard(county); return; }
+  const logged = !!(u && u.email);
+  openCard({ title:'少波拍了一張明信片',
+    body:'桃園的安全屋，修好了。\n他想把這張明信片寄到你的信箱，附一封信，寫你們在桃園待過的日子。\n'
+      + '之後每一縣修到 Lv6，都會寄一封。一縣一封，不寄廣告。\n'
+      + (logged ? '寄到：' + maskedEmail(u.email)
+                : '登入 Google 後，他可以把明信片寄到你的信箱（同時開啟雲端同步）。'),
+    actionsHtml:'<button class="choice-btn" data-act="'
+      + (logged ? 'mail-consent-send' : 'mail-login-send') + '" data-arg="' + county + '">'
+      + (logged ? '寄給我' : '登入並寄出') + '</button>'
+      + '<button class="choice-btn" data-act="mail-decline" data-arg="' + county + '">先不要</button>' }); }
+async function sendMailPostcard(county, opts){
+  opts = opts || {};
+  const v = E.mailPostcardView(s, county);
+  if(!v.eligible || v.state === 'sent') return;
+  if(!v.consentAgreed || !v.consentEnabled){ mailPostcardOffer(county); return; }
+  const u = cloud.user();
+  if(!u || !u.email){ mailPostcardOffer(county); return; }
+  if(mailSending) return;
+  if(!mailEndpoint()){ E.markMailPostcard(s, county, 'pending'); save();
+    if(!opts.quiet) openCard({ title:'明信片先收好',
+      body:'寄信還在準備中。開通後，少波會把桃園的明信片補寄到你的信箱，不用再按。' });
+    if(panelKind === 'checkin') checkinPanel();
+    render(); return; }
+  mailSending = true;
+  E.noteMailPostcardAttempt(s, county);
+  E.markMailPostcard(s, county, 'pending'); save();
+  try{
+    const idToken = await cloud.getIdToken();
+    if(!idToken) throw new Error('no-token');
+    const payload = E.mailPostcardPayload(s, county);
+    payload.idToken = idToken;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
+    let resp;
+    try{ resp = await fetch(mailEndpoint(), { method:'POST',
+      headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+      body:JSON.stringify(payload), signal:ctrl ? ctrl.signal : undefined }); }
+    finally{ if(timer) clearTimeout(timer); }
+    const data = await resp.json().catch(() => null);
+    if(resp.ok && data && data.ok
+        && (data.status === 'sent' || data.status === 'already-sent')){
+      E.markMailPostcard(s, county, 'sent'); save(); scheduleCloudSync('mail-postcard');
+      if(opts.quiet) toast('桃園明信片寄出了，去信箱看看');
+      else openCard({ title:'明信片寄出了',
+        body:'去信箱看看。——少波\n（沒收到先看垃圾郵件匣，寄件者是「顏少波」。）' });
+    } else {
+      E.markMailPostcard(s, county, 'pending'); save();
+      if(!opts.quiet) openCard({ title:'還沒寄出',
+        body:'明信片先收好，之後開遊戲或進打卡頁會再寄一次。' });
+    }
+  }catch(e){
+    E.markMailPostcard(s, county, 'pending'); save();
+    if(!opts.quiet) openCard({ title:'還沒寄出',
+      body:'明信片先收好，之後開遊戲或進打卡頁會再寄一次。' });
+  }
+  mailSending = false;
+  if(panelKind === 'checkin') checkinPanel();
+  render(); }
+async function mailLoginAndSend(county){
+  E.setMailConsent(s, true); E.markMailPostcard(s, county, 'pending'); save();
+  closeCard();
+  try{
+    const r = await cloud.enableAndSignIn();
+    if(r.redirecting){ toast('正在跳去 Google 登入…回來後到打卡頁按重寄'); return; }
+    if(r.ok){ doCloudSync('sign-in', true); await sendMailPostcard(county); }
+  }catch(e){
+    if(e && e.cancelled){ toast('先不登入，明信片收在打卡頁'); return; }
+    openCard({ title:'登入沒有完成',
+      body:'明信片先收好。之後到打卡頁按「重寄」，登入後就會寄出。' }); } }
+function retryMailPostcardPending(){ // pending 自動重試：每 session 一次、距上次嘗試 30 分鐘以上
+  const v = E.mailPostcardView(s, 0);
+  if(!v.eligible || v.state !== 'pending' || !v.consentAgreed || !v.consentEnabled) return;
+  const u = cloud.user();
+  if(!u || !u.email || !mailEndpoint() || mailAutoTried[0]) return;
+  if(v.lastAttemptAt && Date.now() - v.lastAttemptAt < 30 * 60 * 1000) return;
+  mailAutoTried[0] = true;
+  sendMailPostcard(0, { quiet:true }); }
+function maybeMailOfferAfterUpgrade(r){
+  if(r && r.ok && r.level >= 6 && r.county === 0)
+    setTimeout(() => mailPostcardOffer(0), 700); }
+
 /* ===== T-082 若水的消息：主線線索/留言/夢/明信片同一頁，未找到不洩標題 ===== */
 function ruoshuiPanel(){
   const view=E.ruoshuiView(s);
@@ -12343,6 +12644,21 @@ document.addEventListener('click',e=>{
       if(arg){ E.markSeen(s,'checkin',arg); save(); // T-135 翻開才消、外層同步扣
         btn.classList.remove('is-new');
         const t=btn.querySelector('.new-tag'); if(t) t.remove(); render(); } break;
+    case 'mail-offer': feedback('tap',btn); mailPostcardOffer(+arg||0); break;
+    case 'mail-send': feedback('tap',btn); sendMailPostcard(+arg||0); break;
+    case 'mail-consent-send': feedback('tap',btn);
+      E.setMailConsent(s,true); E.markMailPostcard(s,+arg||0,'pending'); save(); closeCard();
+      sendMailPostcard(+arg||0); break;
+    case 'mail-login-send': feedback('tap',btn); mailLoginAndSend(+arg||0); break;
+    case 'mail-decline': feedback('tap',btn);
+      E.markMailPostcard(s,+arg||0,'declined'); save(); closeCard();
+      toast('好，明信片收在打卡頁，想寄再按'); if(panelKind==='checkin') checkinPanel(); render(); break;
+    case 'mail-toggle': feedback('tap',btn);
+      if(!s.mailConsent||!s.mailConsent.agreedAt)
+        toast('安全屋修到 Lv6 時會問你，或到打卡頁按寄明信片');
+      else { E.setMailConsent(s, s.mailConsent.enabled===false); save(); renderSettings();
+        toast(s.mailConsent.enabled!==false?'明信片 email 開了':'明信片 email 關了，未寄的縣不會再寄'); }
+      break;
     case 'ruoshui-none': feedback('tap',btn); toast('還沒找到，往南走會找到的'); break;
     case 'ruoshui-open': { feedback('event',btn);
       E.markSeen(s,'ruoshui',arg); save(); render(); // T-135
@@ -12429,6 +12745,7 @@ document.addEventListener('click',e=>{
       if(done(r,'victory')){ houseBgSig=''; sleepSceneStage=''; closePanel(); showView('home');
         queueHomeAnim('houseup',{msg:r.msg}); }
       else refreshPanel();
+      maybeMailOfferAfterUpgrade(r); // T-132 桃園 Lv6 同步寄明信片
       render(); break; }
     case 'house-upgrade': { const r=E.renovateHouse(s,Math.random);
       if(r.ok) track('safehouse_upgrade',{upgrade_id:'upgrade',
@@ -12436,6 +12753,7 @@ document.addEventListener('click',e=>{
       if(done(r,'victory')){ closePanel(); showView('home');
         queueHomeAnim('houseup',{msg:r.msg}); }
       else refreshPanel();
+      maybeMailOfferAfterUpgrade(r); // T-132
       render(); break; }
     case 'cat-feed-open': feedback('tap',btn); catFeedPanel(arg); break;
     case 'cat-feed': { const [cid,iid]=arg.split(':');
@@ -12800,7 +13118,7 @@ if(window.NativeBridge&&NativeBridge.isNative()){
   if(saveErrorMsg) setTimeout(()=>toast(saveErrorMsg),1200);
   cloud.initExisting().then((st)=>{ syncAnalyticsContext();
     if(st&&st.redirectLogin) track('cloud_login',{result:st.redirectLogin,method:'google_redirect'}); // T-124① 跳轉回來補送
-    if(cloud.enabled()&&cloud.user()) doCloudSync('open',false);
+    if(cloud.enabled()&&cloud.user()){ doCloudSync('open',false); retryMailPostcardPending(); } // T-132 開遊戲重試 pending
     else if(cloud.enabled()&&!cloud.user()){
       cloudMsg=(st&&st.authError)?('Google 登入沒有完成：'+cloudErrText(st.authError))
         :'雲端同步已開啟但還沒登入，請到選單「存檔與備份」下方用 Google 登入。';
