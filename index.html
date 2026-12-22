@@ -641,6 +641,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .menu-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .dock-btn,#quickbar button,.actions button,.grid2 button,.menu-grid button,.menu-bottom button,.ex-sub-actions button,.chip .dir,.chip .nm,.chip .st,.row button,.sv-main,.sv-plain,.diary-nav button{word-break:keep-all}
 .dock-btn,#quickbar button,.menu-grid button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu-grid button small,.menu-bottom button small{white-space:pre-line;overflow-wrap:anywhere;line-height:1.3} /* T-139 副標不裁切 */
 #copyright{word-break:keep-all}
 @media (max-width:340px){#quickbar{gap:5px;padding-left:8px;padding-right:8px}#quickbar button{padding-left:0;padding-right:0}}
 @media (max-width:480px){#topbar{gap:4px;padding-left:7px;padding-right:7px}#day-pill{padding:2px 7px}.pill{padding:3px 7px}.pill .dot{margin-right:4px}#subbar{gap:5px;padding-left:8px;padding-right:8px}#dots{gap:6px}#routebar{gap:5px;padding-left:8px;padding-right:8px}}
@@ -5068,7 +5069,7 @@ function handleCell(s, cell, rng){
   if (cell.kind === 'horde'){ s.pendingHorde = true;
     return { kind:'horde', msg:'屍潮逼近！迎擊還是逃跑？' }; }
   if (cell.kind === 'hordeOffer'){ s.pendingHordeOffer = true;
-    return { kind:'hordeOffer', msg:'遠處傳來屍潮的動靜，迎擊還是繞開？' }; }
+    return { kind:'hordeOffer', msg:'遠處有屍潮的動靜。打，還是繞開？' }; }
   if (cell.kind === 'loot'){
     const drops = [];
     const first = rollLoot(s, s.depth, rng);
@@ -5429,7 +5430,7 @@ function zombieEncounter(s, zombieType, rng){
     const boss = maybeBossPending(s, rng);
     if (boss){ s.pendingElite = boss;
       return { kind:'elite', boss:true, enemyName:BOSS_NAMES[boss.bossCounty][0],
-        msg:'屍王出現：'+BOSS_NAMES[boss.bossCounty][0]+'！迎擊還是繞開？' }; } }
+        msg:'屍王來了：'+BOSS_NAMES[boss.bossCounty][0]+'！打，還是繞開？' }; } }
   const human = humanEnemy(node);
   if (human && !npcFled(s, human.index) && chance(rng, 0.12)){
     s.pendingHuman = makeHumanPending(human, node);
@@ -5444,14 +5445,14 @@ function zombieEncounter(s, zombieType, rng){
     const type = enemyBaseType(picked);
     if (type === 3 && s.pendingEventId < 0){
       s.pendingElite = { type:3, localIndex:picked.index };
-      return { kind:'elite', enemyName:picked.name, msg:'菁英出現：'+picked.name+'！迎擊方式？' };
+      return { kind:'elite', enemyName:picked.name, msg:'菁英來了：'+picked.name+'！怎麼打？' };
     }
     const battle = startBattle(s, rng, { type, localIndex:picked.index, source:'explore' });
     return { kind:'battle', battle, msg:'遭遇 '+picked.name+'！' };
   }
   if (zombieType === 3 && s.pendingEventId < 0){
     s.pendingElite = { type:3, localIndex:-1 };
-    return { kind:'elite', msg:'菁英喪屍出現！迎擊方式？' };
+    return { kind:'elite', msg:'菁英喪屍來了！怎麼打？' };
   }
   const battle = startBattle(s, rng, { type:zombieType, source:'explore' });
   return { kind:'battle', battle, msg:'遭遇喪屍！' };
@@ -9956,7 +9957,7 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
   const restWhy=s.sleeping?'睡著了':s.exploring?'回家才能休息':'';
   const healMed=E.bagList(s).find(i=>i.cat==='medical'&&i.usable);
   const healWhy=resting?'休息中':s.sleeping?'睡著了':s.exploring?'回家才能治療'
-    :(s.injured||s.hp<E.maxHp(s))?(healMed?'':'背包裡沒有藥'):'沒傷沒病，不用治療';
+    :(s.injured||s.hp<E.maxHp(s))?(healMed?'':'背包裡沒有藥'):'沒傷，不用治療';
   const cleanWhy=resting?'休息中':s.sleeping?'睡著了':s.exploring?'回家才能打掃':'';
   const outWhy=resting?'休息中':s.sleeping?'睡著了':s.exploring?'已經在探索中':'';
   const restCellWhy=resting?'休息中':''; // 料理/貓/市集/車庫/安全屋等互動格
@@ -9990,14 +9991,14 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
      +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、'):'',restCellWhy,false,nc.cats)
      +cell('open-market','市集','',restCellWhy,false,nc.market)
      +cell('open-giant','屍王',(()=>{const v=E.bossStatusView(s)[E.cityIndex(s)];
-       return '重擊'+(v.heavyRepelled?'已擊退':'未擊退')+'・巨體'+(v.giantDefeated?'已擊殺':(v.giantSavedHp?'剩血 '+v.giantSavedHp:'未擊殺'));})(),restCellWhy,false,nc.giant)
+       return '重擊'+(v.heavyRepelled?'已打退':'還沒退')+'\n巨體'+(v.giantDefeated?'已殺掉':(v.giantSavedHp?'剩血 '+v.giantSavedHp:'還沒殺'));})() /* T-139 兩行副標防跑版 */,restCellWhy,false,nc.giant)
      +cell('open-car','車庫',E.carColorReady(s)?'車色可兌換！':'',restCellWhy,E.carColorReady(s),nc.car)
      +((window.NativeBridge&&NativeBridge.isNative())||/android/i.test(navigator.userAgent||'')
        ? cell('open-health','步數同步','沒開遊戲走的也算','') : ''))
    +group('東西',
       cell('open-bag','背包','', '',false,nc.bag)
      +cell('open-equip','裝備','', '',false,nc.equip)
-     +cell('open-house','安全屋',E.houseUpgradeReady(s)?E.routeInfo(s).county+' Lv'+E.houseInfo(s).level+'・可整修！':E.routeInfo(s).county+' Lv'+E.houseInfo(s).level,restCellWhy,E.houseUpgradeReady(s),nc.house))
+     +cell('open-house','安全屋',E.houseUpgradeReady(s)?E.routeInfo(s).county+' Lv'+E.houseInfo(s).level+'・可整修':E.routeInfo(s).county+' Lv'+E.houseInfo(s).level,restCellWhy,E.houseUpgradeReady(s),nc.house))
    +group('紀錄',
       cell('open-letters','書信',unread?unread+' 封未讀':'','',false,nc.letters)
      +cell('open-ruoshui','若水','線索 '+E.ruoshuiView(s).clueGot+'/8','',false,nc.ruoshui)
@@ -10280,11 +10281,11 @@ function savesPanel(){
   // T-136 v2 屍王紀錄：重擊=擊退、巨體=擊殺，晶核判定直接看得到
   html+='<h4 class="sv-h">屍王紀錄<span class="sv-sub">晶核判定看這裡</span></h4>'
     +E.bossStatusView(s).map(v=>'<div class="row"><div class="grow"><b>'+esc(v.countyName)+'</b></div><div>'
-      +'重擊型 '+(v.heavyRepelled?'已擊退':'未擊退')
-      +'・巨體型 '+(v.giantDefeated?'已擊殺':(v.giantSavedHp?'剩血 '+v.giantSavedHp:'未擊殺'))
-      +'・'+(v.crystalCount>0?'晶核×'+v.crystalCount:'無晶核')+'</div></div>').join('')
-    +'<p class="sv-tip">晶核判定：擊殺該縣巨體型屍王才給一顆、也才保留；'
-    +'重擊型打贏只是擊退（不給晶核），巨體還沒擊殺卻持有晶核，載入／匯入／雲端還原時會回收。</p>';
+      +'重擊型 '+(v.heavyRepelled?'已打退':'還沒退')
+      +'・巨體型 '+(v.giantDefeated?'已殺掉':(v.giantSavedHp?'剩血 '+v.giantSavedHp:'還沒殺'))
+      +'・'+(v.crystalCount>0?'晶核×'+v.crystalCount:'沒晶核')+'</div></div>').join('')
+    +'<p class="sv-tip">晶核怎麼算：殺掉該縣巨體屍王才給一顆，晶核才不會被回收。'
+    +'重擊型打贏只是趕走牠，不給晶核；巨體還沒擊殺就持有晶核，載入／匯入／雲端還原時會回收。</p>' /* T-139 口語化 */;
   const remind=store.shouldRemindBackup(new Date());
   html+='<h4 class="sv-h">備份檔<span class="sv-sub'+(remind?' warn':'')+'">'+esc(lastBackupText())+'</span></h4>'
     +'<div class="sv-acts"><button class="sv-main" data-act="export-file">匯出備份檔</button>'
@@ -11296,9 +11297,9 @@ function showElite(r){
   const elv=E.enemyLevelFor(s,E.cityIndex(s));
   const savedHp=isBoss?E.bossSavedHp(s,s.pendingElite.bossCounty,s.pendingElite.bossKind):0;
   save(); openCard({mustChoose:true,title:isBoss?'屍王出現！':'菁英出現！',
-    body:((r&&r.msg)||'菁英喪屍擋在前面。怎麼迎擊？')+'（Lv'+elv+'）'
+    body:((r&&r.msg)||'菁英喪屍擋在前面。怎麼打？')+'（Lv'+elv+'）'
       +(savedHp?'上次打到剩 '+savedHp+' 血，牠不會回血。':'')
-      +(isBoss?'重擊型可用射擊迎擊（近身戰中每場一次，傷害會扣牠的血），也可撤退補給後再戰。打贏只是擊退牠（還會再來），不給晶核；晶核要擊殺巨體型屍王才有。':''),
+      +(isBoss?'這隻可以用射擊打，近身戰每場只能射一次，射中會扣牠的血。打不過可以先撤退，補給後再來。打贏只是趕走牠，牠還會再來，不會給晶核。晶核要殺掉巨體屍王才有。':''), /* T-139 口語化 */
     img:A('assets/scenes/zombie3.png'),
     actionsHtml:btn('elite-melee','近身戰鬥')+(isBoss?btn('elite-bypass','繞開'):btn('elite-shoot','射擊迎擊'))
       +'<button class="plain-wide" data-act="choice-dismiss">先放著</button>'});
@@ -11308,7 +11309,7 @@ function showHordeChoice(kind){
   track('zombie_wave_start',{wave_level:E.cityIndex(s)+1});
   const offer=kind==='hordeOffer'||s.pendingHordeOffer;
   save(); openCard({mustChoose:true,title:'屍潮逼近！',img:A('assets/scenes/zombie3.png'),
-    body:offer?'遠處傳來屍潮的動靜。迎擊，還是繞開？':'一整群往這邊來了。射擊迎擊，還是搖晃逃跑？',
+    body:offer?'遠處有屍潮的動靜。打，還是繞開？':'一整群往這邊來了。用射擊打，還是搖晃著逃？',
     actionsHtml:'<button class="choice-btn" data-act="horde-shoot">射擊迎擊</button>'
       +'<button class="choice-btn" data-act="horde-escape">搖晃逃跑</button>'
       +'<button class="choice-btn'+(offer?'':' grey')+'" data-act="horde-dodge"'
@@ -11345,7 +11346,7 @@ function renderBattle(){
   setGrey($('btn-atk'),'攻擊',miss>0?'步數不足，再走走':'');
   setGrey($('btn-ability'),'潛變體質',b.abilityUsed?'這場已經用過能力了':'');
   $('btn-flee').textContent=b.bossKind==='giant'?'撤退':'逃跑';
-  setGrey($('btn-bt-shoot'),'射擊迎擊',b.bossKind==='giant'?'巨體屍王不能用射擊模式，只能近身打':b.shootUsed?'本場已射擊過':''); /* T-136 v2 巨體禁射擊 */
+  setGrey($('btn-bt-shoot'),'射擊迎擊',b.bossKind==='giant'?'這隻不能射擊，只能近身打':b.shootUsed?'本場已射擊過':''); /* T-136 v2 巨體禁射擊 */
 }
 function battleEnd(r){
   if(r.win||r.lose||r.fled) track('battle_end',{enemy_type:battleEnemyType||'unknown',
@@ -12628,7 +12629,7 @@ $('btn-ability').onclick=function(){ if(this.dataset.reason&&s.battle&&s.battle.
 $('btn-bt-item').onclick=()=>{ feedback('tap'); battleItemPanel(); };
 $('btn-bt-shoot').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny',this); return; }
   const g=E.startShooting(s,'generic',Math.random);
-  if(!g){ toast(s.battle&&s.battle.bossKind==='giant'?'巨體屍王不能用射擊模式，只能近身打':'本場已射擊迎擊過，近身或撤退補給後再戰'); feedback('deny'); return; }
+  if(!g){ toast(s.battle&&s.battle.bossKind==='giant'?'這隻不能射擊，只能近身打':'本場已經射過了。近身打，或先撤退補給再來'); feedback('deny'); return; }
   save(); startShootView(g); };
 $('btn-flee').onclick=()=>{ const r=E.battleFlee(s,Math.random);
   if(!r.ok){ toast(r.reason); feedback('deny'); return; }
@@ -12974,12 +12975,12 @@ document.addEventListener('click',e=>{
       E.markSeen(s,'giant',v.county); save(); render(); // T-135
       const bs=E.bossStatusView(s)[v.county];
       openCard({title:'屍王：'+v.name,img:A('assets/scenes/zombie3.png'),
-        body:v.landmark+'盤踞著一隻巨體型屍王（Lv'+v.level+'）。'+(v.defeated?'已經擊殺了。':(v.savedHp?'上次打到剩 '+v.savedHp+' 血，牠不會回血。':'血很厚，可以分好幾次打，隨時撤退回家補給再來，牠不會回血。'))
-        +'巨體型不能用射擊模式，只能近身慢慢打；擊殺才給屍王晶核。'
-        +'本縣重擊型（'+bs.heavyName+'）：'+(bs.heavyRepelled?'已擊退（打贏只是擊退，牠還會再來，不給晶核）。':'還沒擊退（可用射擊迎擊，打贏是擊退、不給晶核）。')
+        body:v.landmark+'有一隻巨體屍王（Lv'+v.level+'）。'+(v.defeated?'已經殺掉了。':(v.savedHp?'上次打到剩 '+v.savedHp+' 血。牠不會回血，可以分次打。':'血很厚。可以分幾次打，打不過可以先回安全屋補給，牠不會回血。'))
+        +'這隻不能用射擊，只能近身打。殺掉才有屍王晶核。'
+        +'重擊型那隻（'+bs.heavyName+'）'+(bs.heavyRepelled?'已經打退了。打贏只是趕走牠，牠還會再來，也不會給晶核。':'還沒打退。可以用射擊打；打贏只是趕走牠，不會給晶核。')
         +(bs.crystalCount>0
-          ? bs.crystalName+'持有 ×'+bs.crystalCount+(bs.crystalKept?'（已擊殺巨體，晶核保留）。':'（巨體還沒擊殺，載入時會回收）。')
-          : bs.crystalName+'還沒拿到（擊殺巨體才給一顆）。'),
+          ? '目前持有'+bs.crystalName+'×'+bs.crystalCount+'。'+(bs.crystalKept?'巨體已擊殺，晶核不會被回收。':'巨體還沒擊殺，下次載入時晶核會被回收。')
+          : bs.crystalName+'還沒拿到。殺掉巨體才有一顆。'), /* T-139 口語化 */
         actionsHtml:v.defeated?'<button class="choice-btn" data-act="card-ok">知道了</button>'
           :'<button class="choice-btn" data-act="giant-fight">迎擊</button><button class="choice-btn" data-act="card-ok">先離開</button>',
         onClose:()=>{ if(panelKind==='menu') menuPanel(); render(); }}); break; } // T-135重開
