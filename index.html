@@ -1514,43 +1514,43 @@ function lifeStatsView(s){
 const ACHIEVEMENT_DEFS = [
   { id:"taoyuan_home", county:"桃園", group:"local", title:"桃園的家", how:"把桃園的安全屋修到 Lv6（拿到大溪陀螺）" },
   { id:"taoyuan_postcards", county:"桃園", group:"local", title:"桃園明信片", how:"收齊 4 張景點照：青埔高鐵站、大溪老街、桃園忠烈祠、小烏來天空步道" },
-  { id:"taoyuan_heavy", county:"桃園", group:"local", title:"擊退停機坪重錘屍", how:"在桃園打倒重擊型屍王" },
-  { id:"taoyuan_giant", county:"桃園", group:"local", title:"擊退青埔月台巨屍", how:"在桃園打倒巨體型屍王" },
+  { id:"taoyuan_heavy", county:"桃園", group:"local", title:"擊退停機坪重錘屍", how:"在桃園擊退重擊型屍王" },
+  { id:"taoyuan_giant", county:"桃園", group:"local", title:"擊殺青埔月台巨屍", how:"在桃園擊殺巨體型屍王" },
   { id:"taoyuan_taste", county:"桃園", group:"local", title:"豆干滷味", how:"煮一次桃園在地料理「豆干滷味」" },
   { id:"hsinchu_home", county:"新竹", group:"local", title:"新竹的家", how:"把新竹的安全屋修到 Lv6（拿到迎曦門模型）" },
   { id:"hsinchu_postcards", county:"新竹", group:"local", title:"新竹明信片", how:"收齊 4 張景點照：國定古蹟-竹塹城東門 迎曦門、南寮漁港、北埔老街、六福村主題樂園" },
-  { id:"hsinchu_heavy", county:"新竹", group:"local", title:"擊退九降風重錘屍", how:"在新竹打倒重擊型屍王" },
-  { id:"hsinchu_giant", county:"新竹", group:"local", title:"擊退迎曦門巨屍", how:"在新竹打倒巨體型屍王" },
+  { id:"hsinchu_heavy", county:"新竹", group:"local", title:"擊退九降風重錘屍", how:"在新竹擊退重擊型屍王" },
+  { id:"hsinchu_giant", county:"新竹", group:"local", title:"擊殺迎曦門巨屍", how:"在新竹擊殺巨體型屍王" },
   { id:"hsinchu_taste", county:"新竹", group:"local", title:"米粉大餐", how:"煮一次新竹在地料理「米粉大餐」" },
   { id:"miaoli_home", county:"苗栗", group:"local", title:"苗栗的家", how:"把苗栗的安全屋修到 Lv6（拿到龍騰斷橋小木雕）" },
   { id:"miaoli_postcards", county:"苗栗", group:"local", title:"苗栗明信片", how:"收齊 4 張景點照：後龍好望角、通霄神社、明德水庫吊橋、龍騰斷橋" },
-  { id:"miaoli_heavy", county:"苗栗", group:"local", title:"擊退斷橋重錘屍", how:"在苗栗打倒重擊型屍王" },
-  { id:"miaoli_giant", county:"苗栗", group:"local", title:"擊退好望角巨屍", how:"在苗栗打倒巨體型屍王" },
+  { id:"miaoli_heavy", county:"苗栗", group:"local", title:"擊退斷橋重錘屍", how:"在苗栗擊退重擊型屍王" },
+  { id:"miaoli_giant", county:"苗栗", group:"local", title:"擊殺好望角巨屍", how:"在苗栗擊殺巨體型屍王" },
   { id:"miaoli_taste", county:"苗栗", group:"local", title:"粄條湯", how:"煮一次苗栗在地料理「粄條湯」" },
   { id:"taichung_home", county:"台中", group:"local", title:"台中的家", how:"把台中的安全屋修到 Lv6（拿到湖心亭小模型）" },
   { id:"taichung_postcards", county:"台中", group:"local", title:"台中明信片", how:"收齊 4 張景點照：國家歌劇院、宮原眼科、彩虹眷村、高美濕地" },
-  { id:"taichung_heavy", county:"台中", group:"local", title:"擊退綠川重錘屍", how:"在台中打倒重擊型屍王" },
-  { id:"taichung_giant", county:"台中", group:"local", title:"擊退歌劇院巨屍", how:"在台中打倒巨體型屍王" },
+  { id:"taichung_heavy", county:"台中", group:"local", title:"擊退綠川重錘屍", how:"在台中擊退重擊型屍王" },
+  { id:"taichung_giant", county:"台中", group:"local", title:"擊殺歌劇院巨屍", how:"在台中擊殺巨體型屍王" },
   { id:"taichung_taste", county:"台中", group:"local", title:"太陽餅茶點", how:"煮一次台中在地料理「太陽餅茶點」" },
   { id:"changhua_home", county:"彰化", group:"local", title:"彰化的家", how:"把彰化的安全屋修到 Lv6（拿到田尾乾燥花束）" },
   { id:"changhua_postcards", county:"彰化", group:"local", title:"彰化明信片", how:"收齊 4 張景點照：八卦山天空步道、彰化孔廟、鹿港龍山寺、王功燈塔" },
-  { id:"changhua_heavy", county:"彰化", group:"local", title:"擊退鹿港重錘屍", how:"在彰化打倒重擊型屍王" },
-  { id:"changhua_giant", county:"彰化", group:"local", title:"擊退八卦山巨屍", how:"在彰化打倒巨體型屍王" },
+  { id:"changhua_heavy", county:"彰化", group:"local", title:"擊退鹿港重錘屍", how:"在彰化擊退重擊型屍王" },
+  { id:"changhua_giant", county:"彰化", group:"local", title:"擊殺八卦山巨屍", how:"在彰化擊殺巨體型屍王" },
   { id:"changhua_taste", county:"彰化", group:"local", title:"肉圓大餐", how:"煮一次彰化在地料理「肉圓大餐」" },
   { id:"yunlin_home", county:"雲林", group:"local", title:"雲林的家", how:"把雲林的安全屋修到 Lv6（拿到虎尾布袋戲偶）" },
   { id:"yunlin_postcards", county:"雲林", group:"local", title:"雲林明信片", how:"收齊 4 張景點照：西螺大橋、虎尾糖廠鐵橋、劍湖山、古坑綠色隧道" },
-  { id:"yunlin_heavy", county:"雲林", group:"local", title:"擊退蔗田重錘屍", how:"在雲林打倒重擊型屍王" },
-  { id:"yunlin_giant", county:"雲林", group:"local", title:"擊退西螺大橋巨屍", how:"在雲林打倒巨體型屍王" },
+  { id:"yunlin_heavy", county:"雲林", group:"local", title:"擊退蔗田重錘屍", how:"在雲林擊退重擊型屍王" },
+  { id:"yunlin_giant", county:"雲林", group:"local", title:"擊殺西螺大橋巨屍", how:"在雲林擊殺巨體型屍王" },
   { id:"yunlin_taste", county:"雲林", group:"local", title:"花生湯", how:"煮一次雲林在地料理「花生湯」" },
   { id:"chiayi_home", county:"嘉義", group:"local", title:"嘉義的家", how:"把嘉義的安全屋修到 Lv6（拿到檜木精油皂）" },
   { id:"chiayi_postcards", county:"嘉義", group:"local", title:"嘉義明信片", how:"收齊 4 張景點照：民雄劉家古厝、蘭潭、阿里山神木、北回歸線標誌" },
-  { id:"chiayi_heavy", county:"嘉義", group:"local", title:"擊退阿里山重錘屍", how:"在嘉義打倒重擊型屍王" },
-  { id:"chiayi_giant", county:"嘉義", group:"local", title:"擊退民雄古厝巨屍", how:"在嘉義打倒巨體型屍王" },
+  { id:"chiayi_heavy", county:"嘉義", group:"local", title:"擊退阿里山重錘屍", how:"在嘉義擊退重擊型屍王" },
+  { id:"chiayi_giant", county:"嘉義", group:"local", title:"擊殺民雄古厝巨屍", how:"在嘉義擊殺巨體型屍王" },
   { id:"chiayi_taste", county:"嘉義", group:"local", title:"火雞肉飯大餐", how:"煮一次嘉義在地料理「火雞肉飯大餐」" },
   { id:"tainan_home", county:"台南", group:"local", title:"台南的家", how:"把台南的安全屋修到 Lv6（拿到劍獅木牌）" },
   { id:"tainan_postcards", county:"台南", group:"local", title:"台南明信片", how:"收齊 4 張景點照：井仔腳瓦盤鹽田、四草綠色隧道、林百貨、奇美博物館" },
-  { id:"tainan_heavy", county:"台南", group:"local", title:"擊退安平重錘屍", how:"在台南打倒重擊型屍王" },
-  { id:"tainan_giant", county:"台南", group:"local", title:"擊退井仔腳巨屍", how:"在台南打倒巨體型屍王" },
+  { id:"tainan_heavy", county:"台南", group:"local", title:"擊退安平重錘屍", how:"在台南擊退重擊型屍王" },
+  { id:"tainan_giant", county:"台南", group:"local", title:"擊殺井仔腳巨屍", how:"在台南擊殺巨體型屍王" },
   { id:"tainan_taste", county:"台南", group:"local", title:"牛肉湯大餐", how:"煮一次台南在地料理「牛肉湯大餐」" },
   { id:"all_homes", county:"", group:"journey", title:"8縣都有家", how:"每個縣市的安全屋都修到 Lv6" },
   { id:"all_postcards", county:"", group:"journey", title:"40 張明信片", how:"收齊全部打卡照（含每縣在家那張）" },
@@ -1559,7 +1559,7 @@ const ACHIEVEMENT_DEFS = [
   { id:"epilogue", county:"", group:"journey", title:"安平重逢", how:"看到結局 B 的後日談" },
   { id:"three_cats", county:"", group:"journey", title:"三貓同居", how:"QQ、Dora、Mina 都入隊" },
   { id:"all_letters", county:"", group:"journey", title:"信都讀完了", how:"收齊路上所有書信" },
-  { id:"all_bosses", county:"", group:"journey", title:"屍王都倒了", how:"16 隻屍王都打倒過" }
+  { id:"all_bosses", county:"", group:"journey", title:"屍王都倒了", how:"八縣重擊都擊退、巨體都擊殺" }
 ];
 function achievementsView(s){
   const CITY_ID = ['taoyuan','hsinchu','miaoli','taichung','changhua','yunlin','chiayi','tainan'];
@@ -2057,7 +2057,7 @@ function newState(now){
     pendingEventId:-1, pendingEventScene:'', pendingEventBattle:-1,
     pendingStall:-1, pendingHuman:null, pendingElite:null,
     difficulty:'standard', // T-084 難度設定：easy/standard/hard，預設標準
-    boss:{ defeated:{}, giantHp:{}, heavySeen:{} }, // T-084 boss 首殺＋巨體剩血＋重擊型每縣首次出現（跨遭遇存檔）
+    boss:{ defeated:{}, giantHp:{}, heavySeen:{}, bossHp:{} }, // T-084/T-136 boss 首殺＋兩型剩血/上限（跨遭遇存檔）
     pendingHorde:false, pendingHordeOffer:false, battle:null, battleReturnExploring:false,
     lastEventId:-1, catGapCells:0, catJoinedPending:-1, npcFledMask:0, npcFledPending:-1,
     dispatch:null, dispatchReport:null,
@@ -2411,26 +2411,37 @@ function migrate(raw, now){
       if (isPlainObj(o)) for (const k of Object.keys(o))
         if (/^[0-7]:(heavy|giant)$/.test(k)) out[k] = o[k];
       return out; };
-    s.boss = { defeated:{}, giantHp:{}, heavySeen:{} };
+    s.boss = { defeated:{}, giantHp:{}, heavySeen:{}, bossHp:{} };
     for (const k of Object.keys(clean(b.defeated))) s.boss.defeated[k] = true;
     if (isPlainObj(b.heavySeen)) for (const k of Object.keys(b.heavySeen))
       if (/^[0-7]$/.test(k)) s.boss.heavySeen[k] = true;
     for (const k of Object.keys(clean(b.giantHp))){
       const v = Math.floor(finNum(b.giantHp[k]) || 0);
-      if (v > 0) s.boss.giantHp[k] = v; } }
-  // T-127 v2 誤發晶核回收（Leo 12/22 裁定回收、不保留）：該縣屍王（重擊/巨體）
-  // 都未擊殺卻持有該縣晶核 195-202 者，載入/匯入/雲端還原時回收移除；
-  // 已擊殺任一隻者保留。回收寫玩家提示（toast 顯示一次）＋ log 紀錄，不默默消失；
-  // 回收後打倒該縣第一隻屍王照常給一顆（defeated 未動）。
+      if (v > 0) s.boss.giantHp[k] = v; }
+    // T-136 兩型屍王剩血/上限/攻/等級；舊檔只有 giantHp 時種子帶入（上限未知=0，
+    // 開戰時以當次生成上限補齊後固定，之後不再重擲）。
+    if (isPlainObj(b.bossHp)) for (const k of Object.keys(clean(b.bossHp))){
+      const e = b.bossHp[k]; if (!isPlainObj(e)) continue;
+      const hp = Math.floor(finNum(e.hp) || 0);
+      let mx = Math.floor(finNum(e.maxHp) || 0);
+      if (mx > 0 && mx < hp) mx = hp;
+      if (hp > 0) s.boss.bossHp[k] = { hp, maxHp:mx,
+        atk:Math.max(0, Math.floor(finNum(e.atk) || 0)),
+        level:Math.max(0, Math.floor(finNum(e.level) || 0)) }; }
+    for (const k of Object.keys(s.boss.giantHp))
+      if (!s.boss.bossHp[k]) s.boss.bossHp[k] = { hp:s.boss.giantHp[k], maxHp:0, atk:0, level:0 }; }
+  // T-127 v4 晶核回收（Leo 12/22 16:11 定案「巨體才給」）：未擊殺該縣巨體型
+  // 屍王卻持有該縣晶核 195-202 者（重擊型已擊退不保護），載入/匯入/雲端
+  // 還原時回收移除；已擊殺巨體者保留。回收寫提示＋log，不默默消失。
   { const recalled = [];
     for (let c = 0; c < 8; c++){ const id = 195 + c;
-      if (s.bag[id] > 0 && !s.boss.defeated[c + ':heavy'] && !s.boss.defeated[c + ':giant']){
+      if (s.bag[id] > 0 && !s.boss.defeated[c + ':giant']){
         recalled.push(itemName(id) + (s.bag[id] > 1 ? '×' + s.bag[id] : ''));
         delete s.bag[id]; } }
     const prevNotice = typeof s.crystalRecallNotice === 'string' ? s.crystalRecallNotice : '';
     if (recalled.length){
       const msg = '晶核回收：' + recalled.join('、') +
-        '是舊版誤發的，還沒打倒該縣屍王先收回；打倒後會正常掉落。';
+        '還沒打倒該縣巨體型屍王，先收回；擊殺巨體後會正常掉落。';
       s.crystalRecallNotice = prevNotice ? prevNotice + ' ' + msg : msg;
       if (!Array.isArray(s.log)) s.log = [];
       s.log.push(msg);
@@ -3159,7 +3170,7 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
   const rb = restBlock(s); if (rb) return rb;
   const d = ITEM_DEFS[itemId];
   if (!d) return { ok:false, reason:'沒有這個物品' };
-  if (s.exploring && !s.battle) return { ok:false, reason:'回家才能用' };
+  if (s.exploring) return { ok:false, reason:'回家才能用（戰鬥中用「用藥／吃東西」）' }; // T-136
   if (bagCount(s,itemId) <= 0) return { ok:false, reason:'背包裡沒有' };
   if (d.cat === 'kCatFood') return { ok:false, reason:'貓食，少波不吃' };
   if (d.cat === 'kFood'){
@@ -3183,10 +3194,11 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
   if (d.cat === 'kMedical' || d.cat === 'kMedicine'){ // T-109 兩類同結算
     if (s.hp >= maxHp(s) && !s.injured) return { ok:false, reason:'沒傷沒病，不用藥' };
     bagRemove(s,itemId,1);
-    s.hp = Math.min(maxHp(s), s.hp + d.power);
+    const hpGain = Math.min(d.power, Math.max(0, maxHp(s) - s.hp)); // T-136 顯示實際回復
+    s.hp += hpGain;
     if (d.aux === 1) s.injured = false;
     addAffection(s,'care',1); ensureDayLog(s).medicine++;
-    return { ok:true, msg:'用了'+d.name+' x1，HP +'+d.power };
+    return { ok:true, msg:'用了'+d.name+' x1，HP +'+hpGain, hpGain };
   }
   return { ok:false, reason:'這個不能直接用' };
 }
@@ -5362,10 +5374,25 @@ function mitigate(s, n){ return n > 0 ? Math.max(1, Math.round(n * (100 - armorP
 const BOSS_NAMES = [['停機坪重錘屍','青埔月台巨屍'],['九降風重錘屍','迎曦門巨屍'],['斷橋重錘屍','好望角巨屍'],['綠川重錘屍','歌劇院巨屍'],['鹿港重錘屍','八卦山巨屍'],['蔗田重錘屍','西螺大橋巨屍'],['阿里山重錘屍','民雄古厝巨屍'],['安平重錘屍','井仔腳巨屍']];
 function bossKey(county, kind){ return county + ':' + kind; } // kind: heavy|giant
 function crystalId(county){ return 195 + county; }
-function bossState(s){ if (!isPlainObj(s.boss)) s.boss = { defeated:{}, giantHp:{}, heavySeen:{} };
+function bossState(s){ if (!isPlainObj(s.boss)) s.boss = { defeated:{}, giantHp:{}, heavySeen:{}, bossHp:{} };
   if (!isPlainObj(s.boss.defeated)) s.boss.defeated = {};
   if (!isPlainObj(s.boss.giantHp)) s.boss.giantHp = {};
-  if (!isPlainObj(s.boss.heavySeen)) s.boss.heavySeen = {}; return s.boss; }
+  if (!isPlainObj(s.boss.heavySeen)) s.boss.heavySeen = {};
+  if (!isPlainObj(s.boss.bossHp)) s.boss.bossHp = {}; return s.boss; }
+// T-136：當前屍王剩血/上限/攻/等級即時寫回存檔狀態（每下傷害都寫，
+// 退出/沒步數/補給/重進都不重置；UI 另在每回合 save() 落盤）。
+function persistBossHp(s){ const b = s.battle;
+  if (!b || !b.bossKind || !(b.hp > 0)) return;
+  const bs = bossState(s), k = bossKey(b.bossCounty, b.bossKind);
+  bs.bossHp[k] = { hp:Math.floor(b.hp), maxHp:b.maxHp, atk:b.atk, level:b.level || 0 };
+  if (b.bossKind === 'giant') bs.giantHp[k] = Math.floor(b.hp); }
+function bossSavedHp(s, county, kind){ const bs = bossState(s), k = bossKey(county, kind);
+  const e = bs.bossHp[k];
+  if (e && e.hp > 0) return (!e.maxHp || e.hp < e.maxHp) ? e.hp : 0;
+  return kind === 'giant' ? (bs.giantHp[k] || 0) : 0; }
+// T-136 射擊命中點（身1/頭2）換算戰鬥傷害：每點＝敵人上限 0.2%（至少1）。
+function shootDamageFor(maxHp, points){
+  return points > 0 ? Math.max(1, Math.round((maxHp || 0) * 0.002)) * points : 0; }
 function countyRouteProgress(s, node){ // 本縣路程比例（台南照打卡慣例抵達後25km）
   if (node < 7){ const seg = DATA.routeNodes[node+1].at_meters - DATA.routeNodes[node].at_meters;
     return seg > 0 ? (s.mileageM - DATA.routeNodes[node].at_meters) / seg : 1; }
@@ -5375,6 +5402,11 @@ function countyRouteProgress(s, node){ // 本縣路程比例（台南照打卡�
 // 重擊型出現：本縣路程>=30%後首次探索遇敵必出現（繞開也算出現過），之後3%
 function maybeBossPending(s, rng){
   const node = cityIndex(s), b = bossState(s);
+  // T-136 重擊型打一半撤退補給後，下次遇敵必再出現（牠還在這一帶），剩血保留。
+  const damaged = b.bossHp[bossKey(node,'heavy')];
+  if (damaged && damaged.hp > 0 && damaged.maxHp > 0 && damaged.hp < damaged.maxHp &&
+      !b.defeated[bossKey(node,'heavy')]){ b.heavySeen[node] = true;
+    return { type:4, localIndex:-1, bossCounty:node, bossKind:'heavy' }; }
   if (!b.heavySeen[node]){
     if (countyRouteProgress(s, node) < 0.3) return null;
     b.heavySeen[node] = true;
@@ -5386,8 +5418,21 @@ function bossLandmarkView(s){ const node = cityIndex(s), b = bossState(s);
   const k = bossKey(node, 'giant');
   return { county:node, countyName:DATA.routeNodes[node].county,
     landmark:CHECKIN_DEFS[node][0][0], name:BOSS_NAMES[node][1],
-    defeated:!!b.defeated[k], savedHp:b.giantHp[k] || 0,
+    defeated:!!b.defeated[k], savedHp:bossSavedHp(s, node, 'giant'),
     level:enemyLevelFor(s, node) }; }
+// T-127 v4/T-136 v2 屍王紀錄：重擊型打贏是「擊退」、巨體型才是「擊殺」
+// （Leo 12/22 16:14）；晶核只看巨體已擊殺，重擊已擊退不保護。
+function bossStatusView(s){ const b = bossState(s);
+  return DATA.routeNodes.map((n, c) => {
+    const heavy = !!b.defeated[bossKey(c, 'heavy')];
+    const giant = !!b.defeated[bossKey(c, 'giant')];
+    return { county:c, countyName:n.county,
+      heavyName:BOSS_NAMES[c][0], giantName:BOSS_NAMES[c][1],
+      heavyDefeated:heavy, heavyRepelled:heavy, giantDefeated:giant,
+      giantSavedHp:bossSavedHp(s, c, 'giant'),
+      crystalId:crystalId(c), crystalName:itemName(crystalId(c)),
+      crystalCount:bagCount(s, crystalId(c)),
+      crystalKept:giant }; }); }
 function startGiantBoss(s, rng){
   const rb = restBlock(s); if (rb) return rb;
   rng = rng || Math.random;
@@ -5423,17 +5468,27 @@ function generateEnemy(s, type, rng, localIndex, opts){
     atk = Math.floor(atk * 0.2 / 1.1);
   }
   const bossKind = type === 4 ? 'heavy' : type === 5 ? 'giant' : null;
-  const maxHp = Math.max(1, hp);
-  let curHp = maxHp;
-  if (bossKind === 'giant'){ // 巨體型剩餘血量跨遭遇存檔，撤退後不回
-    const saved = bossState(s).giantHp[bossKey(node,'giant')];
-    if (saved > 0) curHp = Math.min(saved, maxHp);
+  let maxHp = Math.max(1, hp);
+  let curHp = maxHp, savedAtk = 0, savedLevel = 0;
+  if (bossKind && !bossState(s).defeated[bossKey(node, bossKind)]){
+    // T-136 兩型屍王剩血/上限/攻/等級跨遭遇保存：不重擲上限、不回血。
+    // （已打倒的重擊型再戰是新一隻，照常生成。）
+    const bs = bossState(s), k = bossKey(node, bossKind);
+    const saved = bs.bossHp[k] ||
+      (bossKind === 'giant' && bs.giantHp[k] ? { hp:bs.giantHp[k], maxHp:0 } : null);
+    if (saved && saved.hp > 0){
+      if (saved.maxHp > 0) maxHp = saved.maxHp;
+      curHp = Math.min(saved.hp, maxHp);
+      savedAtk = saved.atk || 0; savedLevel = saved.level || 0;
+    }
   }
-  return { type, localIndex: local ? local.index : -1, level:EL,
+  if (opts.shootDamagePts > 0) // T-136 菁英射擊撤出後改近身：已打傷害帶入（至少留1血進戰鬥）
+    curHp = Math.max(1, curHp - shootDamageFor(maxHp, opts.shootDamagePts));
+  return { type, localIndex: local ? local.index : -1, level:savedLevel || EL,
     bossCounty: bossKind ? node : -1, bossKind, turnCount:0,
     name: bossKind ? BOSS_NAMES[node][bossKind === 'heavy' ? 0 : 1]
       : local ? local.name : ['喪屍','快速喪屍','肥胖喪屍','菁英喪屍'][type],
-    hp:curHp, maxHp, atk:Math.max(1,atk), xp,
+    hp:curHp, maxHp, atk:Math.max(1, savedAtk || atk), xp,
     human: local ? local.human : false, loot: local ? local.loot : null,
     abilityUsed:false, attackBuffPct:buffCapped(s,'kAttackPct',30),
     blessActive:false, source:'explore' };
@@ -5447,7 +5502,7 @@ function startBattle(s, rng, opts){
   const enemy = generateEnemy(s, opts.type || 0, rng, opts.localIndex, opts);
   enemy.source = opts.source || 'explore';
   if (opts.human) enemy.human = true;
-  s.battle = enemy; s.battleReturnExploring = s.exploring;
+  s.battle = enemy; s.battleReturnExploring = s.exploring; persistBossHp(s); // T-136 開戰固定屍王上限
   if (s.blessCount > 0){ s.blessCount--; enemy.blessActive = true; }
   let firstStrike = null;
   if (enemy.type === 1) firstStrike = enemyStrike(s, rng); // 快速喪屍先手
@@ -5468,7 +5523,7 @@ function playerStrike(s, rng, mult){
   let crit = false;
   if (s.mood >= 75 && chance(rng, 0.15)){ dmg *= 2; crit = true; }
   dmg = Math.max(1, dmg);
-  b.hp -= dmg;
+  b.hp -= dmg; persistBossHp(s); // T-136 每下近戰傷害即寫回屍王剩血
   return { dmg, crit, enemyHp:Math.max(0,b.hp) };
 }
 function enemyStrike(s, rng){
@@ -5539,6 +5594,8 @@ function battleUseItem(s, itemId, rng){
   if (!d || bagCount(s,itemId) <= 0) return { ok:false, reason:'背包裡沒有' };
   if (!(isReadyFood(itemId) || d.cat === 'kMedical' || d.cat === 'kMedicine')) // T-109
     return { ok:false, reason:'戰鬥中只能吃即食或用藥' };
+  if ((d.cat === 'kMedical' || d.cat === 'kMedicine') && s.hp >= maxHp(s) && !s.injured)
+    return { ok:false, reason:'沒傷沒病，不用藥（不消耗）' }; // T-136 藥不白費
   bagRemove(s,itemId,1);
   let hpGain = 0;
   if (d.cat === 'kMedical' || d.cat === 'kMedicine'){ hpGain = Math.min(d.power, Math.max(0, maxHp(s) - s.hp)); // T-109 兩類同結算
@@ -5569,8 +5626,7 @@ function battleFlee(s, rng, legacyEnemy){
   }
   if (!s.battle) return { ok:false, reason:'不在戰鬥中' };
   if (s.battle.bossKind === 'giant' || chance(rng, 0.5)){ const name = s.battle.name; // 巨體型隨時可撤退
-    if (s.battle.bossKind === 'giant' && s.battle.hp > 0)
-      bossState(s).giantHp[bossKey(s.battle.bossCounty,'giant')] = s.battle.hp;
+    persistBossHp(s); // T-136 兩型撤退都保留剩血，補給後再戰接著打
     s.battle = null;
     { const L = ensureDayLog(s); L.fled++; logPush(L.enemies, name); }
     s.exploring = s.battleReturnExploring;
@@ -5592,20 +5648,22 @@ function resolveBattleWin(s, rng){
   const b = s.battle; s.battle = null;
   let crystal = null, bossRepeatDrop = null;
   if (b.bossKind){ const bs = bossState(s), k = bossKey(b.bossCounty, b.bossKind);
-    const firstBossInCounty = !bs.defeated[bossKey(b.bossCounty,'heavy')] &&
-      !bs.defeated[bossKey(b.bossCounty,'giant')];
     if (!bs.defeated[k]){ bs.defeated[k] = true;
-      // T-127 一縣一顆：該縣第一隻屍王（重擊/巨體任一）首殺才給；第二隻/重打不給，
-      // 背包已有一顆也不重複給。舊版誤發的在 migrate 載入時回收（Leo 12/22 裁定）。
-      if (firstBossInCounty && bagCount(s, crystalId(b.bossCounty)) <= 0){
+      // T-127 v4 一縣一顆（Leo 16:11「巨體才給」）：巨體首殺才給，重擊擊退不給；
+      // 背包已有一顆不重複給。未擊殺巨體持有的在 migrate 回收。
+      if (b.bossKind === 'giant' && bagCount(s, crystalId(b.bossCounty)) <= 0){
         const id = crystalId(b.bossCounty); grantLoot(s, id, 1);
         crystal = { id, name:itemName(id), count:1 }; } }
-    else if (b.bossKind === 'heavy'){ // 重擊型再打倒：電子零件或乾電池
+    else if (b.bossKind === 'heavy'){ // 重擊型再擊退：電子零件或乾電池
       const id = chance(rng, 0.5) ? 13 : 14; grantLoot(s, id, 1);
       bossRepeatDrop = { id, name:itemName(id), count:1 }; }
-    if (b.bossKind === 'giant') delete bs.giantHp[k]; }
-  s.today.kills++; s.today.battlesWon++;
-  { const L = ensureDayLog(s); L.battlesWon++; logPush(L.enemies, b.name); }
+    delete bs.giantHp[k]; delete bs.bossHp[k]; } // T-136 打倒清除剩血紀錄
+  // T-136 v2：重擊型打贏是擊退（牠逃走、還會再來），不計擊殺數；巨體才計擊殺。
+  if (b.bossKind !== 'heavy') s.today.kills++;
+  s.today.battlesWon++;
+  { const L = ensureDayLog(s); L.battlesWon++;
+    logPush(L.enemies, b.bossKind === 'heavy' ? b.name + '（擊退）'
+      : b.bossKind === 'giant' ? b.name + '（擊殺）' : b.name); }
   unlockCarDeco(s, 4);
   addAffection(s,'together', b.type === 3 ? 2 : 1);
   const levels = addExp(s, b.xp);
@@ -5633,7 +5691,9 @@ function resolveBattleWin(s, rng){
   checkQuestClaims(s);
   s.exploring = s.battleReturnExploring;
   const afterBattle = rollSceneEvent(s,'afterBattle',rng); // 回合戰勝利一律擲25%，含在家
-  return { win:true, enemyName:b.name, xp:b.xp, levels, drop, special, crystal, fledText,
+  return { win:true, enemyName:b.name, bossKind:b.bossKind || null,
+    bossVerb:b.bossKind === 'heavy' ? '擊退' : b.bossKind === 'giant' ? '擊殺' : '打贏',
+    xp:b.xp, levels, drop, special, crystal, fledText,
     afterBattle: afterBattle && afterBattle.fired ? afterBattle : null };
 }
 function loseCarriedHalf(s){ // LoseCarriedLoot：每種掉 ceil(半)，清攜帶帳
@@ -5671,9 +5731,8 @@ function applyDamage(s, n){ // ApplyDamage：倒下受傷/HP=1/掉半攜帶物/�
   return { down:true, hp:s.hp, lost };
 }
 function resolveBattleLose(s){
+  persistBossHp(s); // T-136 戰敗兩型屍王剩血都存檔，下次接著打
   const b = s.battle; s.battle = null;
-  if (b && b.bossKind === 'giant' && b.hp > 0) // 巨體型剩餘血量存檔，下次接著打
-    bossState(s).giantHp[bossKey(b.bossCounty,'giant')] = b.hp;
   s.today.battlesLost++; s.injured = true; s.hp = 0;
   { const L = ensureDayLog(s); L.battlesLost++;
     if (b) logPush(L.enemies, b.name); }
@@ -5693,6 +5752,7 @@ function startPendingEliteBattle(s, rng){
   const p = s.pendingElite; s.pendingElite = null;
   return { ok:true, battle:startBattle(s, rng,
     { type:p.type || 3, localIndex:p.localIndex, bossCounty:p.bossCounty,
+      shootDamagePts:p.shootDamagePts || 0, // T-136 射擊已打傷害帶入近身
       source: p.bossKind ? 'boss' : 'elite' }) };
 }
 function startPendingEventBattle(s, rng){
@@ -6194,7 +6254,7 @@ class ShootingGame{
     this.xp = 0; this.xpCarry = 0; this.shots = 0; this.spawnTimerMs = 0; this.flashMs = 0;
     this.outTimerMs = -1; this.state = 'kPlaying'; this.events = [];
     this.lowAmmoWarned = false; this.elapsedMs = 0;
-    this.combo = 0; this.bestCombo = 0; this.headshots = 0; this.hits = 0;
+    this.combo = 0; this.bestCombo = 0; this.headshots = 0; this.hits = 0; this.damagePoints = 0; // T-136 命中點累計
     const burst = kind === 'horde' ? 6 : kind === 'elite' ? 3 : 4; // 開場一波，同屏有感
     for (let i = 0; i < burst; i++) this.spawn(i * 0.055);
   }
@@ -6281,7 +6341,7 @@ class ShootingGame{
         const back = SHOOT.speed[z.type] * this.speedMul * (1 + z.dist * 0.7) * 0.2;
         dmg = test(Math.max(0, z.dist - back));
       }
-      if (dmg){ z.hp -= dmg; z.hitMs = 240; this.hits++;
+      if (dmg){ z.hp -= dmg; z.hitMs = 240; this.hits++; this.damagePoints += dmg; // T-136
         if (dmg === 2) this.headshots++;
         result = { hit:true, head:dmg === 2, damage:dmg, zombie:z, killed:z.hp <= 0 };
         if (z.hp <= 0){ z.dyingMs = 650; this.kills++;
@@ -6306,11 +6366,19 @@ class ShootingGame{
   bonusUsed(){ const spent = this.baseAmmo + this.bonusAmmo - this.ammo;
     return clamp(spent - this.baseAmmo, 0, this.bonusAmmo); }
 }
-function startShooting(s, kind, rng){
-  rng = rng || Math.random;
+function startShooting(s, kind, rng, opts){
+  rng = rng || Math.random; opts = opts || {};
+  // T-136 v2（Leo 16:14）：射擊模式太簡單，選單屍王（巨體型）禁用射擊，
+  // 只能近身慢慢打；重擊型可用射擊。入口 UI 灰底明講，這裡引擎再擋一次。
+  if (s.battle && s.battle.bossKind === 'giant') return null;
+  if (opts.pendingElite && opts.pendingElite.bossKind === 'giant') return null;
+  // T-136 戰鬥中射擊每場一次（勝利不再清掉敵人，防無限刷經驗/零件/傷害）
+  if (s.battle && s.battle.shootUsed) return null;
   const bonusAmmo = bagCount(s, 30); // 背包子彈入場（用掉才扣）
   const game = new ShootingGame(kind, cityIndex(s), s.depth, rng, bonusAmmo,
     enemyLevelFor(s, cityIndex(s), true), difficultyOf(s), maxHp(s));
+  if (s.battle) s.battle.shootUsed = true;
+  game.pendingElite = opts.pendingElite || null; // 菁英抉擇射擊：結算帶回傷害/恢復抉擇
   s.shooting = { kind, startedDepth:s.depth };
   return game;
 }
@@ -6327,19 +6395,52 @@ function settleShooting(s, game, rng){ // SettleShoot：所有出口扣備用彈
   s.noise += 3;
   const out = { victory:game.victory, kills:game.kills, xp:game.xp,
     bonusAmmoUsed:used, levels:0, drop:null, battle:null, afterBattle:null,
-    noise:s.noise };
+    noise:s.noise, battleDamage:0, enemyHp:null, enemyName:'',
+    returnBattle:false, battleSettlement:null };
   s.shooting = null;
+  // T-136 射擊命中換算扣當前戰鬥敵人血（屍王/菁英/一般皆然）：勝利不再把
+  // 敵人整隻清掉（屍王消失不給晶核）、彈盡回近身血量不再原封不動；
+  // 射死敵人走正常勝利結算（屍王首殺晶核照給）。
+  const applyToBattle = () => { if (!s.battle) return;
+    // T-136 v2 防禦：巨體不吃射擊傷害（正常流程入口已擋，舊存檔/注入也不扣）
+    if (s.battle.bossKind === 'giant'){ out.battleDamage = 0;
+      out.enemyName = s.battle.name; out.enemyHp = Math.max(0, s.battle.hp);
+      out.returnBattle = true; out.shootBlockedGiant = true; return; }
+    const dmg = shootDamageFor(s.battle.maxHp, game.damagePoints || 0);
+    out.battleDamage = dmg; out.enemyName = s.battle.name;
+    if (dmg > 0){ s.battle.hp -= dmg; persistBossHp(s); }
+    out.enemyHp = Math.max(0, s.battle.hp);
+    if (s.battle.hp <= 0) out.battleSettlement = resolveBattleWin(s, rng);
+    else out.returnBattle = true; };
+  if (s.battle) applyToBattle();
   if (game.victory){
     // 實機勝利：XP + 固定電子零件x1 直入背包；不計擊殺/勝場/好感/任務/戰後事件
+    // （射死戰鬥敵人已走勝利結算掉落，不再疊電子零件）
     out.levels = addExp(s, game.xp);
-    bagAdd(s, 13, 1);
-    out.drop = { id:13, name:itemName(13), count:1 };
+    if (!out.battleSettlement){ bagAdd(s, 13, 1);
+      out.drop = { id:13, name:itemName(13), count:1 }; }
   } else if (game.state === 'kOutOfAmmo'){
-    const type = game.kind === 'elite' ? 3 : 0; // 非菁英一律普通戰
-    out.battle = startBattle(s, rng, { type, source:'shooting' });
-    out.msg = '子彈打完了，轉入近身戰';
+    if (out.returnBattle || out.battleSettlement){
+      out.msg = '子彈打完了，轉入近身戰';
+      if (out.returnBattle)
+        out.battle = { enemy:publicEnemy(s), firstStrike:null, lose:null, already:true };
+    } else {
+      const p = game.pendingElite;
+      const type = p ? (p.type || 3) : game.kind === 'elite' ? 3 : 0; // 非菁英一律普通戰
+      out.battle = startBattle(s, rng, { type,
+        bossCounty:p ? p.bossCounty : undefined,
+        source: p && p.bossKind ? 'boss' : 'shooting' });
+      applyToBattle(); // 菁英/屍潮彈盡轉近身：已造成的射擊傷害帶進近戰
+      out.msg = '子彈打完了，轉入近身戰';
+    }
   } else {
     out.fled = true; out.msg = '撤出射擊'; // 手動撤退出口同結算噪音/備用彈
+    if (game.pendingElite && !out.returnBattle && !out.battleSettlement){
+      // T-136 菁英射擊撤出：抉擇恢復，已打傷害點數累計帶回（近身/再射擊都扣）
+      const p = game.pendingElite;
+      p.shootDamagePts = (p.shootDamagePts || 0) + (game.damagePoints || 0);
+      s.pendingElite = p; out.pendingElite = p;
+    }
   }
   return out;
 }
@@ -6654,7 +6755,7 @@ const PetEngine = {
   feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES, REST_HP_DAILY_CAP, restDoneText, isResting,
   cleanHouse, placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice, ruoshuiView, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, armorPct, mitigate, DIFFICULTY, COUNTY_FLOOR,
-  difficultyOf, setDifficulty, enemyLevelFor, countyRouteProgress, BOSS_NAMES, bossKey, crystalId, bossState, bossLandmarkView, startGiantBoss,
+  difficultyOf, setDifficulty, enemyLevelFor, countyRouteProgress, BOSS_NAMES, bossKey, crystalId, bossState, bossLandmarkView, bossStatusView, startGiantBoss, bossSavedHp, shootDamageFor, maybeBossPending,
   recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
   foodEffectText, itemDescText, recipeStaminaGain, recipeEffectText, foodHpGain, recipeHpGain,
   discoverRecipeRoll, buffList, buffSum,
@@ -9675,7 +9776,8 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
       cell('menu-out','探索',s.exploring?'探索中':E.routeInfo(s).county,outWhy)
      +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、'):'',restCellWhy,false,nc.cats)
      +cell('open-market','市集','',restCellWhy,false,nc.market)
-     +cell('open-giant','屍王',(()=>{const v=E.bossLandmarkView(s);return v.defeated?'已打倒':(v.savedHp?'剩血 '+v.savedHp:'');})(),restCellWhy,false,nc.giant)
+     +cell('open-giant','屍王',(()=>{const v=E.bossStatusView(s)[E.cityIndex(s)];
+       return '重擊'+(v.heavyRepelled?'已擊退':'未擊退')+'・巨體'+(v.giantDefeated?'已擊殺':(v.giantSavedHp?'剩血 '+v.giantSavedHp:'未擊殺'));})(),restCellWhy,false,nc.giant)
      +cell('open-car','車庫',E.carColorReady(s)?'車色可兌換！':'',restCellWhy,E.carColorReady(s),nc.car)
      +((window.NativeBridge&&NativeBridge.isNative())||/android/i.test(navigator.userAgent||'')
        ? cell('open-health','步數同步','沒開遊戲走的也算','') : ''))
@@ -9958,6 +10060,14 @@ function savesPanel(){
     if(pendingConfirm&&pendingConfirm.kind!=='cloud-delete'&&+pendingConfirm.arg===i) html+=svConfirmHtml();
     html+='</div>';
   });
+  // T-136 v2 屍王紀錄：重擊=擊退、巨體=擊殺，晶核判定直接看得到
+  html+='<h4 class="sv-h">屍王紀錄<span class="sv-sub">晶核判定看這裡</span></h4>'
+    +E.bossStatusView(s).map(v=>'<div class="row"><div class="grow"><b>'+esc(v.countyName)+'</b></div><div>'
+      +'重擊型 '+(v.heavyRepelled?'已擊退':'未擊退')
+      +'・巨體型 '+(v.giantDefeated?'已擊殺':(v.giantSavedHp?'剩血 '+v.giantSavedHp:'未擊殺'))
+      +'・'+(v.crystalCount>0?'晶核×'+v.crystalCount:'無晶核')+'</div></div>').join('')
+    +'<p class="sv-tip">晶核判定：擊殺該縣巨體型屍王才給一顆、也才保留；'
+    +'重擊型打贏只是擊退（不給晶核），巨體還沒擊殺卻持有晶核，載入／匯入／雲端還原時會回收。</p>';
   const remind=store.shouldRemindBackup(new Date());
   html+='<h4 class="sv-h">備份檔<span class="sv-sub'+(remind?' warn':'')+'">'+esc(lastBackupText())+'</span></h4>'
     +'<div class="sv-acts"><button class="sv-main" data-act="export-file">匯出備份檔</button>'
@@ -10846,8 +10956,11 @@ function showElite(r){
     +(why?'<small>'+why+'</small>':'')+'</button>';
   const isBoss=!!(s.pendingElite&&s.pendingElite.bossKind);
   const elv=E.enemyLevelFor(s,E.cityIndex(s));
+  const savedHp=isBoss?E.bossSavedHp(s,s.pendingElite.bossCounty,s.pendingElite.bossKind):0;
   save(); openCard({mustChoose:true,title:isBoss?'屍王出現！':'菁英出現！',
-    body:((r&&r.msg)||'菁英喪屍擋在前面。怎麼迎擊？')+'（Lv'+elv+'）',
+    body:((r&&r.msg)||'菁英喪屍擋在前面。怎麼迎擊？')+'（Lv'+elv+'）'
+      +(savedHp?'上次打到剩 '+savedHp+' 血，牠不會回血。':'')
+      +(isBoss?'重擊型可用射擊迎擊（近身戰中每場一次，傷害會扣牠的血），也可撤退補給後再戰。打贏只是擊退牠（還會再來），不給晶核；晶核要擊殺巨體型屍王才有。':''),
     img:A('assets/scenes/zombie3.png'),
     actionsHtml:btn('elite-melee','近身戰鬥')+(isBoss?btn('elite-bypass','繞開'):btn('elite-shoot','射擊迎擊'))
       +'<button class="plain-wide" data-act="choice-dismiss">先放著</button>'});
@@ -10873,6 +10986,7 @@ function startBattleView(battle,msg){
   battleEnemyType=s.battle?(s.battle.bossKind?'boss_'+s.battle.bossKind: // T-124① 屍王標heavy/giant
     s.battle.human?'human':'zombie_'+s.battle.type):'unknown';
   track('battle_start',{enemy_type:battleEnemyType,depth:s.depth});
+  save(); /* T-136 開戰即存檔，敵血/上限固定不重擲 */
   battleLog=msg||'喪屍擋路！';
   if(battle&&battle.firstStrike) battleLog+='\n快速喪屍先手，少波受了 '+battle.firstStrike.taken+' 傷害。';
   if(battle&&battle.lose){ battleEnd({lose:true,settlement:battle.lose}); return; }
@@ -10893,15 +11007,17 @@ function renderBattle(){
   setGrey($('btn-atk'),'攻擊',miss>0?'步數不足，再走走':'');
   setGrey($('btn-ability'),'潛變體質',b.abilityUsed?'這場已經用過能力了':'');
   $('btn-flee').textContent=b.bossKind==='giant'?'撤退':'逃跑';
+  setGrey($('btn-bt-shoot'),'射擊迎擊',b.bossKind==='giant'?'巨體屍王不能用射擊模式，只能近身打':b.shootUsed?'本場已射擊過':''); /* T-136 v2 巨體禁射擊 */
 }
 function battleEnd(r){
   if(r.win||r.lose||r.fled) track('battle_end',{enemy_type:battleEnemyType||'unknown',
     result:r.win?'win':r.lose?'lose':'flee',turns:battleTurns,attacks_count:battleAttacks,
-    kills:(r.win&&battleEnemyType!=='human')?1:0,downs:r.lose?1:0});
+    kills:(r.win&&battleEnemyType!=='human'&&battleEnemyType!=='boss_heavy')?1:0,downs:r.lose?1:0}); /* T-136 v2 重擊擊退不計擊殺 */
   if(r.lose&&exploreTrip) exploreTripEnd('forced_down','injury');
   if(r.win&&r.settlement){
     const st=r.settlement; feedback('victory');
-    let body='打贏了 '+st.enemyName+'，經驗 +'+st.xp
+    let body=(st.bossKind==='heavy'?'擊退了 '+st.enemyName+'（牠逃走了，還會再來；晶核要擊殺巨體型屍王才有）'
+      :st.bossKind==='giant'?'擊殺了 '+st.enemyName:'打贏了 '+st.enemyName)+'，經驗 +'+st.xp
       +(st.drop?'\n掉落：'+st.drop.name+' x'+st.drop.count:'')
       +(st.special?'\n額外：'+st.special.name+' x'+st.special.count:'')
       +(st.crystal?'\n屍王晶核：'+st.crystal.name+' x1（本縣安全屋 Lv6 用）':'')
@@ -10915,7 +11031,7 @@ function battleEnd(r){
     if(drops.length) setTimeout(()=>fxRewardCascade(drops,
       document.querySelector('main.view.open')),450);
     if(s.exploring){ narrate(body); renderExplore(); } else say(body.split('\n')[0],'happy');
-    save(); render(); /* T-113 勝利結算即存檔 */
+    save(); scheduleCloudSync('battle'); render(); /* T-113/T-136 勝利結算即存檔 */
     if(st.afterBattle) setTimeout(()=>showEventResult(st.afterBattle,null,'after_battle'),350);
     return;
   }
@@ -10928,9 +11044,9 @@ function battleEnd(r){
       +(r.usedName?'\n用掉：'+r.usedName+' x'+(r.usedCount||1):'')
       +(lost.length?'\n掉落遺失：'+itemListText(lost):'\n沒有遺失物資'),'scared');
     toast('被打倒了，先治療'+(lost.length?'；遺失 '+itemListText(lost):''));
-    $('bt-myhp').textContent='HP 0 / '+E.maxHp(s); save(); render(); return; /* T-113 敗北結算即存檔、血量顯示一致 */
+    $('bt-myhp').textContent='HP 0 / '+E.maxHp(s); save(); scheduleCloudSync('battle'); render(); return; /* T-113/T-136 敗北結算即存檔 */
   }
-  if(r.fled){ feedback('flee'); sfx('smokepoof'); fxSmoke($('bt-enemy'));
+  if(r.fled){ save(); scheduleCloudSync('battle'); /* T-136 撤退剩血即存檔，補給後再戰接著打 */ feedback('flee'); sfx('smokepoof'); fxSmoke($('bt-enemy'));
     setTimeout(()=>{ showView(s.exploring?'explore':'home');
     if(s.exploring){ narrate(r.msg+'。活著比較重要。'); renderExplore(); }
     else say(r.msg,'idle');
@@ -10959,6 +11075,7 @@ function battleEnd(r){
     +(r.heal?'潛變體質回復 '+r.heal+' HP。':'')
     +(r.msg?r.msg+'。':'')
     +(r.taken>0?'\n敵人反擊，少波受了 '+r.taken+' 傷害。':'');
+  save(); scheduleCloudSync('battle'); /* T-136 每回合即存檔：沒步數退出/重進不重置敵血 */
   renderBattle(); render();
 }
 function battleItemPanel(){
@@ -11184,7 +11301,15 @@ function settleShoot(){
     shots:g.shots||0,hits:g.hits||0,kills:g.kills||0});
   if(g.kind==='horde') track('zombie_wave_end',
     {result:out.victory?'survived':'retreat',duration_bucket:hordeDurationBucket()});
-  if(out.victory){ s.battle=null; feedback('victory'); celebrate(g.bestCombo>=5);
+  save(); scheduleCloudSync('battle'); /* T-136 射擊扣血即存檔 */
+  const dmgMsg=out.battleDamage>0?'射擊造成 '+out.battleDamage+' 傷害'
+    +(out.enemyName?'，'+out.enemyName+' 剩 '+out.enemyHp+' 血':'')+'。':'';
+  if(out.battleSettlement){ battleEnd({win:true,settlement:out.battleSettlement}); return; }
+  if(out.returnBattle){ feedback(out.victory?'victory':'hurt');
+    battleLog=(out.victory?'射擊迎擊結束。':'子彈打完了，轉入近身戰。')+dmgMsg
+      +'還在戰鬥中：可近身、用藥，或撤退補給後再戰，敵人不會回血。';
+    renderBattle(); showView('battle'); render(); return; }
+  if(out.victory){ feedback('victory'); celebrate(g.bestCombo>=5);
     showView(s.exploring?'explore':'home');
     const msg='射擊勝利！擊倒 '+out.kills+'，經驗 +'+out.xp
       +(g.bestCombo>=3?'，最高 '+g.bestCombo+' 連殺':'')
@@ -11198,7 +11323,8 @@ function settleShoot(){
       +(out.bonusAmmoUsed?'，用掉備用子彈 '+out.bonusAmmoUsed+' 發':'');
     toast(m); startBattleView(out.battle,m); }
   else { showView(s.exploring?'explore':'home');
-    narrate((out.msg||'撤出射擊')+(out.bonusAmmoUsed?'，用掉備用子彈 '+out.bonusAmmoUsed+' 發':'，沒有用掉備用子彈'));
+    narrate((out.msg||'撤出射擊')+(out.pendingElite?'，菁英還在，抉擇已恢復，已打的傷害保留':'')
+      +(out.bonusAmmoUsed?'，用掉備用子彈 '+out.bonusAmmoUsed+' 發':'，沒有用掉備用子彈'));
     render(); }
 }
 /* ===== 屍潮搖晃逃跑 ===== */
@@ -12043,7 +12169,7 @@ function runDynAction(dyn,arg){
     if(!med){ feedback('deny'); toast('背包裡沒有藥');
       say('……背包裡沒有藥。'); render(); return; }
     const r=E.useItem(s,med.id);
-    if(r.ok){ closePanel(); showView('home'); queueHomeAnim('heal',{msg:r.msg}); }
+    if(r.ok){ save(); closePanel(); showView('home'); queueHomeAnim('heal',{msg:r.msg}); }
     else { feedback('deny'); toast(r.reason); say(r.reason); }
     render(); }
   else if(dyn==='clean'){ const r=E.cleanHouse(s);
@@ -12160,8 +12286,10 @@ $('btn-ability').onclick=function(){ if(this.dataset.reason&&s.battle&&s.battle.
   if(!r.ok){ toast(r.reason); feedback('deny'); return; }
   battleTurns++; battleEnd(r); };
 $('btn-bt-item').onclick=()=>{ feedback('tap'); battleItemPanel(); };
-$('btn-bt-shoot').onclick=()=>{ const g=E.startShooting(s,'generic',Math.random);
-  startShootView(g); };
+$('btn-bt-shoot').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny',this); return; }
+  const g=E.startShooting(s,'generic',Math.random);
+  if(!g){ toast(s.battle&&s.battle.bossKind==='giant'?'巨體屍王不能用射擊模式，只能近身打':'本場已射擊迎擊過，近身或撤退補給後再戰'); feedback('deny'); return; }
+  save(); startShootView(g); };
 $('btn-flee').onclick=()=>{ const r=E.battleFlee(s,Math.random);
   if(!r.ok){ toast(r.reason); feedback('deny'); return; }
   if(r.lose){ battleEnd(r); return; }
@@ -12260,14 +12388,14 @@ document.addEventListener('click',e=>{
     case 'codex-tab': feedback('tap',btn); codexTab=arg; codexPanel(); break;
     case 'feed-item': { const r=E.feed(s,+arg);
       if(r.ok) track('pet_feed',{food_id:String(+arg)});
-      if(done(r,'eat')){ closePanel(); showView('home');
+      if(done(r,'eat')){ save(); closePanel(); showView('home');
         queueHomeAnim('eat',{img:itemImg(+arg),fav:!!r.fav,
           floatText:'飽食 +'+(r.satietyGain!=null?r.satietyGain:''),
           msg:r.msg+(r.fav?'（最愛！）':'')}); }
       else { say(r.reason); refreshPanel(); }
       render(); break; }
     case 'bag-use': { const r=E.useItem(s,+arg);
-      if(done(r,'eat')){ const d=E.ITEM_DEFS[+arg];
+      if(done(r,'eat')){ save(); /* T-136 補給即存檔不白費 */ const d=E.ITEM_DEFS[+arg];
         closePanel(); showView('home');
         if(d&&(d.cat==='kMedical'||d.cat==='kMedicine')) queueHomeAnim('heal',{msg:r.msg}); // T-109
         else queueHomeAnim('eat',{img:itemImg(+arg),msg:r.msg,
@@ -12428,10 +12556,10 @@ document.addEventListener('click',e=>{
     case 'elite-bypass': s.pendingElite=null;
       $('overlay-card').classList.remove('open'); cardOnClose=null;
       feedback('flee',btn); narrate('繞開了屍王，牠還在這一帶。'); save(); render(); if(s.exploring) renderExplore(); break;
-    case 'elite-shoot': s.pendingElite=null;
-      startShootView(E.startShooting(s,'elite',Math.random)); break;
+    case 'elite-shoot': { const p=s.pendingElite; s.pendingElite=null;
+      save(); startShootView(E.startShooting(s,'elite',Math.random,{pendingElite:p})); break; }
     case 'horde-shoot': { const r=E.resolveHordeOffer(s,'shooting',Math.random);
-      if(r.ok) startShootView(r.shooting); else { toast(r.reason); feedback('deny',btn); } break; }
+      if(r.ok){ save(); startShootView(r.shooting); } else { toast(r.reason); feedback('deny',btn); } break; }
     case 'horde-escape': { const r=E.resolveHordeOffer(s,'escape',Math.random);
       if(r.ok) startHordeEscape(r.escape); else { toast(r.reason); feedback('deny',btn); } break; }
     case 'horde-dodge': { const r=E.resolveHordeOffer(s,'dodge',Math.random);
@@ -12485,8 +12613,14 @@ document.addEventListener('click',e=>{
       save(); refreshPanel(); render(); break;
     case 'open-giant': { const v=E.bossLandmarkView(s); feedback('tap',btn);
       E.markSeen(s,'giant',v.county); save(); render(); // T-135
+      const bs=E.bossStatusView(s)[v.county];
       openCard({title:'屍王：'+v.name,img:A('assets/scenes/zombie3.png'),
-        body:v.landmark+'盤踞著一隻屍王（Lv'+v.level+'）。'+(v.defeated?'已經打倒了。':(v.savedHp?'上次打到剩 '+v.savedHp+' 血，牠不會回血。':'血很厚，可以分好幾次打，隨時撤退，牠不會回血。')),
+        body:v.landmark+'盤踞著一隻巨體型屍王（Lv'+v.level+'）。'+(v.defeated?'已經擊殺了。':(v.savedHp?'上次打到剩 '+v.savedHp+' 血，牠不會回血。':'血很厚，可以分好幾次打，隨時撤退回家補給再來，牠不會回血。'))
+        +'巨體型不能用射擊模式，只能近身慢慢打；擊殺才給屍王晶核。'
+        +'本縣重擊型（'+bs.heavyName+'）：'+(bs.heavyRepelled?'已擊退（打贏只是擊退，牠還會再來，不給晶核）。':'還沒擊退（可用射擊迎擊，打贏是擊退、不給晶核）。')
+        +(bs.crystalCount>0
+          ? bs.crystalName+'持有 ×'+bs.crystalCount+(bs.crystalKept?'（已擊殺巨體，晶核保留）。':'（巨體還沒擊殺，載入時會回收）。')
+          : bs.crystalName+'還沒拿到（擊殺巨體才給一顆）。'),
         actionsHtml:v.defeated?'<button class="choice-btn" data-act="card-ok">知道了</button>'
           :'<button class="choice-btn" data-act="giant-fight">迎擊</button><button class="choice-btn" data-act="card-ok">先離開</button>'}); break; }
     case 'giant-fight': { const r=E.startGiantBoss(s,Math.random);
