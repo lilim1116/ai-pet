@@ -13,6 +13,31 @@
 逐卡查詢（2026-12-15 補上）：只用後台實際註冊的 18 維度／21 指標
 （實際註冊清單-20261215.md；先前轉述 19 維度有誤，實為 18）。
 每卡獨立 try：查不到／未註冊／無資料的卡維持 null，不拖垮整份產出。
+
+T-124 第④段（2026-12-22）：全服頁去金銀銅的產生端配套——
+- 城市卡修復：reached_city 同時認中文縣市名與英文 slug（taoyuan…tainan，
+  全域 county 參數送的是 slug，兩邊格式不一致時舊版會整卡被過濾掉）；
+  查詢先帶 explore_end、查不到再退回不帶事件過濾查一次（事件名對不上時
+  仍救得回來）；人數改用 totalUsers（走到該縣的人），次數保留在 detail。
+  GA 後台自訂定義（reached_city 與新維度 county/house_level/content_type/
+  content_id 等）已由 Leo 於 2026-12-21 21:38 回報註冊完成，程式面只負責
+  查詢與判定；若 workflow log 仍出現 card city_reached skipped，先查後台
+  註冊與 SA 權限，不要改前端門檻。
+- 新增八縣在地紀錄卡 county_<slug>（每縣一張，該縣走到的人 >=30 才給值，
+  不足維持 visible=false，前端顯示資料累積中）：走到這縣的比例（value，
+  reached_city 的 totalUsers／全服 totalUsers）、蓋到 Lv6 的人數
+  （content_unlock house_level <slug>_lv6 的 totalUsers）、最常收的打卡點
+  （content_unlock checkin <slug>_<1-5> 的 totalUsers 最大者）、兩隻屍王
+  被打倒次數（content_unlock boss <slug>_heavy／<slug>_giant 的
+  eventCount）、在地料理煮了幾次（cooking_done recipe_id，舊資料就有）。
+  content_unlock 是第②段推送後才開始收的新事件：查不到時該段寫
+  「資料累積中」，卡片照常顯示舊資料段（走到比例、在地料理），不整卡消失。
+- 新增全服在地成就達成率卡 achievement_rates：value=全服 totalUsers
+  （分母）、detail 為 content_unlock achievement 依 content_id 的
+  totalUsers（只認 48 成就清單內的 id，未知 id 不公開）；前端算達成率。
+  無資料維持 visible=false（資料累積中）。
+- 向後相容：舊 stats.json（無新卡）前端照常渲染；新卡 id 附加在清單尾，
+  既有 22 卡 id／順序／欄位不變。
 --metadata：用 SA 印 Data API 欄位清單（customEvent:*），供核對註冊狀態。
 離線驗證輸出形狀：python3 generate_stats.py --sample
 """
@@ -28,11 +53,55 @@ PERIOD = "開服以來累計"
 # 更早的資料送的是深度帶 band0–band3，查詢彙總時一律過濾掉，
 # 只認這 8 個縣市，避免舊 band 混進「走到哪個縣市」統計。
 CITIES = ["桃園", "新竹", "苗栗", "台中", "彰化", "雲林", "嘉義", "台南"]
+# 全域 county 參數與 content_id 用英文 slug（遊戲 CITIES 陣列），
+# reached_city 送中文縣市名；兩種格式都認，避免格式不一致整卡被過濾掉。
+CITY_SLUGS = ["taoyuan", "hsinchu", "miaoli", "taichung",
+              "changhua", "yunlin", "chiayi", "tainan"]
+SLUG_TO_CITY = dict(zip(CITY_SLUGS, CITIES))
+CITY_TO_SLUG = dict(zip(CITIES, CITY_SLUGS))
+# 每縣在地料理 recipe_id（achievements_v3 taste 成就：桃園 6 … 台南 13）
+LOCAL_RECIPE = dict(zip(CITY_SLUGS, range(6, 14)))
+LOCAL_RECIPE_NAME = {"taoyuan": "豆干滷味", "hsinchu": "米粉大餐",
+                     "miaoli": "粄條湯", "taichung": "太陽餅茶點",
+                     "changhua": "肉圓大餐", "yunlin": "花生湯",
+                     "chiayi": "火雞肉飯大餐", "tainan": "牛肉湯大餐"}
+# 每縣打卡點 1–5 名稱（遊戲 CHECKIN_DEFS，content_id=<slug>_<1-5>）
+CHECKIN_NAMES = {
+    "taoyuan": ["青埔高鐵站", "大溪老街", "桃園忠烈祠", "小烏來天空步道", "桃園的安全屋"],
+    "hsinchu": ["東門城（迎曦門）", "南寮漁港", "北埔老街", "六福村", "新竹的安全屋"],
+    "miaoli": ["後龍好望角", "通霄神社", "明德水庫吊橋", "龍騰斷橋", "苗栗的安全屋"],
+    "taichung": ["國家歌劇院", "宮原眼科", "彩虹眷村", "高美濕地", "台中的安全屋"],
+    "changhua": ["八卦山天空步道", "彰化孔廟", "鹿港龍山寺", "王功燈塔", "彰化的安全屋"],
+    "yunlin": ["西螺大橋", "虎尾糖廠鐵橋", "劍湖山", "古坑綠色隧道", "雲林的安全屋"],
+    "chiayi": ["民雄劉家古厝", "蘭潭", "阿里山神木", "北回歸線標誌", "嘉義的安全屋"],
+    "tainan": ["井仔腳瓦盤鹽田", "四草綠色隧道", "林百貨", "奇美博物館", "台南的安全屋"],
+}
+# 48 在地成就 id（achievements_v3.json：每縣 5 + 旅程 8；前端有對照標題表，
+# 這裡只用來過濾 content_id，未知 id 不公開）
+ACHIEVEMENT_IDS = [
+    f"{slug}_{kind}" for slug in CITY_SLUGS
+    for kind in ("home", "postcards", "heavy", "giant", "taste")
+] + ["all_homes", "all_postcards", "ending_a", "ending_b", "epilogue",
+     "three_cats", "all_letters", "all_bosses"]
+
+
+def normalize_city(value):
+    """reached_city 值 -> 中文縣市名；認中文名與英文 slug，其餘回 None。"""
+    v = str(value or "").strip()
+    if v in CITIES:
+        return v
+    return SLUG_TO_CITY.get(v.lower())
 
 
 def filter_city_rows(rows):
-    """rows: [(reached_city, count), ...] -> 只留真縣市，依路線順序排。"""
-    counts = {c: n for c, n in rows if c in CITIES}
+    """rows: [(reached_city, count), ...] -> 只留真縣市，依路線順序排。
+
+    中文名與英文 slug 同縣時合併（兩種格式都可能進 GA）。"""
+    counts = {}
+    for raw, n in rows:
+        city = normalize_city(raw)
+        if city:
+            counts[city] = counts.get(city, 0) + n
     return [(c, counts[c]) for c in CITIES if c in counts]
 
 # 18 卡 id（stats.html 實查順序）；unit/detail 為產生端預設，逐卡查詢補上時再定版
@@ -45,6 +114,9 @@ CARD_IDS = [
     # 2026-12-16 成就牆 v2 新增：只用遊戲已送、腳本已在查的參數（result、cat_id）
     # 與 GA 內建維度 hour，不需要新增任何自訂定義。
     "choice_luck", "ammo_out", "cat_collector", "bedtime_hour",
+    # T-124 第④段：八縣在地紀錄（每縣走到的人 >=30 才給值）＋在地成就達成率
+    *[f"county_{slug}" for slug in CITY_SLUGS],
+    "achievement_rates",
 ]
 
 
@@ -74,17 +146,30 @@ def build_output(users, events, card_values=None):
     }
 
 
-def run_report(client, dimensions, metrics, event=None):
+def run_report(client, dimensions, metrics, event=None, dim_filters=None):
+    """dim_filters: [(欄位名, 值), ...] 與 event 一起 AND（content_unlock
+    依 content_type 篩選用）。"""
     from google.analytics.data_v1beta.types import (DateRange, Dimension,
-        Filter, FilterExpression, Metric, RunReportRequest)
+        Filter, FilterExpression, FilterExpressionList, Metric,
+        RunReportRequest)
     req = RunReportRequest(property=PROPERTY,
         dimensions=[Dimension(name=d) for d in dimensions],
         metrics=[Metric(name=m) for m in metrics],
         date_ranges=[DateRange(**DATE_RANGE)])
+    exprs = []
     if event:
-        req.dimension_filter = FilterExpression(filter=Filter(
+        exprs.append(FilterExpression(filter=Filter(
             field_name="eventName",
-            string_filter=Filter.StringFilter(value=event)))
+            string_filter=Filter.StringFilter(value=event))))
+    for field, value in dim_filters or []:
+        exprs.append(FilterExpression(filter=Filter(
+            field_name=field,
+            string_filter=Filter.StringFilter(value=value))))
+    if len(exprs) == 1:
+        req.dimension_filter = exprs[0]
+    elif exprs:
+        req.dimension_filter = FilterExpression(
+            and_group=FilterExpressionList(expressions=exprs))
     return client.run_report(req)
 
 
@@ -113,6 +198,69 @@ def metric_sums(client, metrics, event=None):
     return int(vals[0]), dict(zip(metrics, vals[1:]))
 
 
+def dim_users(client, dim, event=None):
+    """自訂維度分布 -> [(值, totalUsers, eventCount)]，濾 (not set)。"""
+    resp = run_report(client, [f"customEvent:{dim}"],
+                      ["totalUsers", "eventCount"], event)
+    return [(d[0], int(m[0]), int(m[1])) for d, m in rows_of(resp)
+            if d[0] not in ("(not set)", "", "(other)")]
+
+
+def content_unlock_counts(client, content_type):
+    """content_unlock 依 content_id -> {content_id: (totalUsers, eventCount)}。
+    新事件（第②段推送後才有資料）查不到／未註冊時回 {}，不拖垮其他段。"""
+    try:
+        resp = run_report(client, ["customEvent:content_id"],
+                          ["totalUsers", "eventCount"], "content_unlock",
+                          dim_filters=[("customEvent:content_type",
+                                        content_type)])
+    except Exception as e:
+        print(f"content_unlock {content_type} skipped: {e}", file=sys.stderr)
+        return {}
+    return {d[0]: (int(m[0]), int(m[1])) for d, m in rows_of(resp)
+            if d[0] not in ("(not set)", "", "(other)")}
+
+
+def county_card(slug, reached_users, total_users, house_lv6_users,
+                checkin_counts, boss_counts, local_cooked):
+    """組一張八縣在地紀錄卡 -> (value, unit, detail) 或 None（樣本 <30）。
+    checkin_counts/boss_counts: {content_id: (users, events)}；
+    house_lv6_users/local_cooked: 數字或 None（無資料段寫資料累積中）。"""
+    if not total_users or reached_users is None or reached_users < MIN_USERS:
+        return None
+    city = SLUG_TO_CITY[slug]
+    segs = [f"走到{city}：{reached_users} 人"]
+    segs.append("蓋到 Lv6：" + (f"{house_lv6_users} 人"
+                                if house_lv6_users is not None
+                                else "資料累積中"))
+    spots = [(CHECKIN_NAMES[slug][i - 1], checkin_counts.get(f"{slug}_{i}"))
+             for i in range(1, 6)]
+    spots = [(name, v[0]) for name, v in spots if v]
+    if spots:
+        name, users = max(spots, key=lambda x: x[1])
+        segs.append(f"最常收的打卡點：{name}（{users} 人）")
+    else:
+        segs.append("最常收的打卡點：資料累積中")
+    for kind, label in (("heavy", "重擊型屍王"), ("giant", "巨體型屍王")):
+        v = boss_counts.get(f"{slug}_{kind}")
+        segs.append(f"{label}被打倒：" + (f"{v[1]} 次" if v else "資料累積中"))
+    segs.append(f"{LOCAL_RECIPE_NAME[slug]}煮了：" +
+                (f"{local_cooked} 次" if local_cooked is not None
+                 else "資料累積中"))
+    return (pct(reached_users, total_users), "%", "；".join(segs))
+
+
+def achievement_card(counts, total_users):
+    """counts: {content_id: (users, events)} -> (分母, '人', detail) 或 None。
+    只認 48 成就 id；完全無資料回 None（前端資料累積中）。"""
+    known = [(cid, counts[cid][0]) for cid in ACHIEVEMENT_IDS
+             if cid in counts]
+    if not total_users or not known:
+        return None
+    return (total_users, "人", "、".join(f"{cid}：{users}"
+                                         for cid, users in known))
+
+
 def pct(part, whole):
     return round(100.0 * part / whole, 1) if whole else None
 
@@ -121,7 +269,7 @@ def top_detail(counts, n=3):
     return "、".join(f"{k}：{v}" for k, v in counts[:n])
 
 
-def card_values(client):
+def card_values(client, total_users=None):
     """逐卡查詢 -> {card_id: (value, unit, detail)}；查不到的卡不放。"""
     out = {}
 
@@ -187,13 +335,35 @@ def card_values(client):
         return (c[0][0], "", f"派遣 Top 3：{top_detail(c)}；受驚率 {rate}%")
     put("cat_dispatch", dispatch)
 
+    # 城市卡與八縣卡共用 reached_city 人數：先帶 explore_end 查，
+    # 查不到真縣市再退回不帶事件過濾（事件名對不上時救回來）；
+    # 兩次都查不到才讓卡維持資料累積中（後台註冊見檔頭註解）。
+    reached = {}
+
+    def load_reached():
+        if reached:
+            return reached
+        for event in ("explore_end", None):
+            try:
+                rows = dim_users(client, "reached_city", event)
+            except Exception as e:
+                print(f"reached_city ({event}) skipped: {e}",
+                      file=sys.stderr)
+                continue
+            users = dict(filter_city_rows([(v, u) for v, u, _ in rows]))
+            if users:
+                events = dict(filter_city_rows([(v, n) for v, _, n in rows]))
+                reached.update(users=users, events=events)
+                return reached
+        return reached
+
     def city():
-        c = dict(dim_counts(client, "reached_city", "explore_end"))
-        got = filter_city_rows(list(c.items()))
+        got = load_reached().get("users") or {}
         if not got:
             return None
-        return (got[-1][0], "",
-                "、".join(f"{k}：{v}" for k, v in got))
+        ordered = [(c, got[c]) for c in CITIES if c in got]
+        return (ordered[-1][0], "",
+                "、".join(f"{k}：{v}" for k, v in ordered))
     put("city_reached", city)
 
     def ball():
@@ -326,6 +496,39 @@ def card_values(client):
                 f"；共 {total} 次")
     put("bedtime_hour", bedtime_hour)
 
+    # ---- T-124 第④段：八縣在地紀錄＋在地成就達成率 ----
+    # content_unlock 各 content_type 各查一次，八縣共用；查不到回 {}
+    # （新事件推送前／維度未註冊），對應段落顯示資料累積中。
+    def county_cards():
+        users_by_city = load_reached().get("users") or {}
+        if not users_by_city or not total_users:
+            return
+        house = content_unlock_counts(client, "house_level")
+        checkin = content_unlock_counts(client, "checkin")
+        boss = content_unlock_counts(client, "boss")
+        try:
+            cooked = dict(dim_counts(client, "recipe_id", "cooking_done"))
+        except Exception as e:
+            print(f"cooking_done skipped: {e}", file=sys.stderr)
+            cooked = {}
+        for slug in CITY_SLUGS:
+            lv6 = house.get(f"{slug}_lv6")
+            card = county_card(
+                slug, users_by_city.get(SLUG_TO_CITY[slug]), total_users,
+                lv6[0] if lv6 else None, checkin, boss,
+                cooked.get(str(LOCAL_RECIPE[slug])))
+            if card is not None:
+                out[f"county_{slug}"] = card
+    try:
+        county_cards()
+    except Exception as e:
+        print(f"county cards skipped: {e}", file=sys.stderr)
+
+    def achievements():
+        return achievement_card(
+            content_unlock_counts(client, "achievement"), total_users)
+    put("achievement_rates", achievements)
+
     return out
 
 
@@ -353,6 +556,31 @@ def main():
         assert filter_city_rows(
             [("band0", 9), ("台南", 2), ("band3", 4), ("桃園", 7),
              ("(not set)", 1)]) == [("桃園", 7), ("台南", 2)]
+        # T-124④：英文 slug 與中文名同縣合併、未知值濾掉
+        assert filter_city_rows(
+            [("taoyuan", 3), ("桃園", 4), ("tainan", 1),
+             ("nowhere", 9)]) == [("桃園", 7), ("台南", 1)]
+        # 八縣卡：樣本 <30 不給值；>=30 組卡，新事件無資料段寫資料累積中
+        assert county_card("taoyuan", 29, 100, None, {}, {}, 43) is None
+        card = county_card("taoyuan", 62, 100, None, {}, {}, 43)
+        assert card[0] == 62.0 and card[1] == "%", card
+        assert "走到桃園：62 人" in card[2] and "豆干滷味煮了：43 次" in card[2]
+        assert card[2].count("資料累積中") == 4, card
+        full = county_card("taichung", 40, 100, 12,
+                           {"taichung_4": (25, 25), "taichung_1": (10, 10)},
+                           {"taichung_heavy": (9, 30),
+                            "taichung_giant": (5, 18)}, 7)
+        assert "蓋到 Lv6：12 人" in full[2], full
+        assert "最常收的打卡點：高美濕地（25 人）" in full[2], full
+        assert "重擊型屍王被打倒：30 次" in full[2], full
+        assert "巨體型屍王被打倒：18 次" in full[2], full
+        # 成就達成率：只認 48 id、無資料回 None、分母為全服人數
+        assert achievement_card({}, 100) is None
+        assert achievement_card({"unknown_id": (5, 5)}, 100) is None
+        ach = achievement_card({"taoyuan_home": (12, 12),
+                                "ending_b": (3, 3)}, 100)
+        assert ach == (100, "人", "taoyuan_home：12、ending_b：3"), ach
+        assert len(ACHIEVEMENT_IDS) == 48
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
     import os
@@ -378,7 +606,7 @@ def main():
     totals = run_report(client, [], ["totalUsers", "eventCount"])
     users = int(totals.rows[0].metric_values[0].value)
     events = int(totals.rows[0].metric_values[1].value)
-    out = build_output(users, events, card_values(client))
+    out = build_output(users, events, card_values(client, users))
     with open("stats.json", "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     print(f"users={users} events={events} gate="

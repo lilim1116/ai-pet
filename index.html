@@ -143,6 +143,14 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 .row button{background:#f0a832;border:2px solid #2b2118;border-radius:12px;padding:9px 14px;font-size:15px;font-weight:700;flex:none;max-width:48%}
 .row button.plain{background:#fffaf0}
 .note{font-size:13.5px;opacity:.82;line-height:1.6}
+/* T-124③ 在地成就（統計面板內）：達成亮、還沒灰；不分等級。sheet 內捲，一屏原則不變 */
+#panel[data-kind="stats"] .ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:6px 0 4px}
+#panel[data-kind="stats"] .ach{border:2px solid #e0d2b2;border-radius:12px;padding:9px 11px;background:#f3ead8;color:#8a7a63;opacity:.78}
+#panel[data-kind="stats"] .ach.got{background:#fff6e3;border-color:#f0a832;color:#2b2118;opacity:1}
+#panel[data-kind="stats"] .ach b{font-size:15px;line-height:1.4}
+#panel[data-kind="stats"] .ach small{display:block;margin-top:3px;font-size:13px;line-height:1.55}
+#panel[data-kind="stats"] .ach-badge{float:right;font-size:12px;font-weight:700;border:1.5px solid #b8a888;border-radius:999px;padding:1px 8px;margin-left:8px;color:#8a7a63}
+#panel[data-kind="stats"] .ach.got .ach-badge{background:#f0a832;border-color:#2b2118;color:#2b2118}
 .save-card{border:2px solid #e0d2b2;border-radius:14px;padding:2px 12px 6px;margin:10px 0;background:#fffdf6}
 .save-card.active{border-color:#f0a832;background:#fff6e3}
 .save-card .row{flex-wrap:wrap}
@@ -1444,7 +1452,7 @@ function grantLoot(s,id,count){ // GrantLoot：入包+攜帶帳+任務收集
 }
 function carriedTotal(s){ return Object.values(s.carried).reduce((a,b)=>a+b,0); }
 // 趣味統計累計（個人紀錄；舊存檔缺欄位由 migrate/ensure 補齊，不丟紀錄）
-function defaultLifeStats(){ return { lootItems:0, lootKinds:{},
+function defaultLifeStats(){ return { lootItems:0, lootKinds:{}, cookedKinds:{}, // T-124③ cookedKinds：各食譜煮過次數（在地料理成就判定）
   restStarted:0, restCompleted:0, restInterrupted:0,
   sleepCount:0, sleepMinutesTotal:0, lastSleepMinutes:0 }; }
 function ensureLifeStats(s){
@@ -1452,9 +1460,9 @@ function ensureLifeStats(s){
     s.lifeStats = defaultLifeStats();
   const d = defaultLifeStats();
   for (const k of Object.keys(d)){
-    if (k === 'lootKinds'){
-      if (!s.lifeStats.lootKinds || typeof s.lifeStats.lootKinds !== 'object' ||
-          Array.isArray(s.lifeStats.lootKinds)) s.lifeStats.lootKinds = {};
+    if (k === 'lootKinds' || k === 'cookedKinds'){ // T-124③ 舊檔無 cookedKinds 當 {}（沒煮過）
+      if (!s.lifeStats[k] || typeof s.lifeStats[k] !== 'object' ||
+          Array.isArray(s.lifeStats[k])) s.lifeStats[k] = {};
     } else {
       const n = Number(s.lifeStats[k]);
       s.lifeStats[k] = isFinite(n) && n > 0 ? Math.floor(n) : 0;
@@ -1485,6 +1493,88 @@ function lifeStatsView(s){
     restInterrupted:L.restInterrupted };
 }
 
+
+// ---------- T-124③ 在地成就（每縣 5＋旅程 8，共 48；只有達成／還沒，不分等級）----------
+// 名稱與達成條件以 achievements_v3.json 為準（由遊戲資料產生，勿手改文案）；
+// 判定照 achievements_eval.js 移植，全部從存檔狀態算（唯一新欄位 cookedKinds）。
+const ACHIEVEMENT_DEFS = [
+  { id:"taoyuan_home", county:"桃園", group:"local", title:"桃園的家", how:"把桃園的安全屋修到 Lv6（拿到大溪陀螺）" },
+  { id:"taoyuan_postcards", county:"桃園", group:"local", title:"桃園明信片", how:"收齊 4 張景點照：青埔高鐵站、大溪老街、桃園忠烈祠、小烏來天空步道" },
+  { id:"taoyuan_heavy", county:"桃園", group:"local", title:"擊退停機坪重錘屍", how:"在桃園打倒重擊型屍王" },
+  { id:"taoyuan_giant", county:"桃園", group:"local", title:"擊退青埔月台巨屍", how:"在桃園打倒巨體型屍王" },
+  { id:"taoyuan_taste", county:"桃園", group:"local", title:"豆干滷味", how:"煮一次桃園在地料理「豆干滷味」" },
+  { id:"hsinchu_home", county:"新竹", group:"local", title:"新竹的家", how:"把新竹的安全屋修到 Lv6（拿到迎曦門模型）" },
+  { id:"hsinchu_postcards", county:"新竹", group:"local", title:"新竹明信片", how:"收齊 4 張景點照：東門城（迎曦門）、南寮漁港、北埔老街、六福村" },
+  { id:"hsinchu_heavy", county:"新竹", group:"local", title:"擊退九降風重錘屍", how:"在新竹打倒重擊型屍王" },
+  { id:"hsinchu_giant", county:"新竹", group:"local", title:"擊退迎曦門巨屍", how:"在新竹打倒巨體型屍王" },
+  { id:"hsinchu_taste", county:"新竹", group:"local", title:"米粉大餐", how:"煮一次新竹在地料理「米粉大餐」" },
+  { id:"miaoli_home", county:"苗栗", group:"local", title:"苗栗的家", how:"把苗栗的安全屋修到 Lv6（拿到龍騰斷橋小木雕）" },
+  { id:"miaoli_postcards", county:"苗栗", group:"local", title:"苗栗明信片", how:"收齊 4 張景點照：後龍好望角、通霄神社、明德水庫吊橋、龍騰斷橋" },
+  { id:"miaoli_heavy", county:"苗栗", group:"local", title:"擊退斷橋重錘屍", how:"在苗栗打倒重擊型屍王" },
+  { id:"miaoli_giant", county:"苗栗", group:"local", title:"擊退好望角巨屍", how:"在苗栗打倒巨體型屍王" },
+  { id:"miaoli_taste", county:"苗栗", group:"local", title:"粄條湯", how:"煮一次苗栗在地料理「粄條湯」" },
+  { id:"taichung_home", county:"台中", group:"local", title:"台中的家", how:"把台中的安全屋修到 Lv6（拿到湖心亭小模型）" },
+  { id:"taichung_postcards", county:"台中", group:"local", title:"台中明信片", how:"收齊 4 張景點照：國家歌劇院、宮原眼科、彩虹眷村、高美濕地" },
+  { id:"taichung_heavy", county:"台中", group:"local", title:"擊退綠川重錘屍", how:"在台中打倒重擊型屍王" },
+  { id:"taichung_giant", county:"台中", group:"local", title:"擊退歌劇院巨屍", how:"在台中打倒巨體型屍王" },
+  { id:"taichung_taste", county:"台中", group:"local", title:"太陽餅茶點", how:"煮一次台中在地料理「太陽餅茶點」" },
+  { id:"changhua_home", county:"彰化", group:"local", title:"彰化的家", how:"把彰化的安全屋修到 Lv6（拿到田尾乾燥花束）" },
+  { id:"changhua_postcards", county:"彰化", group:"local", title:"彰化明信片", how:"收齊 4 張景點照：八卦山天空步道、彰化孔廟、鹿港龍山寺、王功燈塔" },
+  { id:"changhua_heavy", county:"彰化", group:"local", title:"擊退鹿港重錘屍", how:"在彰化打倒重擊型屍王" },
+  { id:"changhua_giant", county:"彰化", group:"local", title:"擊退八卦山巨屍", how:"在彰化打倒巨體型屍王" },
+  { id:"changhua_taste", county:"彰化", group:"local", title:"肉圓大餐", how:"煮一次彰化在地料理「肉圓大餐」" },
+  { id:"yunlin_home", county:"雲林", group:"local", title:"雲林的家", how:"把雲林的安全屋修到 Lv6（拿到虎尾布袋戲偶）" },
+  { id:"yunlin_postcards", county:"雲林", group:"local", title:"雲林明信片", how:"收齊 4 張景點照：西螺大橋、虎尾糖廠鐵橋、劍湖山、古坑綠色隧道" },
+  { id:"yunlin_heavy", county:"雲林", group:"local", title:"擊退蔗田重錘屍", how:"在雲林打倒重擊型屍王" },
+  { id:"yunlin_giant", county:"雲林", group:"local", title:"擊退西螺大橋巨屍", how:"在雲林打倒巨體型屍王" },
+  { id:"yunlin_taste", county:"雲林", group:"local", title:"花生湯", how:"煮一次雲林在地料理「花生湯」" },
+  { id:"chiayi_home", county:"嘉義", group:"local", title:"嘉義的家", how:"把嘉義的安全屋修到 Lv6（拿到檜木精油皂）" },
+  { id:"chiayi_postcards", county:"嘉義", group:"local", title:"嘉義明信片", how:"收齊 4 張景點照：民雄劉家古厝、蘭潭、阿里山神木、北回歸線標誌" },
+  { id:"chiayi_heavy", county:"嘉義", group:"local", title:"擊退阿里山重錘屍", how:"在嘉義打倒重擊型屍王" },
+  { id:"chiayi_giant", county:"嘉義", group:"local", title:"擊退民雄古厝巨屍", how:"在嘉義打倒巨體型屍王" },
+  { id:"chiayi_taste", county:"嘉義", group:"local", title:"火雞肉飯大餐", how:"煮一次嘉義在地料理「火雞肉飯大餐」" },
+  { id:"tainan_home", county:"台南", group:"local", title:"台南的家", how:"把台南的安全屋修到 Lv6（拿到劍獅木牌）" },
+  { id:"tainan_postcards", county:"台南", group:"local", title:"台南明信片", how:"收齊 4 張景點照：井仔腳瓦盤鹽田、四草綠色隧道、林百貨、奇美博物館" },
+  { id:"tainan_heavy", county:"台南", group:"local", title:"擊退安平重錘屍", how:"在台南打倒重擊型屍王" },
+  { id:"tainan_giant", county:"台南", group:"local", title:"擊退井仔腳巨屍", how:"在台南打倒巨體型屍王" },
+  { id:"tainan_taste", county:"台南", group:"local", title:"牛肉湯大餐", how:"煮一次台南在地料理「牛肉湯大餐」" },
+  { id:"all_homes", county:"", group:"journey", title:"8縣都有家", how:"每個縣市的安全屋都修到 Lv6" },
+  { id:"all_postcards", county:"", group:"journey", title:"40 張明信片", how:"收齊全部打卡照（含每縣在家那張）" },
+  { id:"ending_a", county:"", group:"journey", title:"若水・結局 A", how:"走完主線結局 A" },
+  { id:"ending_b", county:"", group:"journey", title:"若水・結局 B", how:"走完主線結局 B" },
+  { id:"epilogue", county:"", group:"journey", title:"安平重逢", how:"看到結局 B 的後日談" },
+  { id:"three_cats", county:"", group:"journey", title:"三貓同居", how:"QQ、Dora、Mina 都入隊" },
+  { id:"all_letters", county:"", group:"journey", title:"信都讀完了", how:"收齊路上所有書信" },
+  { id:"all_bosses", county:"", group:"journey", title:"屍王都倒了", how:"16 隻屍王都打倒過" }
+];
+function achievementsView(s){
+  const CITY_ID = ['taoyuan','hsinchu','miaoli','taichung','changhua','yunlin','chiayi','tainan'];
+  const N = DATA.routeNodes.length, got = {};
+  const house = houseInfo(s).achievements || [];
+  const masks = (s.checkin && s.checkin.masks) || [];
+  const def = (s.boss && s.boss.defeated) || {};
+  const cooked = (s.lifeStats && s.lifeStats.cookedKinds) || {};
+  DATA.routeNodes.forEach((n, c) => {
+    const id = CITY_ID[c];
+    got[id + '_home'] = !!house[c];
+    got[id + '_postcards'] = ((masks[c] || 0) & 15) === 15; // 4 張景點照（在家那張不算）
+    got[id + '_heavy'] = !!def[bossKey(c, 'heavy')];
+    got[id + '_giant'] = !!def[bossKey(c, 'giant')];
+    got[id + '_taste'] = (Number(cooked[n.recipe_id]) || 0) > 0;
+  });
+  const fired = (s.events && s.events.lastFired) || {};
+  const letters = lettersView(s), cats = catList(s);
+  got.all_homes = house.filter(Boolean).length === N;
+  got.all_postcards = masks.length === N && masks.every(m => (m & 31) === 31); // 含每縣在家那張共 40
+  got.ending_a = hasNamedFlag(s, 'kFlagEndingA') || !!fired[895];
+  got.ending_b = hasNamedFlag(s, 'kFlagEndingB') || !!fired[896];
+  got.epilogue = !!fired[1069];
+  got.three_cats = cats.length > 0 && cats.every(c => c.joined);
+  got.all_letters = letters.length > 0 && letters.every(l => l.got);
+  got.all_bosses = Object.keys(def).filter(k => def[k]).length >= N * 2;
+  return ACHIEVEMENT_DEFS.map(d => ({ id:d.id, county:d.county, group:d.group,
+    title:d.title, how:d.how, got:!!got[d.id] }));
+}
 
 // ---------- 日記（少波自己寫的當天紀錄；與探索撿到的書信分開）----------
 // 書信＝別人留下的故事（lettersView）；日記＝睡眠結算時依當天實際發生
@@ -2159,6 +2249,9 @@ function migrate(raw, now){
    'companionRecAcc','healthImport','lifeStats'].forEach(deep);
   s.lifeStats.lootKinds = sanitizeNumDict(
     isPlainObj(s.lifeStats.lootKinds) ? s.lifeStats.lootKinds : {},
+    n => { const v = Math.floor(n); return v > 0 ? Math.min(v, 999999) : null; });
+  s.lifeStats.cookedKinds = sanitizeNumDict( // T-124③ 舊檔無此欄→{}，壞值清掉
+    isPlainObj(s.lifeStats.cookedKinds) ? s.lifeStats.cookedKinds : {},
     n => { const v = Math.floor(n); return v > 0 ? Math.min(v, 999999) : null; });
   ensureLifeStats(s);
   // 字典型紀錄：有就原樣、沒有才給預設（絕不合併開局內容）
@@ -3580,6 +3673,8 @@ function cookRecipe(s, recipeId){
   s.hp = Math.min(maxHp(s), s.hp + hpGain);
   addBuff(s, r.buff, r.magnitude, r.minutes, r.id);
   addAffection(s,'care',1); logPush(ensureDayLog(s).cooked, r.name);
+  { const L = ensureLifeStats(s); // T-124③ 煮成功才記（失敗路徑上面已 return）
+    L.cookedKinds[r.id] = (Number(L.cookedKinds[r.id]) || 0) + 1; }
   updateZeroStates(s);
   return { ok:true, msg:'煮了'+r.name+'，飽食 +'+satiety
       +(hpGain > 0 ? '，血量 +'+hpGain : '')
@@ -6347,7 +6442,7 @@ const PetEngine = {
   pickEnvLine, envLineForDepart, envLineForReturn, envLineForHome,
   questList, tomorrowQuests, canSleep, canWake, nextWakeAt, sleep, wake,
   DIARY_LIMIT, DIARY_CHARACTERS, diaryCharacters, diaryList, diaryEntry,
-  lifeStatsView, LOOT_ACHIEVEMENT_TIERS,
+  lifeStatsView, LOOT_ACHIEVEMENT_TIERS, achievementsView, ACHIEVEMENT_DEFS, // T-124③
   mergeDiaries, generateDiary,
   BalanceGame, TimingTapGame, MeasureGame, LotGame, RingTossGame, PourGame,
   TavernPour, CatchBallGame, ShootingGame, startShooting, settleShooting,
@@ -7069,7 +7164,7 @@ global.AI_PET_FIREBASE_CONFIG = {
 </script>
 <script>
 // analytics.js — AI 寵物網頁版 GA4 事件追蹤（gtag.js 直連）
-// 作者：非公司小幫手。對應事件字典 v2（32 事件，2026-12-13 趣味統計拍板：步數每1000一格不送數值；累加物資/書信/日記/睡眠/休息中斷卡）。
+// 作者：非公司小幫手。對應事件字典 v3（T-124② TRACK_SPEC 36 事件；步數每1000一格不送數值）。
 // 不走 Firebase Analytics：專案 apiKey 已收緊只准 Identity Toolkit／
 // Firestore／Token Service，Firebase Analytics 需要的 installations 等
 // API 不在名單內，logEvent 會被擋、DebugView 全空。gtag.js 直連
@@ -7084,27 +7179,57 @@ global.AI_PET_FIREBASE_CONFIG = {
   'use strict';
   var GTAG_SRC = 'https://www.googletagmanager.com/gtag/js?id=';
   var MEASUREMENT_ID = 'G-P4VEH7E6MJ'; // firebase-config 有值時以該值為準
-  // 參數白名單：只允許字典內的參數名，其餘一律丟棄
-  var ALLOWED = {};
-  ('day level app_version platform logged_in steps_bucket is_new_player depth ' +
-   'scene_band event_id event_category choice_index result enemy_type turns context ' +
-   'hits_bucket wave_level duration_bucket food_id play_type recipe_id trade_type ' +
-   'item_category cat_id dispatch_type upgrade_id upgrade_level new_level tasks_done ' +
-   'method direction permission_type source error_code moves_count debug_mode ' +
-   'character_id balls_thrown balls_caught balls_perfect best_streak attacks_count ' +
-   'event_rarity max_depth return_reason reached_city kills downs shots hits ' +
-   'loot_items_today loot_total_bucket letters_unlocked letters_total diary_count ' +
-   'sleep_duration_bucket'
-  ).split(' ').forEach(function (k) { ALLOWED[k] = 1; });
-  // 事件名白名單：只送字典 v2 的 32 個事件，其餘丟棄（防誤埋/拼錯送出未知事件）
-  var ALLOWED_EVENTS = {};
-  ('game_start explore_move event_triggered event_choice battle_start battle_end ' +
-   'shooting_start shooting_end zombie_wave_start zombie_wave_end pet_feed pet_pet ' +
-   'pet_play pet_rest cooking_done market_trade cat_recruited cat_dispatched ' +
-   'cat_returned safehouse_upgrade level_up sleep_start sleep_settlement wake_up ' +
-   'cloud_login cloud_sync save_export save_import permission_result step_source ' +
-   'error_occurred explore_end'
-  ).split(' ').forEach(function (k) { ALLOWED_EVENTS[k] = 1; });
+  // T-124② 單一事件字典 v3（36 事件）：事件與參數白名單都由 TRACK_SPEC 產生，
+  // 新增內容不用補追蹤；只有新增一種玩法動作才加事件。舊事件不改名。
+  // 全域參數由 syncAnalyticsContext 一處同步、每個事件自動帶（見 track()）。
+  var TRACK_GLOBAL_PARAMS = ['day', 'level', 'app_version', 'logged_in', 'platform',
+    'character_id', 'debug_mode', 'county', 'house_level', 'difficulty', 'shell', 'build'];
+  var TRACK_SPEC = {
+    game_start: ['steps_bucket', 'reached_city', 'is_new_player'],
+    explore_move: ['depth', 'scene_band'],
+    event_triggered: ['event_id', 'event_category', 'context', 'event_rarity'],
+    event_choice: ['event_id', 'choice_index', 'result'],
+    battle_start: ['enemy_type', 'depth'],
+    battle_end: ['enemy_type', 'result', 'turns', 'attacks_count', 'kills', 'downs'],
+    shooting_start: ['context'],
+    shooting_end: ['result', 'hits_bucket', 'shots', 'hits', 'kills'],
+    zombie_wave_start: ['wave_level'],
+    zombie_wave_end: ['result', 'duration_bucket'],
+    pet_feed: ['food_id'],
+    pet_pet: [],
+    pet_play: ['play_type', 'balls_thrown', 'balls_caught', 'balls_perfect', 'best_streak'],
+    pet_rest: ['result'],
+    cooking_done: ['recipe_id'],
+    market_trade: ['trade_type', 'item_category'],
+    cat_recruited: ['cat_id'],
+    cat_dispatched: ['cat_id', 'dispatch_type'],
+    cat_returned: ['cat_id', 'result'],
+    safehouse_upgrade: ['upgrade_id', 'upgrade_level'],
+    level_up: ['new_level'],
+    sleep_start: [],
+    sleep_settlement: ['steps_bucket', 'tasks_done', 'kills', 'downs', 'loot_items_today',
+      'loot_total_bucket', 'letters_unlocked', 'letters_total', 'diary_count'],
+    wake_up: ['sleep_duration_bucket'],
+    cloud_login: ['result', 'method'],
+    cloud_sync: ['result', 'direction'],
+    save_export: [],
+    save_import: ['result'],
+    permission_result: ['permission_type', 'result'],
+    step_source: ['source'],
+    error_occurred: ['error_code', 'context'],
+    explore_end: ['result', 'return_reason', 'max_depth', 'moves_count',
+      'duration_bucket', 'reached_city'],
+    content_unlock: ['content_type', 'content_id'],
+    ui_open: ['panel_id'],
+    setting_change: ['setting_id', 'value'],
+    county_move: ['move_type']
+  };
+  var ALLOWED = {}, ALLOWED_EVENTS = {};
+  TRACK_GLOBAL_PARAMS.forEach(function (k) { ALLOWED[k] = 1; });
+  Object.keys(TRACK_SPEC).forEach(function (ev) {
+    ALLOWED_EVENTS[ev] = 1;
+    TRACK_SPEC[ev].forEach(function (k) { ALLOWED[k] = 1; });
+  });
 
   var queue = [];        // 初始化完成前的事件先排隊（上限 100）
   var logEventFn = null; // 就緒後指向 gtag('event', ...)
@@ -7138,20 +7263,26 @@ global.AI_PET_FIREBASE_CONFIG = {
     } catch (e) { /* no-op */ }
   }
   var state = { mid: '', script: 'pending', sent: [] }; // debug 診斷用
-  var context = { day: 0, level: 0, app_version: '', logged_in: 0, character_id: 'shaobo' };
+  var context = { day: 0, level: 0, app_version: '', logged_in: 0, character_id: 'shaobo',
+    county: '', house_level: 0, difficulty: '', shell: '', build: '' }; // T-124② 全域情境
   var debug = /[?&]debug_analytics=1/.test(location.search);
 
   function platform() {
+    var cap = window.Capacitor;
+    if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform())
+      return 'apk_android'; // T-124① APK 與 Android 瀏覽器分開
     var ua = navigator.userAgent || '';
     if (/iPhone|iPad|iPod/.test(ua)) return 'web_ios';
     if (/Android/.test(ua)) return 'web_android';
     return 'web_desktop';
   }
-  function clean(params) {
+  function clean(params, eventName) {
     var out = {};
     if (!params) return out;
+    var spec = TRACK_SPEC[eventName] || [];
     for (var k in params) {
-      if (!ALLOWED[k]) continue;
+      // 只准該事件字典參數＋全域參數，其餘丟棄（防誤傳個資/GPS/健康原始資料）
+      if (spec.indexOf(k) < 0 && TRACK_GLOBAL_PARAMS.indexOf(k) < 0) continue;
       var v = params[k];
       if (typeof v === 'string') v = v.slice(0, 100);
       if (typeof v === 'number' && !isFinite(v)) continue;
@@ -7193,10 +7324,14 @@ global.AI_PET_FIREBASE_CONFIG = {
     try {
       if (!enabled) return;
       if (!ALLOWED_EVENTS[name]) return;
-      var p = clean(params);
+      var p = clean(params, name);
       p.day = context.day; p.level = context.level;
       p.app_version = context.app_version; p.logged_in = context.logged_in;
       p.platform = platform(); p.character_id = context.character_id || 'shaobo';
+      // T-124② 全域情境自動帶；county 呼叫點明給時（如 safehouse_upgrade）以明給為準
+      if (!p.county) p.county = context.county;
+      p.house_level = context.house_level; p.difficulty = context.difficulty;
+      p.shell = context.shell; p.build = context.build;
       if (debug) p.debug_mode = true;
       if (logEventFn) send(name, p);
       else if (!failed && queue.length < 100) queue.push([name, p]);
@@ -7312,6 +7447,7 @@ global.AI_PET_FIREBASE_CONFIG = {
   function isEnabled() { return enabled; }
 
   window.PetAnalytics = { track: track, setContext: setContext, stepsBucket: stepsBucket,
+    spec: TRACK_SPEC, globalParams: TRACK_GLOBAL_PARAMS, // T-124② 合約測試 seam
     setEnabled: setEnabled, isEnabled: isEnabled,
     lootTotalBucket: lootTotalBucket, sleepDurationBucket: sleepDurationBucket,
     // 測試 seam：讀初始化前排隊中的事件（唯讀副本），驗白名單/參數組裝
@@ -7614,6 +7750,7 @@ function createFirebaseAdapter(config, importFn, opts){
     return /cancel/i.test(t);
   }
   let app = null, auth = null, db = null, mods = null, user = null, authReady = null, lastAuthError = null;
+  let lastLoginMethod = '', redirectLoginResult = ''; // T-124①
   async function init(){
     if (app) return;
     const [appMod, authMod, fsMod] = await Promise.all([
@@ -7641,6 +7778,7 @@ function createFirebaseAdapter(config, importFn, opts){
     } catch (e) { lastAuthError = e; }
     if (redirectPending) {
       try { sessionStorage.removeItem('cloudRedirectPending'); } catch (e) {}
+      lastLoginMethod = 'google_redirect';
       if (!user && !lastAuthError) {
         // 等登入態真正建立（最多 8 秒），逾時才判定未登入
         await Promise.race([authReady, new Promise(r => setTimeout(r, 8000))]);
@@ -7649,6 +7787,7 @@ function createFirebaseAdapter(config, importFn, opts){
       // 一般開頁：等第一次 auth 事件（已登入會在上方 resolve；未登入給短暫窗口）
       await Promise.race([authReady, new Promise(r => setTimeout(r, 1500))]);
     }
+    if (redirectPending) redirectLoginResult = user ? 'success' : 'fail'; // T-124① 跳轉回來補送用
     resolveAuth(user);
   }
   const slotRef = (uid, slot) => mods.fsMod.doc(db, 'users', uid, 'saves', 'slot' + (slot + 1));
@@ -7657,6 +7796,8 @@ function createFirebaseAdapter(config, importFn, opts){
     async init(){ await init(); return user; },
     currentUser(){ return user; },
     authError(){ return lastAuthError; },
+    lastLoginMethod(){ return lastLoginMethod; },
+    redirectLoginResult(){ return redirectLoginResult; },
     async signIn(){
       await init();
       // T-096：App 內 WebView 跑不了 signInWithPopup/Redirect，改原生 Google 登入拿 idToken
@@ -7675,6 +7816,7 @@ function createFirebaseAdapter(config, importFn, opts){
             const cred = await mods.authMod.signInWithCredential(auth,
               mods.authMod.GoogleAuthProvider.credential(idToken));
             user = { uid:cred.user.uid, displayName:cred.user.displayName || '', email:cred.user.email || '' };
+            lastLoginMethod = 'google_native'; // T-124①
             return user;
           } catch (e) {
             if (isLoginCancel(e)) {
@@ -7690,10 +7832,12 @@ function createFirebaseAdapter(config, importFn, opts){
       try {
         const r = await mods.authMod.signInWithPopup(auth, provider);
         user = { uid:r.user.uid, displayName:r.user.displayName || '', email:r.user.email || '' };
+        lastLoginMethod = 'google_popup'; // T-124①
         return user;
       } catch (e) {
         if (e && ['auth/popup-blocked','auth/operation-not-supported-in-this-environment',
             'auth/internal-error','auth/cancelled-popup-request'].includes(e.code)){
+          lastLoginMethod = 'google_redirect'; // T-124①
           try { sessionStorage.setItem('cloudRedirectPending','1'); } catch (e2) {}
           await mods.authMod.signInWithRedirect(auth, provider); // 頁面會跳走，回來後 init 收尾
           return null;
@@ -7798,7 +7942,8 @@ function createCloudSync(opts){
     saveCloudMeta({ enabled:true });
     try {
       const u = await adapter.signIn();
-      return { ok:!!u, user:u, redirecting:!u };
+      return { ok:!!u, user:u, redirecting:!u,
+        method:(adapter.lastLoginMethod && adapter.lastLoginMethod()) || 'google_popup' }; // T-124①
     } catch (e) {
       if (!wasEnabled) saveCloudMeta({ enabled:false }); // 登入失敗不假裝已開啟
       throw e;
@@ -7814,6 +7959,8 @@ function createCloudSync(opts){
     if (configured() && cloudMeta().enabled && adapter.init) await adapter.init();
     const st = status();
     if (adapter && adapter.authError && adapter.authError()) st.authError = adapter.authError();
+    if (adapter && adapter.redirectLoginResult && adapter.redirectLoginResult())
+      st.redirectLogin = adapter.redirectLoginResult(); // T-124①
     return st;
   }
   // 同步基準綁 uid：換 Google 帳號後舊基準不套用到新帳號的雲端文件，
@@ -8139,20 +8286,114 @@ const cloud=window.CloudSync.createCloudSync({
   getMeta:()=>store.meta(), setMeta:patch=>store.setMeta(patch),
   migrate:st=>E.migrate(st,new Date())});
 if(IS_LOCAL_DEV) window.PetSave={store:store,cloud:cloud}; /* 診斷/測試 seam，僅 localhost */
-/* ===== GA4 匿名統計（analytics.js，事件字典 v2 共 32 事件）=====
+/* ===== GA4 匿名統計（analytics.js，事件字典 v3 共 36 事件）=====
    只在 UI 結果處埋點、參數只放遊戲狀態（不放個資/GPS/健康原始資料，步數只送區間）；
    PetAnalytics 不存在或被擋一律 no-op。每次 track 前先 setContext 同步
    day/level/app_version/logged_in，狀態變化自動跟上。 */
 let analyticsGameStarted=false, battleTurns=0, battleAttacks=0, battleEnemyType='', hordeStartedAt=0;
 let exploreTrip=null; // 一趟探索起訖（explore_end 用）：maxDepth/moves/startedAt
 let lastStepSource='', lastPermissionResult={};
-function syncAnalyticsContext(){ try{ if(window.PetAnalytics) PetAnalytics.setContext({
+function analyticsAppVersion(){ // T-124① 網頁部署日 / APK 版號，不再送實機韌體常數
+  try{ if(window.NativeBridge&&NativeBridge.isNative()) return 'apk_'+NativeBridge.APP_VERSION;
+    const t=Date.parse(document.lastModified||'');
+    if(isFinite(t)&&t>0){ const d=new Date(t),p2=n=>String(n).padStart(2,'0');
+      return 'web_'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate()); }
+  }catch(e){}
+  return 'web_unknown'; }
+function syncAnalyticsContext(){ try{ if(window.PetAnalytics){ // T-124② 全域情境只改這一處
+  const ci=E.cityIndex(s), av=analyticsAppVersion();
+  PetAnalytics.setContext({
   day:s.day, level:s.level,
-  app_version:NativeBridge.SYNC_FIRMWARE,
-  logged_in:cloud.user()?1:0, character_id:'shaobo' }); }catch(e){} }
+  app_version:av, // T-124① apk_<版號>／web_<部署日>，不重複改
+  county:CITIES[ci]||'unknown', house_level:E.countyLevelOf(s,ci),
+  difficulty:E.difficultyOf(s),
+  shell:(window.NativeBridge&&NativeBridge.isNative())?'apk':'web',
+  build:av.replace(/^(apk|web)_/,''), // 網頁 YYYYMMDD／APK 版號
+  logged_in:cloud.user()?1:0, character_id:'shaobo' }); } }catch(e){} }
 function track(name,params){ try{ if(!window.PetAnalytics) return;
   syncAnalyticsContext(); PetAnalytics.track(name,params||{}); }catch(e){} }
 function stepsBucketOf(n){ return window.PetAnalytics?PetAnalytics.stepsBucket(n):'0'; }
+/* ===== T-124② content_unlock：存檔差異自動送（新內容寫進既有欄位就自動追）=====
+   render 後比對快照；快照依存檔格 localStorage。切格/匯入/雲端拉下/新檔/
+   第一次載入新版只重設基準不送（applyState 統一重設、無快照時建基準）。
+   一次最多送 20 筆，超過的排 pending 下一輪 render 繼續送、不丟。
+   欄位真名（讀碼確認）：checkin.masks、events.letterBits、foundBits、
+   recipesUnlocked、house.countyLevel、boss.defeated（"縣:heavy|giant"）、
+   events.namedFlags.kFlagEndingA/B、cats.<id>.joined。
+   成就（T-124③）：以 E.achievementsView(s) 算出的已達成 id 集合比對
+   （不用頂層 s.achievements）；②舊快照 achievement=null 那次只建基準不補送，
+   之後新達成才送。house.achievements 是各縣 Lv6 旗標（與 house_level 重複）不另送。
+   後日談無獨立旗標（事件1069 設 kFlagEndingA）：基準已有結局B、新出現 A
+   即判定 epilogue，否則 ending_a。 */
+/* T-124② content_unlock 純函數（test 抽出實跑） */
+function trackSnapshotOf(st){
+  const numArr=(a,n)=>Array.from({length:n},(_,i)=>Math.max(0,Math.floor(Number((a||[])[i])||0))>>>0);
+  const cats=(st&&st.cats)||{};
+  let achievement=null; // T-124③ 已達成成就 id 集合；算不出來回 null（該次不送、不誤報）
+  try{ achievement=E.achievementsView(st).filter(a=>a.got).map(a=>a.id).sort(); }
+  catch(e){ achievement=null; }
+  const nf=(st&&st.events&&st.events.namedFlags)||{};
+  return {
+    checkin:numArr(st&&st.checkin&&st.checkin.masks,8),
+    letter:numArr(st&&st.events&&st.events.letterBits,11),
+    codex:numArr(st&&st.foundBits,6),
+    recipe:[...new Set(((st&&st.recipesUnlocked)||[]).map(v=>Math.floor(Number(v)||0)))].sort((a,b)=>a-b),
+    house:numArr(st&&st.house&&st.house.countyLevel,8).map(v=>Math.min(6,Math.max(1,v||1))),
+    boss:Object.keys((st&&st.boss&&st.boss.defeated)||{}).filter(k=>st.boss.defeated[k]).sort(),
+    ending:['kFlagEndingA','kFlagEndingB'].filter(k=>nf[k]),
+    cat:['qq','dora','mina'].concat(Object.keys(cats).filter(id=>!['qq','dora','mina'].includes(id)))
+      .filter(id=>cats[id]&&cats[id].joined),
+    achievement:achievement };
+}
+function trackUnlockDiff(prev,cur){
+  const out=[], add=(t,id)=>out.push({content_type:t,content_id:String(id)});
+  const bitDiff=(type,prevWords,curWords,idOf)=>{
+    (curWords||[]).forEach((word,w)=>{
+      let fresh=((word>>>0)&~(((prevWords||[])[w]||0)>>>0))>>>0;
+      for(let b=0;b<32;b++) if(fresh&(1<<b)) add(type,idOf(w,b)); }); };
+  bitDiff('checkin',prev.checkin,cur.checkin,(c,b)=>CITIES[c]+'_'+(b+1));
+  bitDiff('letter',prev.letter,cur.letter,(set,b)=>'set'+set+'_'+b);
+  bitDiff('codex',prev.codex,cur.codex,(w,b)=>String(w*32+b));
+  const prevRecipe=new Set(prev.recipe||[]);
+  (cur.recipe||[]).forEach(id=>{ if(!prevRecipe.has(id)) add('recipe',id); });
+  (cur.house||[]).forEach((lv,c)=>{ const from=(prev.house||[])[c]||1;
+    for(let n=from+1;n<=lv;n++) add('house_level',CITIES[c]+'_lv'+n); });
+  const prevBoss=new Set(prev.boss||[]);
+  (cur.boss||[]).forEach(k=>{ if(prevBoss.has(k)) return;
+    const m=/^(\d+):(heavy|giant)$/.exec(k);
+    add('boss',m?(CITIES[+m[1]]||('county'+m[1]))+'_'+m[2]:k.replace(/[^a-z0-9_]/gi,'_')); });
+  const prevEnding=new Set(prev.ending||[]), curEnding=new Set(cur.ending||[]);
+  if(curEnding.has('kFlagEndingA')&&!prevEnding.has('kFlagEndingA')){
+    if(prevEnding.has('kFlagEndingB')) add('epilogue','anping_epilogue');
+    else add('ending','ending_a'); }
+  if(curEnding.has('kFlagEndingB')&&!prevEnding.has('kFlagEndingB')) add('ending','ending_b');
+  const prevCat=new Set(prev.cat||[]);
+  (cur.cat||[]).forEach(id=>{ if(!prevCat.has(id)) add('cat',id); });
+  if(prev.achievement!=null&&cur.achievement!=null){ // ②舊快照 null 那次只建基準、不補送已達成
+    const prevAch=new Set(prev.achievement);
+    cur.achievement.forEach(id=>{ if(!prevAch.has(id)) add('achievement',id); }); }
+  return out;
+}
+/* /T-124② content_unlock 純函數 */
+const TRACK_SNAP_PREFIX='ai-pet-track-snap-v1:'; // +存檔格 index
+function trackSnapKey(slot){ return TRACK_SNAP_PREFIX+slot; }
+function resetTrackSnapshot(){ try{ // 切格/匯入/雲端拉下/新檔：只重設基準不送
+  localStorage.setItem(trackSnapKey(store.activeIndex()),
+    JSON.stringify({snap:trackSnapshotOf(s),pending:[]})); }catch(e){} }
+function clearTrackSnapshot(slot){ try{ localStorage.removeItem(trackSnapKey(slot)); }catch(e){} }
+function checkContentUnlocks(){ try{
+  const key=trackSnapKey(store.activeIndex()), cur=trackSnapshotOf(s);
+  const raw=localStorage.getItem(key);
+  if(!raw){ localStorage.setItem(key,JSON.stringify({snap:cur,pending:[]})); return; } // 第一次載入新版建基準
+  let stored=null; try{ stored=JSON.parse(raw); }catch(e){}
+  if(!stored||!stored.snap){ localStorage.setItem(key,JSON.stringify({snap:cur,pending:[]})); return; }
+  const pending=(Array.isArray(stored.pending)?stored.pending:[])
+    .concat(trackUnlockDiff(stored.snap,cur));
+  const send=pending.slice(0,20), rest=pending.slice(20); // 一次最多 20 筆
+  // 先寫快照再送：統計關閉時不囤積、之後打開不補送舊解鎖
+  localStorage.setItem(key,JSON.stringify({snap:cur,pending:rest}));
+  send.forEach(u=>track('content_unlock',{content_type:u.content_type,content_id:u.content_id}));
+}catch(e){} }
 function trackStepSource(src){ if(src&&src!==lastStepSource){ lastStepSource=src;
   track('step_source',{source:src}); } }
 function trackPermission(type,result){ if(lastPermissionResult[type]!==result){
@@ -8160,11 +8401,24 @@ function trackPermission(type,result){ if(lastPermissionResult[type]!==result){
   track('permission_result',{permission_type:type,result:result}); } }
 function hordeDurationBucket(){ const sec=hordeStartedAt?(Date.now()-hordeStartedAt)/1000:0;
   return sec<10?'lt_10s':sec<30?'10_30s':'30s_plus'; }
-function exploreTripStart(){ exploreTrip={maxDepth:s.depth||0,moves:0,startedAt:Date.now()}; }
-function exploreTripMove(){ if(!exploreTrip) exploreTripStart();
-  exploreTrip.moves++; exploreTrip.maxDepth=Math.max(exploreTrip.maxDepth,s.depth||0); }
-function exploreTripEnd(result,reason){ const t=exploreTrip||{maxDepth:s.depth||0,moves:0,startedAt:0};
+const EXPLORE_TRIP_KEY='ai-pet-explore-trip-v1'; // T-124① 重開頁/切App回來接得上
+function exploreTripSave(){ try{ if(exploreTrip)
+  sessionStorage.setItem(EXPLORE_TRIP_KEY,JSON.stringify(exploreTrip)); }catch(e){} }
+function exploreTripRestore(){ if(exploreTrip) return exploreTrip;
+  try{ const t=JSON.parse(sessionStorage.getItem(EXPLORE_TRIP_KEY)||'null');
+    if(t&&isFinite(t.moves)&&isFinite(t.maxDepth)&&isFinite(t.startedAt)&&t.startedAt>0)
+      exploreTrip={maxDepth:t.maxDepth,moves:t.moves,startedAt:t.startedAt};
+  }catch(e){}
+  return exploreTrip; }
+function exploreTripStart(){ exploreTrip={maxDepth:s.depth||0,moves:0,startedAt:Date.now()};
+  exploreTripSave(); }
+function exploreTripMove(){ if(!exploreTripRestore()) exploreTripStart();
+  exploreTrip.moves++; exploreTrip.maxDepth=Math.max(exploreTrip.maxDepth,s.depth||0);
+  exploreTripSave(); }
+function exploreTripEnd(result,reason){ const t=exploreTripRestore()||
+    {maxDepth:s.depth||0,moves:0,startedAt:0};
   exploreTrip=null;
+  try{ sessionStorage.removeItem(EXPLORE_TRIP_KEY); }catch(e){}
   track('explore_end',{result:result,return_reason:reason||'unknown',
     max_depth:t.maxDepth,moves_count:t.moves,
     duration_bucket:!t.startedAt?'unknown':(Date.now()-t.startedAt)<60000?'lt_1m':
@@ -8673,6 +8927,7 @@ function setGrey(btn,label,reason){ btn.classList.toggle('grey',!!reason);
   btn.innerHTML=esc(label)+(reason?'<small>'+esc(reason)+'</small>':''); }
 function openPanel(kind,title,html){ $('panel').dataset.kind=kind; const wasOpen=$('panel').classList.contains('open');
   const sameKind=wasOpen&&panelKind===kind; panelKind=kind;
+  if(!sameKind) track('ui_open',{panel_id:kind}); // T-124② 同面板重繪不重複送
   $('panel-title').textContent=title; $('panel-body').innerHTML=html;
   $('panel').classList.add('open'); if(!sameKind) $('panel').scrollTop=0; }
 function closePanel(){ $('panel').classList.remove('open'); panelKind=''; pumpHomeAnims(); updatePendingEntry(); }
@@ -8927,9 +9182,10 @@ function finishDepartAnim(){
   $('depart-overlay').classList.remove('open');
   const r=E.departCounty(s,Math.random);
   if(r.reason==='mainlineClue'&&r.event){ // T-077 出縣前補發主線線索，看完再按出發
-    toast('先把這條線索看完，再往南走'); save(); render(); showEventResult(r.event); return; }
+    toast('先把這條線索看完，再往南走'); save(); render(); showEventResult(r.event,null,'mainline'); return; }
   s.nodeArrivalPending=-1; // 動畫已演，不再播抵達開車
-  if(r.ok){ feedback('victory'); say('到'+r.county+'了。路牌出現的時候，站著看了很久。','happy');
+  if(r.ok){ track('county_move',{move_type:'depart'}); // T-124② departCounty 成功
+    feedback('victory'); say('到'+r.county+'了。路牌出現的時候，站著看了很久。','happy');
     toast('抵達'+r.county+(r.starter?'，在地材料起始包已入包':''));
     if(r.gatePending>=0) toast('里程還夠再跨一縣，可以繼續南下'); }
   save(); render(); }
@@ -8951,7 +9207,7 @@ function startDepartAnim(){
     },1700);
   },1600); }
 $('rg-depart').onclick=()=>{ s.autoDepartAsked=true; feedback('tap'); startDepartAnim(); };
-$('rg-stay').onclick=()=>{ feedback('tap'); E.stayCounty(s); save(); render(); };
+$('rg-stay').onclick=()=>{ feedback('tap'); E.stayCounty(s); track('county_move',{move_type:'stay'}); save(); render(); }; // T-124②
 $('rg-auto').onclick=()=>{ feedback('tap'); E.setAutoDepart(s,true); save(); startDepartAnim(); };
 $('depart-skip').onclick=()=>{ feedback('tap');
   if(departAnimActive&&!departSignShown){ /* T-100 跳過先跳到路牌最後畫面停留 1.8s，再點才結束 */
@@ -9050,7 +9306,8 @@ function renderNow(){
     setGrey($('btn-wake'),'喚醒少波',wg.ok?'':wg.reason); }
   if(walkMode) $('walk-steps').textContent='今日 '+s.todaySteps+' 步';
   renderMotion();
-  if(s.restJustDone){ s.restJustDone=false; feedback('wake'); say(E.restDoneText(s),'happy'); }
+  if(s.restJustDone){ s.restJustDone=false; track('pet_rest',{result:'completed'}); // T-124① tick完成也要送
+    feedback('wake'); say(E.restDoneText(s),'happy'); }
   if(s.levelUpPending>0){ s.levelUpPending=0;
     track('level_up',{new_level:s.level});
     queueHomeAnim('level',{level:s.level}); }
@@ -9088,6 +9345,7 @@ function renderNow(){
   prevResting=resting; prevRestKey=restKey;
   maybeNeedBubble(); pumpHomeAnims();
   save();
+  checkContentUnlocks(); // T-124② render 後存檔差異自動送 content_unlock
 }
 function showView(name){ curView=name;
   ['home','explore','battle','shoot','horde','drive'].forEach(v=>
@@ -9178,6 +9436,18 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
   const row=(t,v)=>'<div class="row"><div class="grow"><b>'+esc(t)+'</b></div><div>'+esc(v)+'</div></div>';
   const codex=E.codexList(s).filter(x=>x.found).length;
   const life=E.lifeStatsView(s);
+  // T-124③ 在地成就 48：每縣 5＋旅程 8，達成亮、還沒灰，不分金銀銅
+  const ach=E.achievementsView(s), achGot=ach.filter(a=>a.got).length;
+  const achCard=a=>'<div class="ach'+(a.got?' got':'')+'"><span class="ach-badge">'
+    +(a.got?'達成':'還沒')+'</span><b>'+esc(a.title)+'</b><small>'+esc(a.how)+'</small></div>';
+  const achGroup=(name,list)=>'<h3 class="menu-group">'+esc(name)+'（'
+    +list.filter(a=>a.got).length+'/'+list.length+'）</h3><div class="ach-grid">'
+    +list.map(achCard).join('')+'</div>';
+  const achHtml='<h3 class="menu-group">在地成就（'+achGot+'/'+ach.length+'）</h3>'
+    +'<p class="note">每個成就只有達成／還沒，不分等級。往南走，慢慢把每一縣過成家。</p>'
+    +[...new Set(ach.filter(a=>a.group==='local').map(a=>a.county))]
+      .map(c=>achGroup(c,ach.filter(a=>a.group==='local'&&a.county===c))).join('')
+    +achGroup('旅程',ach.filter(a=>a.group==='journey'));
   openPanel('stats','趣味統計',
     '<h3 class="menu-group">你的紀錄</h3>'
    +row('一起走過的日子','第 '+s.day+' 天')
@@ -9193,9 +9463,7 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
    +row('發現圖鑑',codex+' / '+E.codexList(s).length)
    +row('入隊的貓',joinedCats().length?joinedCats().map(c=>c.name).join('、'):'還沒有')
    +row('日記',E.diaryList(s).length+' 篇')
-   +row('探索物資成就',life.lootItems+' 件・'+life.lootKinds+' 種（成就 '
-     +life.lootTier+'/'+life.lootTierTotal
-     +(life.lootNextTier?'，下一階 '+life.lootNextTier+' 件':'，已全解')+'）')
+   +row('探索物資','撿過 '+life.lootItems+' 件・'+life.lootKinds+' 種') // T-124③ 拿掉階級
    +row('安全屋成就',E.houseInfo(s).achievements.filter(Boolean).length+' / 8（各縣的家）')
    +row('打卡',E.checkinView(s).gotCount+' / 40 張')
    +row('解鎖書信',life.lettersUnlocked+' / '+life.lettersTotal+' 封')
@@ -9203,7 +9471,8 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
    +row('通常睡多久喚醒',life.sleepCount
      ? '平均約 '+(Math.round(life.avgSleepMinutes/6)/10)+' 小時（'+life.sleepCount+' 晚）'
      : '還沒有紀錄')
-   +row('休息被打斷',life.restInterrupted+' 次（睡滿 '+life.restCompleted+' 次）'));
+   +row('休息被打斷',life.restInterrupted+' 次（睡滿 '+life.restCompleted+' 次）')
+   +achHtml); // T-124③ 成就區接在紀錄後，同一面板內捲
 }
 function settingsPanel(){
   openPanel('settings','設定','<div id="menu-settings"></div>');
@@ -9312,7 +9581,7 @@ function syncViewToState(){ /* T-113 畫面跟狀態同步：不在戰鬥卻停�
     if(s.exploring) renderExplore(); render(); return true; }
   if(curView==='explore'&&!s.exploring&&!s.battle){ showView('home'); render(); return true; }
   return false; }
-function applyState(ns,msg){ expireRealWeather(ns); s=ns; normalizeBattleState(); save();
+function applyState(ns,msg){ expireRealWeather(ns); s=ns; normalizeBattleState(); resetTrackSnapshot(); save(); // T-124② 換存檔只重設追蹤基準
   if(s.battle){ renderBattle(); showView('battle'); }
   else if(s.exploring){ showView('explore'); renderExplore(); }
   else showView('home');
@@ -9460,13 +9729,13 @@ function doConfirm(){
     if(r.state) applyState(r.state,'換到第 '+(i+1)+' 格了');
     scheduleCloudSync('switch-slot');
   }else if(c.kind==='overwrite'){
-    store.overwriteSlot(i,s,new Date()); toast('已把目前進度覆蓋到第 '+(i+1)+' 格');
+    store.overwriteSlot(i,s,new Date()); clearTrackSnapshot(i); toast('已把目前進度覆蓋到第 '+(i+1)+' 格');
   }else if(c.kind==='new'){
-    const r=store.newGameInSlot(i,new Date());
+    const r=store.newGameInSlot(i,new Date()); clearTrackSnapshot(i);
     if(i===store.activeIndex()) applyState(r.state,'第 '+(i+1)+' 格重新開始，Day 1');
     else toast('第 '+(i+1)+' 格已重新開始');
   }else if(c.kind==='delete'){
-    const r=store.deleteSlot(i,new Date());
+    const r=store.deleteSlot(i,new Date()); clearTrackSnapshot(i);
     if(r.wasActive&&r.state) applyState(r.state,'已刪除，現在在第 '+(store.activeIndex()+1)+' 格');
     else toast('第 '+(i+1)+' 格已刪除');
   }else if(c.kind==='cloud-delete'){
@@ -10147,7 +10416,7 @@ function handleAdvanceResult(r){
   if(!r) return;
   if(r.kind!=='home'){ exploreTripMove(); track('explore_move',{depth:s.depth,scene_band:'band'+bandInfo()[0]}); }
   if(r.kind==='home'){ exploreTripEnd('home_walked','player'); feedback('home'); fxVignette('warm',0.8,800); celebrate(false); showView('home'); say('走回安全屋了。','idle'); render(); return; }
-  if(r.event){ showEventResult(r.event); renderExplore(); render(); return; }
+  if(r.event){ showEventResult(r.event,null,'explore'); renderExplore(); render(); return; }
   if(r.kind==='battle'&&r.battle){ startBattleView(r.battle,r.msg); return; }
   if(r.kind==='human'){ feedback('event'); narrate(r.msg); showHuman(); renderExplore(); render(); return; }
   if(r.kind==='elite'){ feedback('encounter'); narrate(r.msg); showElite(r); renderExplore(); render(); return; }
@@ -10158,7 +10427,7 @@ function handleAdvanceResult(r){
   else narrate(r.msg||'平安前進一格');
   renderExplore(); render();
 }
-function showEventResult(ev,extra){
+function showEventResult(ev,extra,context){ // T-124① context標來源
   if(!ev||!ev.fired) return;
   feedback('event'); fxRing(document.querySelector('main.view.open'),'#f0a832');
   if(ev.effect){ const good=(ev.effect.grants||[]).some(g=>g.actual>0)||(ev.effect.hpDelta||0)>0;
@@ -10166,7 +10435,9 @@ function showEventResult(ev,extra){
     if(good||bad) setTimeout(()=>fxGoodBad(good&&!bad),200);
     if(ev.effect.grants) setTimeout(()=>fxRewardCascade(ev.effect.grants,
       document.querySelector('main.view.open')),420); }
-  if(ev.pending){ showPendingEvent(); return; }
+  if(ev.pending){ showPendingEvent(); return; } // 選項事件已由showPendingEvent送，不重複
+  track('event_triggered',{event_id:String(ev.id),
+    event_category:ev.scene||'unknown',context:context||'unknown'}); // T-124① 非選項事件卡補送
   let body=ev.line||'';
   if(extra) body+='\n'+extra;
   if(ev.effect&&ev.effect.grants&&ev.effect.grants.length)
@@ -10274,7 +10545,8 @@ let battleLog='';
 function startBattleView(battle,msg){
   closePanel(); $('overlay-card').classList.remove('open');
   battleTurns=0; battleAttacks=0;
-  battleEnemyType=s.battle?(s.battle.human?'human':'zombie_'+s.battle.type):'unknown';
+  battleEnemyType=s.battle?(s.battle.bossKind?'boss_'+s.battle.bossKind: // T-124① 屍王標heavy/giant
+    s.battle.human?'human':'zombie_'+s.battle.type):'unknown';
   track('battle_start',{enemy_type:battleEnemyType,depth:s.depth});
   battleLog=msg||'喪屍擋路！';
   if(battle&&battle.firstStrike) battleLog+='\n快速喪屍先手，少波受了 '+battle.firstStrike.taken+' 傷害。';
@@ -10319,7 +10591,7 @@ function battleEnd(r){
       document.querySelector('main.view.open')),450);
     if(s.exploring){ narrate(body); renderExplore(); } else say(body.split('\n')[0],'happy');
     save(); render(); /* T-113 勝利結算即存檔 */
-    if(st.afterBattle) setTimeout(()=>showEventResult(st.afterBattle),350);
+    if(st.afterBattle) setTimeout(()=>showEventResult(st.afterBattle,null,'after_battle'),350);
     return;
   }
   if(r.lose){
@@ -10591,7 +10863,7 @@ function settleShoot(){
     if(s.exploring){ narrate(msg); renderExplore(); } else say(msg,'happy');
     if(out.drop) flyToBag(itemImg(out.drop.id),document.querySelector('main.view.open'));
     render();
-    if(out.afterBattle) setTimeout(()=>showEventResult(out.afterBattle),350);
+    if(out.afterBattle) setTimeout(()=>showEventResult(out.afterBattle,null,'after_battle'),350);
   } else if(out.battle){ toast(out.msg||'子彈打完了，轉入近身戰');
     startBattleView(out.battle,out.msg||'子彈打完了，轉入近身戰'); }
   else { showView(s.exploring?'explore':'home'); render(); }
@@ -10686,6 +10958,7 @@ function driveSceneApply(destNode,now){
 function startDriveView(destNode,arrival){
   const r=E.startDrive(s,destNode,arrival);
   if(!r.ok){ toast(r.reason); feedback('deny'); return; }
+  if(arrival) track('county_move',{move_type:'arrive'}); // T-124② 開車抵達（自動出發路徑）
   closePanel(); $('overlay-card').classList.remove('open');
   const county=E.ROUTE[destNode][0];
   $('drive-title').textContent=arrival?'抵達'+county:'開車出遊';
@@ -10714,7 +10987,7 @@ function endDriveView(){
   clearTimeout(driveTimer);
   const r=E.endDrive(s,Math.random);
   showView(s.exploring?'explore':'home'); feedback('home'); render();
-  if(r.ok&&r.event&&r.event.fired) setTimeout(()=>showEventResult(r.event),300);
+  if(r.ok&&r.event&&r.event.fired) setTimeout(()=>showEventResult(r.event,null,'arrival'),300);
   else say('兜風回來了。心情不錯。','happy');
 }
 $('btn-drive-end').onclick=()=>{ feedback('tap'); endDriveView(); };
@@ -11077,7 +11350,7 @@ function onMotion(ev){
     if(started&&!s.battle&&!hordeEscape&&curView!=='shoot'){
       const r=E.notifyShaken(s,new Date(),Math.random);
       if(r.fired){ feedback('scare'); say('哇！嚇我一跳……不要突然搖啦。','scared');
-        setTimeout(()=>showEventResult(r),400); }
+        setTimeout(()=>showEventResult(r,null,'explore'),400); }
     }
   }
   const n=detector.feed(magMg,nowMs);
@@ -11290,10 +11563,11 @@ function enterGame(){
   else if(s.pendingStall>=0) startStallGame(s.pendingStall);
   else if(!s.sleeping&&!s.exploring){
     const aff=E.fireAffectionStageEvent(s,Math.random);
-    if(aff.fired) showEventResult(aff);
+    if(aff.fired) showEventResult(aff,null,'affection');
   }
   if(!analyticsGameStarted){ analyticsGameStarted=true;
     track('game_start',{steps_bucket:stepsBucketOf(s.todaySteps),
+      reached_city:DATA.routeNodes[cityIndex(s)].county, // T-124① 城市卡資料源不只靠explore_end
       is_new_player:(s.day===1&&s.level===1)?1:0});
     if(!lastStepSource&&motionState!=='on'&&gpsState!=='on') trackStepSource('none'); }
 }
@@ -11324,7 +11598,7 @@ $('motion-pill').onclick=function(){ feedback('tap');
     const r=window.HealthImport.importHealthSteps(s,params,new Date(),
       function(st,n){ E.feedSteps(st,n); E.holdExploreSteps(st,n); });
     history.replaceState(null,'',location.pathname);
-    if(r.msg){ if(r.added>0) trackStepSource('shortcut');
+    if(r.msg){ if(r.added>0) trackStepSource('url_import'); // T-124①
       enterGame(); feedback(r.added>0?'pickup':'event');
       say(r.msg,r.added>0?'happy':null); toast(r.msg); render(); }
   }catch(e){} })();
@@ -11340,7 +11614,7 @@ function ssApplyText(text){
   const r=StepSync.applyPayload(s,StepSync.parsePayload(text),new Date(),(st,n)=>{ E.feedSteps(st,n); E.holdExploreSteps(st,n); });
   if(r.defer){ ssQueued=text; return r; }
   if(r.ok){ ssMiss=false; ssPrefs.linked=true; ssPrefs.lastAt=Date.now(); ssSavePrefs();
-    if(r.added>0){ trackStepSource('shortcut'); feedback('pickup'); say(r.msg,'happy'); }
+    if(r.added>0){ trackStepSource('ios_shortcut'); feedback('pickup'); say(r.msg,'happy'); } // T-124①
     save(); render(); }
   toast(r.msg); if(panelKind==='health') healthPanel();
   return r; }
@@ -11506,9 +11780,9 @@ $('btn-home').onclick=function(){ if(this.dataset.reason){ toast(this.dataset.re
     if(!s.exploring&&!s.battle){ showView('home'); render(); } // T-011：狀態已在家、畫面卡探索時切回安全屋
     return; }
   showView('home'); say('回家了。今天就到這裡。','idle'); render();
-  if(r.event) setTimeout(()=>showEventResult(r.event),350);
+  if(r.event) setTimeout(()=>showEventResult(r.event,null,'home'),350);
   else { const aff=E.fireAffectionStageEvent(s,Math.random);
-    if(aff.fired) setTimeout(()=>showEventResult(aff),350); } };
+    if(aff.fired) setTimeout(()=>showEventResult(aff,null,'affection'),350); } };
 $('btn-advance').onclick=function(){
   if(this.dataset.reason){ toast(this.dataset.reason); feedback('deny'); narrate(this.dataset.reason); return; }
   if(advancing) return;
@@ -11676,13 +11950,15 @@ document.addEventListener('click',e=>{
       render(); break; }
     case 'house-renovate':
     case 'house-repair': { const r=E.renovateHouse(s,Math.random);
-      if(r.ok) track('safehouse_upgrade',{upgrade_id:'house',upgrade_level:r.level});
+      if(r.ok) track('safehouse_upgrade',{upgrade_id:act==='house-repair'?'repair':'renovate',
+        upgrade_level:r.level,county:CITIES[r.county]||'unknown'}); // T-124① 分動作+縣市
       if(done(r,'victory')){ houseBgSig=''; sleepSceneStage=''; closePanel(); showView('home');
         queueHomeAnim('houseup',{msg:r.msg}); }
       else refreshPanel();
       render(); break; }
     case 'house-upgrade': { const r=E.renovateHouse(s,Math.random);
-      if(r.ok) track('safehouse_upgrade',{upgrade_id:'house',upgrade_level:r.level});
+      if(r.ok) track('safehouse_upgrade',{upgrade_id:'upgrade',
+        upgrade_level:r.level,county:CITIES[r.county]||'unknown'}); // T-124①
       if(done(r,'victory')){ closePanel(); showView('home');
         queueHomeAnim('houseup',{msg:r.msg}); }
       else refreshPanel();
@@ -11757,7 +12033,7 @@ document.addEventListener('click',e=>{
       feedback(r.outcome==='battle'?'encounter':r.outcome==='event'?'event':'search',btn);
       $('overlay-card').classList.remove('open'); cardOnClose=null;
       if(r.event){ const extra=(r.msg||'').split('\n').filter(l=>l&&l!=='翻找時有動靜…').join('\n');
-        setTimeout(()=>showEventResult(r.event,extra),300); }
+        setTimeout(()=>showEventResult(r.event,extra,'spot'),300); }
       else if(r.outcome==='elite'){ narrate(r.msg); showElite(r); } /* T-112 搜查菁英補跳卡 */
       else if(r.battle){ narrate(r.msg); startBattleView(r.battle,r.msg); }
       else if(r.codex){ narrate(r.msg); openCard({title:r.codex.newFind?'發現新收藏！':'收藏',
@@ -11830,7 +12106,8 @@ document.addEventListener('click',e=>{
         :A('assets/scenes/zombie0.png'),
         body:x.county+(x.human?'的人類':'的在地喪屍')+'。'}); break; }
     case 'map-node': { feedback('tap',btn); const r=E.visitCounty(s,+arg);
-      if(r.ok){ closePanel(); showView('home'); toast(s.visitNode>=0?'回訪'+r.county:'回到'+r.county); }
+      if(r.ok){ if(s.visitNode>=0) track('county_move',{move_type:'revisit'}); // T-124② visitCounty
+        closePanel(); showView('home'); toast(s.visitNode>=0?'回訪'+r.county:'回到'+r.county); }
       else toast(r.reason); save(); render(); break; }
     case 'car-color': { const c=E.carInfo(s).colors[+arg];
       const r=c.owned?E.setCarColor(s,+arg):E.buyCarColor(s,+arg);
@@ -11950,7 +12227,7 @@ document.addEventListener('click',e=>{
     case 'import-confirm': { if(!pendingImport) break;
       const target=pendingImport.target, decoded=pendingImport.decoded;
       pendingImport=null;
-      const r=store.importInto(target,decoded.state,new Date());
+      const r=store.importInto(target,decoded.state,new Date()); clearTrackSnapshot(target);
       track('save_import',{result:r.ok?'success':'fail'});
       feedback('victory',btn);
       if(target===store.activeIndex()) applyState(r.state,'紀錄匯入完成，少波回來了');
@@ -11960,11 +12237,11 @@ document.addEventListener('click',e=>{
     case 'cloud-enable': {
       if(!cloud.configured()){ toast(cloud.status().text); feedback('deny',btn); break; }
       cloud.enableAndSignIn().then(r=>{
-        track('cloud_login',{result:r.ok?'success':r.redirecting?'redirect':'fail',method:'google'});
+        track('cloud_login',{result:r.ok?'success':r.redirecting?'redirect':'fail',method:r.method||'google_popup'}); // T-124①
         cloudMsg=r.redirecting?'正在跳去 Google 登入…':'登入成功，開始第一次同步。';
         savesPanel(); if(r.ok) doCloudSync('sign-in',true);
       }).catch(e=>{ if(e&&e.cancelled){ cloudMsg=''; savesPanel(); return; }
-        track('cloud_login',{result:'fail',method:'google'});
+        track('cloud_login',{result:'fail',method:(window.NativeBridge&&NativeBridge.isNative())?'google_native':'google_popup'}); // T-124①
         cloudMsg='Google 登入失敗：'+cloudErrText(e); savesPanel(); });
       break; }
     case 'cloud-sync-now': feedback('tap',btn); doCloudSync('manual',true); break;
@@ -11976,6 +12253,16 @@ document.addEventListener('click',e=>{
     case 'conflict-remote': cloud.resolveConflict('remote').then(r=>{
         cloudMsg=r.msg; if(r.ok&&r.state) applyState(r.state,r.msg); savesPanel(); }); break;
   }
+  // T-124② setting_change：toggle-* 與難度切換一處統一送（值為切換後狀態；
+  // 統計開關關掉那次因已停送而不送、打開那次會送，符合隱私沿用）
+  { const settingMap={'toggle-sound':['sound',prefs.sound?'on':'off'],
+      'toggle-vibrate':['vibrate',prefs.vibrate?'on':'off'],
+      'toggle-analytics':['analytics',prefs.analytics!==false?'on':'off'],
+      'toggle-cat':['companion_cat',prefs.companionCat?'on':'off'],
+      'toggle-auto-depart':['auto_depart',s.autoDepart?'on':'off'],
+      'cycle-difficulty':['difficulty',E.difficultyOf(s)]};
+    const stg=settingMap[act];
+    if(stg) track('setting_change',{setting_id:stg[0],value:stg[1]}); }
 });
 $('save-file').addEventListener('change',function(){
   const f=this.files&&this.files[0]; this.value='';
@@ -11994,7 +12281,7 @@ async function nativeSyncSteps(request){
   try{ const r=await NativeBridge.syncHealthSteps(s,(st,n)=>{ E.feedSteps(st,n); E.holdExploreSteps(st,n); },
       {request:request!==false});
     if(r.msg) toast(r.msg);
-    if(r.added>0){ trackStepSource('shortcut'); feedback('pickup'); }
+    if(r.added>0){ trackStepSource('android_app'); feedback('pickup'); } // T-124①
   }catch(e){}
   nativeSyncBusy=false; render();
   if(panelKind==='settings') renderSettings();
@@ -12028,6 +12315,7 @@ if(window.NativeBridge&&NativeBridge.isNative()){
   if(loadedSave.notice) setTimeout(()=>toast(loadedSave.notice),600);
   if(saveErrorMsg) setTimeout(()=>toast(saveErrorMsg),1200);
   cloud.initExisting().then((st)=>{ syncAnalyticsContext();
+    if(st&&st.redirectLogin) track('cloud_login',{result:st.redirectLogin,method:'google_redirect'}); // T-124① 跳轉回來補送
     if(cloud.enabled()&&cloud.user()) doCloudSync('open',false);
     else if(cloud.enabled()&&!cloud.user()){
       cloudMsg=(st&&st.authError)?('Google 登入沒有完成：'+cloudErrText(st.authError))
