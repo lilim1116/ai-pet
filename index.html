@@ -214,7 +214,7 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 .settings-privacy summary{font-weight:700;cursor:pointer;padding:4px 0}
 #btn-retry-perm small{display:block;font-size:13px;font-weight:600}
 #btn-menu.ready{position:relative}
-#btn-menu.ready::after{content:'!';position:absolute;top:-7px;right:-4px;background:#e0532f;color:#fff;border:2px solid #2b2118;border-radius:50%;width:20px;height:20px;line-height:17px;font-size:14px;font-weight:900}
+#btn-menu.ready::after{content:attr(data-new);position:absolute;top:-7px;right:-4px;background:#e0532f;color:#fff;border:2px solid #2b2118;border-radius:50%;width:20px;height:20px;line-height:17px;font-size:14px;font-weight:900}
 .tabs{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
 .tabs button{background:#fff;border:2px solid #2b2118;border-radius:999px;padding:6px 13px;font-size:14px;font-weight:600}
 .tabs button.on{background:#f0a832}
@@ -470,6 +470,20 @@ button .ripple{position:absolute;border-radius:50%;background:rgba(255,214,120,.
 #quickbar{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;padding:7px 12px 0}
 #quickbar button{background:#fffaf0;border:1.5px solid #b8a67f;border-radius:11px;padding:7px 2px;font-size:14px;font-weight:600;position:relative}
 #quickbar .qb-badge{position:absolute;top:-7px;right:-4px;background:#e0532f;color:#fff;border:2px solid #2b2118;border-radius:50%;min-width:20px;height:20px;line-height:16px;font-size:12px;font-weight:900;padding:0 3px}
+/* T-135 新東西提示統一視覺語言：外層紅色數字徽章、內層 NEW 小標＋暖黃底 */
+.qb-badge{position:absolute;top:-7px;right:-4px;background:#e0532f;color:#fff;border:2px solid #2b2118;border-radius:50%;min-width:20px;height:20px;line-height:16px;font-size:12px;font-weight:900;padding:0 3px;text-align:center;z-index:2}
+.dock-btn,.ex-sub-actions button,.menu-grid button{position:relative}
+nav#quickbar button,button.dock-btn,div.menu-grid button{overflow:visible}
+#routebar{position:relative;padding-right:30px}#routebar .qb-badge{top:1px;right:4px}
+.new-badge{position:absolute;top:-7px;right:-4px;background:#e0532f;color:#fff;border:2px solid #2b2118;border-radius:50%;min-width:20px;height:20px;line-height:16px;font-size:12px;font-weight:900;padding:0 3px;text-align:center;z-index:2}
+.new-tag{display:inline-block;background:#e0532f;color:#fff;border:1.5px solid #2b2118;border-radius:999px;padding:0 6px;margin-right:5px;font-size:10.5px;font-weight:900;line-height:16px;vertical-align:2px}
+.row.is-new{background:#fff1cf;border-radius:10px;padding-left:6px;padding-right:6px}
+.checkin-card.is-new,.codex-cell.is-new{position:relative;background:#fff1cf;border-color:#d98a1f;box-shadow:0 0 0 2px #ffb84d inset}
+.checkin-card .new-tag,.codex-cell .new-tag{position:absolute;top:4px;right:4px;margin:0;z-index:2}
+#panel[data-kind="stats"] .ach.is-new{border-color:#d98a1f;box-shadow:0 0 0 2px #ffb84d inset}
+.tabs button{position:relative}
+.map-node.is-new i{background:#e0532f;box-shadow:0 0 0 5px rgba(224,83,47,.45)}
+.tab-badge{display:inline-block;background:#e0532f;color:#fff;border:1.5px solid #2b2118;border-radius:50%;min-width:17px;height:17px;line-height:14px;font-size:11px;font-weight:900;padding:0 2px;margin-left:4px;text-align:center}
 #btn-dyn small{font-size:11.5px;font-weight:700;opacity:.85}
 #btn-dyn.dyn-urgent{background:#ffe1a8;border-color:#d98a1f;animation:dynPulse 1.15s ease-in-out infinite}
 @keyframes dynPulse{0%,100%{box-shadow:0 0 0 0 rgba(240,168,50,.0)}50%{box-shadow:0 0 0 5px rgba(240,168,50,.55)}}
@@ -692,10 +706,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   </div>
   <div id="steps-line"></div>
   <nav id="quickbar" aria-label="常用快捷">
-    <button data-act="open-bag">背包</button>
-    <button data-act="open-cats">貓夥伴</button>
-    <button data-act="open-quests">任務</button>
-    <button data-act="open-market">市集</button>
+    <button data-act="open-bag">背包<span class="qb-badge" style="display:none"></span></button>
+    <button data-act="open-cats">貓夥伴<span class="qb-badge" style="display:none"></span></button>
+    <button data-act="open-quests">任務<span class="qb-badge" style="display:none"></span></button>
+    <button data-act="open-market">市集<span class="qb-badge" style="display:none"></span></button>
     <button data-act="open-letters">書信<span class="qb-badge" id="qb-letters" style="display:none"></span></button>
   </nav>
   <nav id="dock">
@@ -716,9 +730,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div id="narrative"></div>
   <div class="ex-sub-actions">
     <button id="btn-peek">窺探前方</button>
-    <button id="btn-ex-bag">背包</button>
-    <button id="btn-ex-market">市集</button>
-    <button id="btn-ex-quests">任務</button>
+    <button id="btn-ex-bag">背包<span class="qb-badge" style="display:none"></span></button>
+    <button id="btn-ex-market">市集<span class="qb-badge" style="display:none"></span></button>
+    <button id="btn-ex-quests">任務<span class="qb-badge" style="display:none"></span></button>
   </div>
   <div class="actions">
     <button id="btn-home">回家</button>
@@ -2074,6 +2088,7 @@ function newState(now){
   s.weather.tempBand = temperatureFor(s.day, s.weather.type);
   if (s.weather.type === 4){ s.weather.typhoonSeen = true; s.weather.lastTyphoonDay = s.day; }
   generateQuestsForDay(s, s.day);
+  s.seenNew = seenBaseline(s); // T-135 開局種子視為已看，不一開局就滿徽章
   return s;
 }
 // ---------- 存檔內容清理（資安批 A：匯入/雲端/舊檔一律過 migrate）----------
@@ -2551,6 +2566,10 @@ function migrate(raw, now){
     else if (s.dispatch.minutesLeft > 0)
       s.dispatch.until = now.getTime() + s.dispatch.minutesLeft * 60000;
   }
+  // T-135 已看集合：無欄位（舊存檔/舊雲端）＝首次基準不誤報整包新；
+  // 有欄位照已看集合清理，雲端還原不復活已看過的提示。
+  s.seenNew = sanitizeSeenNew(src.seenNew, s);
+  syncCheckinUnseen(s);
   s.savedAt = now.getTime();
   return s;
 }
@@ -3460,7 +3479,12 @@ function takeCheckinNotice(s){ const c = ensureCheckinState(s);
   const text = c.pendingNotice || '';
   c.pendingNotice = ''; c.pendingCount = 0; c.pendingBackfill = false;
   return text; }
-function markCheckinsSeen(s){ ensureCheckinState(s).unseen = false; return { ok:true }; }
+function markCheckinsSeen(s){ // T-135 相容舊入口：全部打卡標已看
+  const c = ensureCheckinState(s), keys = [];
+  for (let county = 0; county < 8; county++)
+    for (let k = 0; k < 5; k++)
+      if ((c.masks[county] >> k) & 1) keys.push(county + ':' + (k + 1));
+  markSeen(s, 'checkin', keys); return { ok:true }; }
 function takeCrystalRecallNotice(s){ const text = s.crystalRecallNotice || '';
   s.crystalRecallNotice = ''; return text; } // T-127 回收提示顯示一次後清掉
 function checkinView(s){
@@ -5829,6 +5853,7 @@ function buyCarColor(s, idx){
   bagRemove(s,11,2); bagRemove(s,12,1);
   s.car.ownedMask = (s.car.ownedMask | (1 << idx)) >>> 0;
   s.car.color = idx;
+  markSeen(s, 'carColor', idx); // T-135 在車庫當場買的顏色不另跳新提示
   return { ok:true, msg:'車子改成'+CAR_COLORS[idx]+'，用掉 '+itemName(11)+' x2、'+itemName(12)+' x1', color:idx };
 }
 function setCarColor(s, idx){
@@ -6453,6 +6478,167 @@ class StepDetector{
   }
 }
 
+// ---------- T-135 新東西提示全盤（已看集合＋由底層狀態重算計數）----------
+// 原則：計數永遠由底層狀態（擁有/解鎖/未讀/材料是否足夠）重算，不存計數器；
+// seenNew 只存「看過哪些」。狀態型（安全屋可整修/車色可兌換/有料理可煮）
+// 材料不夠自動消失、不寫 seen。舊存檔無 seenNew＝首次基準：現有全部視為
+// 已看（不誤報整包新），只保留既有未讀書信、打卡 unseen 的最新一天、
+// 狀態型與派遣報告。雲端還原帶 seenNew 時照已看集合走，不復活。
+function defaultSeenNew(){ return { v:1, bag:{}, checkin:{}, ruoshui:{},
+  carDeco:{}, carColor:{}, cats:{}, quests:{}, questDay:0, market:{},
+  codex:{}, codexEnemy:{}, ach:{}, diary:{}, recipes:{}, mapNode:0, giant:{} }; }
+function seenBaseline(s, opts){
+  opts = opts || {};
+  const seen = defaultSeenNew();
+  const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
+  Object.keys(s.bag || {}).forEach(id => { seen.bag[id] = 1; });
+  (s.recipesUnlocked || []).forEach(id => { seen.recipes[id] = 1; });
+  const car = s.car || {};
+  for (let i = 0; i < 7; i++) if (car.decoMask & (1 << i)) seen.carDeco[i] = 1;
+  for (let i = 0; i < 5; i++) if (car.ownedMask & (1 << i)) seen.carColor[i] = 1;
+  CAT_IDS.forEach(id => { seen.cats[id] = (s.cats && s.cats[id])
+    ? clamp(Math.floor(Number(s.cats[id].stage) || 0), 0, 3) : 0; });
+  { const c = ensureCheckinState(s);
+    let latestDay = 0;
+    if (opts.keepCheckinUnseen && c.unseen)
+      for (let county = 0; county < 8; county++)
+        for (let k = 0; k < 5; k++)
+          if ((c.masks[county] >> k) & 1)
+            latestDay = Math.max(latestDay, c.days[county][k] || 0);
+    for (let county = 0; county < 8; county++)
+      for (let k = 0; k < 5; k++){
+        if (!((c.masks[county] >> k) & 1)) continue;
+        // unseen 且是最新一天拍的（或補寄 day=0）保留新提示，其餘基準已看
+        if (opts.keepCheckinUnseen && c.unseen
+            && (c.days[county][k] || 0) === latestDay) continue;
+        seen.checkin[county + ':' + (k + 1)] = 1; } }
+  ruoshuiView(s).sections.forEach(sec => sec.entries.forEach(e => {
+    if (e.got) seen.ruoshui[e.key] = 1; }));
+  codexList(s).forEach(x => { if (x.found) seen.codex[x.index] = 1; });
+  DATA.enemies.forEach(e => { if (e.node <= node) seen.codexEnemy[e.index] = 1; });
+  achievementsView(s).forEach(a => { if (a.got) seen.ach[a.id] = 1; });
+  diaryList(s).forEach(e => { seen.diary[e.id] = 1; });
+  DATA.stalls.forEach(st => { if (st.node_req <= node) seen.market[st.id] = 1; });
+  (s.quests || []).forEach((q, i) => {
+    if (q.completed) seen.quests[(s.questDay || s.day) + ':' + i] = 1; });
+  seen.questDay = Math.floor(Number(s.questDay) || Number(s.day) || 0);
+  seen.mapNode = node;
+  for (let i = 0; i <= node; i++) seen.giant[i] = 1;
+  return seen; }
+function sanitizeSeenNew(raw, s){
+  if (!isPlainObj(raw)) return seenBaseline(s, { keepCheckinUnseen:true });
+  const seen = defaultSeenNew();
+  const dict = (kind, pat) => { const src = isPlainObj(raw[kind]) ? raw[kind] : {};
+    for (const k of Object.keys(src))
+      if (!DANGEROUS_KEYS[k] && pat.test(k) && src[k]) seen[kind][k] = 1; };
+  dict('bag', /^\d{1,6}$/); dict('checkin', /^[0-7]:[1-5]$/);
+  dict('ruoshui', /^[A-Za-z0-9:_-]{1,40}$/);
+  dict('carDeco', /^[0-6]$/); dict('carColor', /^[0-4]$/);
+  dict('quests', /^\d{1,6}:[0-7]$/); dict('market', /^\d{1,4}$/);
+  dict('codex', /^\d{1,4}$/); dict('codexEnemy', /^\d{1,4}$/);
+  dict('ach', /^[a-z_]{1,40}$/); dict('recipes', /^\d{1,4}$/);
+  dict('giant', /^[0-7]$/);
+  { const src = isPlainObj(raw.diary) ? raw.diary : {};
+    for (const k of Object.keys(src))
+      if (!DANGEROUS_KEYS[k] && k.length <= 128 && src[k]) seen.diary[k] = 1; }
+  CAT_IDS.forEach(id => { const v = raw.cats && raw.cats[id];
+    seen.cats[id] = clamp(Math.floor(Number(v) || 0), 0, 3); });
+  seen.questDay = Math.max(0, Math.floor(Number(raw.questDay) || 0));
+  seen.mapNode = clamp(Math.floor(Number(raw.mapNode) || 0), 0, 7);
+  return seen; }
+function ensureSeenNew(s){
+  if (!isPlainObj(s.seenNew)){
+    s.seenNew = seenBaseline(s, { keepCheckinUnseen:true }); return s.seenNew; }
+  const d = defaultSeenNew();
+  for (const k of Object.keys(d)){
+    if (k === 'v') continue;
+    if (typeof d[k] === 'number'){
+      if (!isFinite(Number(s.seenNew[k]))) s.seenNew[k] = d[k]; }
+    else if (!isPlainObj(s.seenNew[k])) s.seenNew[k] = {}; }
+  return s.seenNew; }
+function isNewSeen(s, kind, key){
+  const seen = ensureSeenNew(s);
+  if (kind === 'cats'){
+    const stage = (s.cats && s.cats[key]) ? s.cats[key].stage : 0;
+    return stage > (seen.cats[key] || 0); }
+  return !(seen[kind] && seen[kind][key]); }
+function markSeen(s, kind, keys){
+  const seen = ensureSeenNew(s);
+  (Array.isArray(keys) ? keys : [keys]).forEach(k => {
+    if (k == null) return;
+    if (kind === 'cats')
+      seen.cats[k] = (s.cats && s.cats[k]) ? s.cats[k].stage : 0;
+    else if (seen[kind]) seen[kind][k] = 1; });
+  if (kind === 'checkin') syncCheckinUnseen(s);
+  return seen; }
+function checkinNewKeys(s){
+  const seen = ensureSeenNew(s), c = ensureCheckinState(s), out = [];
+  for (let county = 0; county < 8; county++)
+    for (let k = 0; k < 5; k++)
+      if (((c.masks[county] >> k) & 1) && !seen.checkin[county + ':' + (k + 1)])
+        out.push(county + ':' + (k + 1));
+  return out; }
+function syncCheckinUnseen(s){ // 舊 unseen 旗標與已看集合同步（相容既有讀取點）
+  ensureCheckinState(s).unseen = checkinNewKeys(s).length > 0;
+  return s.checkin.unseen; }
+function markQuestSeen(s){
+  const seen = ensureSeenNew(s);
+  seen.questDay = Math.floor(Number(s.questDay) || Number(s.day) || 0);
+  (s.quests || []).forEach((q, i) => {
+    if (q.completed) seen.quests[seen.questDay + ':' + i] = 1; });
+  return seen; }
+function markMapSeen(s){
+  const seen = ensureSeenNew(s);
+  seen.mapNode = Math.max(seen.mapNode,
+    clamp(Math.floor(Number(s.countyNode) || 0), 0, 7));
+  return seen; }
+function newCounts(s){
+  const seen = ensureSeenNew(s);
+  const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
+  const letters = lettersView(s).filter(l => l.unread).length;
+  const bagItems = bagList(s);
+  const bag = bagItems.filter(i => !seen.bag[i.id]).length;
+  const equip = bagItems.filter(i => i.cat === 'equipment' && !seen.bag[i.id]).length;
+  const decorNew = bagItems.filter(i => i.cat === 'decor' && !seen.bag[i.id]).length;
+  const cats = catList(s).filter(c => c.stage > (seen.cats[c.id] || 0)).length
+    + (s.dispatchReport ? 1 : 0);
+  const quests = (s.quests || []).filter((q, i) => q.completed
+      && !seen.quests[(s.questDay || s.day) + ':' + i]).length
+    + ((Math.floor(Number(s.questDay) || 0) > seen.questDay) ? 1 : 0);
+  const market = DATA.stalls.filter(st => st.node_req <= node
+    && !seen.market[st.id]).length;
+  const houseReady = houseUpgradeReady(s) ? 1 : 0;
+  const car = carInfo(s);
+  const carNew = car.decos.filter(d => d.unlocked && !seen.carDeco[d.index]).length
+    + car.colors.filter(c => c.owned && !seen.carColor[c.index]).length;
+  const carReady = car.colors.some(c => c.canBuy) ? 1 : 0;
+  const recipesNew = (s.recipesUnlocked || [])
+    .filter(id => !seen.recipes[id]).length;
+  const cookReadyN = cookReady(s) ? 1 : 0;
+  const ruoshui = ruoshuiView(s).sections
+    .flatMap(sec => sec.entries).filter(e => e.got && !seen.ruoshui[e.key]).length;
+  const checkin = checkinNewKeys(s).length;
+  ensureCheckinState(s).unseen = checkin > 0;
+  const diary = diaryList(s).filter(e => !seen.diary[e.id]).length;
+  const codexItems = codexList(s).filter(x => x.found && !seen.codex[x.index]).length;
+  const codexEnemiesN = DATA.enemies
+    .filter(e => e.node <= node && !seen.codexEnemy[e.index]).length;
+  const ach = achievementsView(s).filter(a => a.got && !seen.ach[a.id]).length;
+  const map = node > seen.mapNode ? 1 : 0;
+  const giant = (!bossLandmarkView(s).defeated && !seen.giant[node]) ? 1 : 0;
+  const out = { letters, bag, equip, decorNew, cats, quests, market,
+    house:houseReady + decorNew, houseReady,
+    car:carNew + carReady, carNew, carReady,
+    cook:recipesNew + cookReadyN, recipesNew, cookReady:cookReadyN,
+    ruoshui, checkin, diary,
+    codex:codexItems + codexEnemiesN, codexItems, codexEnemies:codexEnemiesN,
+    ach, stats:ach, map, giant };
+  // 選單總數不重複計同一件（裝備/安全屋裝飾已含在背包、成就＝統計）
+  out.total = letters + bag + cats + quests + market + houseReady
+    + out.car + out.cook + ruoshui + checkin + diary + out.codex
+    + ach + map + giant;
+  return out; }
+
 // ---------- 匯出 ----------
 const STATE_FIELDS = Object.keys(newState(new Date())); // 存檔頂層欄位正典（白名單契約）
 const PetEngine = {
@@ -6494,6 +6680,8 @@ const PetEngine = {
   questList, tomorrowQuests, canSleep, canWake, nextWakeAt, sleep, wake,
   DIARY_LIMIT, DIARY_CHARACTERS, diaryCharacters, diaryList, diaryEntry,
   lifeStatsView, LOOT_ACHIEVEMENT_TIERS, achievementsView, ACHIEVEMENT_DEFS, // T-124③
+  defaultSeenNew, seenBaseline, sanitizeSeenNew, ensureSeenNew, isNewSeen,
+  markSeen, markQuestSeen, markMapSeen, newCounts, checkinNewKeys, syncCheckinUnseen, // T-135
   mergeDiaries, generateDiary,
   BalanceGame, TimingTapGame, MeasureGame, LotGame, RingTossGame, PourGame,
   TavernPour, CatchBallGame, ShootingGame, startShooting, settleShooting,
@@ -6794,7 +6982,7 @@ const STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin'];
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew']; // T-135 已看集合入存檔/雲端
 const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
 // 解析前先掃括號深度（跳過字串內容）：超深直接拒，不讓 JSON.parse 爆堆疊。
 function jsonDepthOk(text, maxDepth){
@@ -7571,7 +7759,7 @@ const CLOUD_STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin'];
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew']; // T-135 已看集合入存檔/雲端
 const MAX_SANITIZE_DEPTH = 32;
 // 2026-12-19 雲端同步修正：Firestore 不收「陣列裡的陣列」（如 checkin.days 8×5），
 // 整份存檔會被拒。上雲時把「陣列裡的陣列」改存成 {"0":…,"1":…,_arr:長度} 的表，
@@ -8964,9 +9152,9 @@ function statFloaters(){
 function greyAttrs(reason){ return reason?' class="grey" aria-disabled="true" data-reason="'+esc(reason)+'"':''; }
 function restingNow(){ return E.isResting(s); } // 休息閘：休息中只剩取消休息
 function restLeftText(){ return '剩'+Math.max(1,E.restLeftMin(s))+'分鐘'; }
-function rowBtn(o){ // o:{img,title,sub,act,arg,reason,label,plain}
-  return '<div class="row">'+(o.img?'<img class="thumb'+(o.imgClass?' '+esc(o.imgClass):'')+'" src="'+esc(o.img)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')
-   +'<div class="grow"><b>'+esc(o.title)+'</b>'+(o.sub?'<br><span class="note">'+esc(o.sub)+'</span>':'')+'</div>'
+function rowBtn(o){ // o:{img,title,sub,act,arg,reason,label,plain,isNew} T-135 isNew=NEW小標＋暖黃底
+  return '<div class="row'+(o.isNew?' is-new':'')+'">'+(o.img?'<img class="thumb'+(o.imgClass?' '+esc(o.imgClass):'')+'" src="'+esc(o.img)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')
+   +'<div class="grow">'+(o.isNew?'<span class="new-tag">NEW</span>':'')+'<b>'+esc(o.title)+'</b>'+(o.sub?'<br><span class="note">'+esc(o.sub)+'</span>':'')+'</div>'
    +'<button data-act="'+esc(o.act)+'" data-arg="'+esc(o.arg==null?'':o.arg)+'"'
    +(o.reason?' class="grey" aria-disabled="true" data-reason="'+esc(o.reason)+'"':(o.plain?' class="plain"':''))
    +'>'+esc(o.label||'選擇')+(o.reason?'<small>'+esc(o.reason)+'</small>':'')+'</button></div>'; }
@@ -8976,12 +9164,19 @@ function setGrey(btn,label,reason){ btn.classList.toggle('grey',!!reason);
   if(btn.dataset.greyLabel===label&&(btn.dataset.greyReason||'')===(reason||'')) return;
   btn.dataset.greyLabel=label; btn.dataset.greyReason=reason||'';
   btn.innerHTML=esc(label)+(reason?'<small>'+esc(reason)+'</small>':''); }
+/* T-135 徽章輔助：外層數字徽章（setGrey 會重寫 innerHTML，徽章每次重掛）；
+   列表型面板先渲染 NEW 標、再標已看存檔，外層計數下一次 render 同步扣。 */
+function setBtnBadge(btn,n){ if(!btn) return;
+  let b=btn.querySelector(':scope > .qb-badge');
+  if(!b){ b=document.createElement('span'); b.className='qb-badge'; btn.appendChild(b); }
+  b.style.display=n?'block':'none'; b.textContent=n?(n>99?'99+':n):''; }
+function markSeenAfter(kind,keys){ if(keys&&keys.length){ E.markSeen(s,kind,keys); save(); } }
 function openPanel(kind,title,html){ $('panel').dataset.kind=kind; const wasOpen=$('panel').classList.contains('open');
   const sameKind=wasOpen&&panelKind===kind; panelKind=kind;
   if(!sameKind) track('ui_open',{panel_id:kind}); // T-124② 同面板重繪不重複送
   $('panel-title').textContent=title; $('panel-body').innerHTML=html;
   $('panel').classList.add('open'); if(!sameKind) $('panel').scrollTop=0; }
-function closePanel(){ $('panel').classList.remove('open'); panelKind=''; pumpHomeAnims(); updatePendingEntry(); }
+function closePanel(){ $('panel').classList.remove('open'); panelKind=''; pumpHomeAnims(); updatePendingEntry(); render(); } // T-135 關面板即同步外層徽章
 $('panel-close').onclick=()=>{ feedback('tap'); closePanel(); };
 function refreshPanel(){ const k=panelKind; if(!k) return;
   const builders={feed:feedPanel,bag:bagPanel,cook:cookPanel,cats:catPanel,market:marketPanel,
@@ -9335,9 +9530,17 @@ function renderNow(){
   const dynHtml=esc(dyn.label)+'<small>'+esc(dynWhy||dyn.reason||'')+'</small>';
   if(dynBtn.dataset.dynHtml!==dynHtml){ dynBtn.dataset.dynHtml=dynHtml;
     dynBtn.innerHTML=dynHtml; }
-  const unreadLetters=E.lettersView(s).filter(l=>l.unread).length;
-  const qb=$('qb-letters'); qb.style.display=unreadLetters?'block':'none';
-  qb.textContent=unreadLetters||'';
+  const nc=E.newCounts(s); // T-135 全入口新提示計數（底層狀態重算）
+  setBtnBadge(document.querySelector('#quickbar [data-act="open-bag"]'),nc.bag);
+  setBtnBadge(document.querySelector('#quickbar [data-act="open-cats"]'),nc.cats);
+  setBtnBadge(document.querySelector('#quickbar [data-act="open-quests"]'),nc.quests);
+  setBtnBadge(document.querySelector('#quickbar [data-act="open-market"]'),nc.market);
+  setBtnBadge($('qb-letters').parentElement,nc.letters);
+  setBtnBadge($('btn-ex-bag'),nc.bag);
+  setBtnBadge($('btn-ex-market'),nc.market);
+  setBtnBadge($('btn-ex-quests'),nc.quests);
+  setBtnBadge($('btn-feed'),nc.cook);
+  setBtnBadge($('routebar'),nc.map);
   let outWhy='';
   if(s.sleeping) outWhy='睡著了，先叫醒他';
   else if(resting) outWhy='休息中';
@@ -9347,7 +9550,8 @@ function renderNow(){
   else if(E.pendingBlockReason(s)) outWhy=E.BLOCK_REASON_TEXT[E.pendingBlockReason(s)];
   setGrey($('btn-out'),'出門',outWhy);
   const readyNow={house:E.houseUpgradeReady(s),car:E.carColorReady(s)};
-  $('btn-menu').classList.toggle('ready',readyNow.house||readyNow.car);
+  $('btn-menu').classList.toggle('ready',nc.total>0); // T-135 選單總徽章
+  $('btn-menu').dataset.new=nc.total>99?'99+':nc.total;
   if(started&&prevReady){
     if(readyNow.house&&!prevReady.house){ feedback('pickup'); toast('材料齊了！安全屋可以整修'); }
     else if(readyNow.car&&!prevReady.car){ feedback('pickup'); toast('材料齊了！車色可以換了'); }
@@ -9443,10 +9647,12 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
   const outWhy=resting?'休息中':s.sleeping?'睡著了':s.exploring?'已經在探索中':'';
   const restCellWhy=resting?'休息中':''; // 料理/貓/市集/車庫/安全屋等互動格
   const unread=E.lettersView(s).filter(l=>l.unread).length;
+  const nc=E.newCounts(s); // T-135
   const diaryCount=E.diaryList(s).length;
   const joined=joinedCats();
-  const cell=(act,label,sub,why,ready)=>'<button data-act="'+esc(act)+'"'+(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':ready?' class="ready"':'')
-    +'>'+esc(label)+'<small>'+esc(why||sub||'')+'</small></button>';
+  const cell=(act,label,sub,why,ready,n)=>'<button data-act="'+esc(act)+'"'+(why?' class="grey" aria-disabled="true" data-reason="'+esc(why)+'"':(ready||n)?' class="ready"':'')
+    +'>'+esc(label)+(n?'<span class="new-badge">'+(n>99?'99+':n)+'</span>':'')
+    +'<small>'+esc(why||sub||'')+'</small></button>';
   const group=(name,cells)=>'<h3 class="menu-group">'+esc(name)+'</h3><div class="menu-grid">'+cells+'</div>';
   const needBackup=store.shouldRemindBackup(new Date());
   const needA2hs=!isStandalone()&&!store.meta().a2hsDismissed;
@@ -9456,7 +9662,7 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
     :needA2hs?'<p class="note">還沒加到主畫面，紀錄可能不見。到「存檔」看看。</p>':'';
   openPanel('menu','選單',
     group('照顧',
-      cell('open-cook','料理',E.cookReady(s)?'有料理可煮！':'',restCellWhy,E.cookReady(s))
+      cell('open-cook','料理',E.cookReady(s)?'有料理可煮！':'',restCellWhy,E.cookReady(s),nc.cook)
      +cell('menu-heal','治療','',healWhy,
         !healWhy&&(s.injured||s.hp<E.maxHp(s)*0.6))
      +cell('house-clean','打掃','',cleanWhy,
@@ -9467,25 +9673,25 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
      +cell('sleep','睡覺','',sleepWhy))
    +group('出門',
       cell('menu-out','探索',s.exploring?'探索中':E.routeInfo(s).county,outWhy)
-     +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、'):'',restCellWhy)
-     +cell('open-market','市集','',restCellWhy)
-     +cell('open-giant','屍王',(()=>{const v=E.bossLandmarkView(s);return v.defeated?'已打倒':(v.savedHp?'剩血 '+v.savedHp:'');})(),restCellWhy)
-     +cell('open-car','車庫',E.carColorReady(s)?'車色可兌換！':'',restCellWhy,E.carColorReady(s))
+     +cell('open-cats','貓夥伴',joined.length?joined.map(c=>c.name).join('、'):'',restCellWhy,false,nc.cats)
+     +cell('open-market','市集','',restCellWhy,false,nc.market)
+     +cell('open-giant','屍王',(()=>{const v=E.bossLandmarkView(s);return v.defeated?'已打倒':(v.savedHp?'剩血 '+v.savedHp:'');})(),restCellWhy,false,nc.giant)
+     +cell('open-car','車庫',E.carColorReady(s)?'車色可兌換！':'',restCellWhy,E.carColorReady(s),nc.car)
      +((window.NativeBridge&&NativeBridge.isNative())||/android/i.test(navigator.userAgent||'')
        ? cell('open-health','步數同步','沒開遊戲走的也算','') : ''))
    +group('東西',
-      cell('open-bag','背包','')
-     +cell('open-equip','裝備','')
-     +cell('open-house','安全屋',E.houseUpgradeReady(s)?E.routeInfo(s).county+' Lv'+E.houseInfo(s).level+'・可整修！':E.routeInfo(s).county+' Lv'+E.houseInfo(s).level,restCellWhy,E.houseUpgradeReady(s)))
+      cell('open-bag','背包','', '',false,nc.bag)
+     +cell('open-equip','裝備','', '',false,nc.equip)
+     +cell('open-house','安全屋',E.houseUpgradeReady(s)?E.routeInfo(s).county+' Lv'+E.houseInfo(s).level+'・可整修！':E.routeInfo(s).county+' Lv'+E.houseInfo(s).level,restCellWhy,E.houseUpgradeReady(s),nc.house))
    +group('紀錄',
-      cell('open-letters','書信',unread?unread+' 封未讀':'')
-     +cell('open-ruoshui','若水','線索 '+E.ruoshuiView(s).clueGot+'/8')
+      cell('open-letters','書信',unread?unread+' 封未讀':'','',false,nc.letters)
+     +cell('open-ruoshui','若水','線索 '+E.ruoshuiView(s).clueGot+'/8','',false,nc.ruoshui)
      +cell('open-diary','日記',diaryCount?diaryCount+' 篇':'',
-        diaryCount?'':'還沒寫下第一篇')
-     +cell('open-checkin','打卡',E.checkinView(s).gotCount+'/40','',E.checkinView(s).unseen)
-     +cell('open-quests','任務','')
-     +cell('open-codex','圖鑑','')
-     +cell('open-stats','統計',''))
+        diaryCount?'':'還沒寫下第一篇',false,nc.diary)
+     +cell('open-checkin','打卡',E.checkinView(s).gotCount+'/40','',E.checkinView(s).unseen,nc.checkin)
+     +cell('open-quests','任務','', '',false,nc.quests)
+     +cell('open-codex','圖鑑','', '',false,nc.codex)
+     +cell('open-stats','統計','', '',false,nc.ach))
    +'<div class="menu-bottom">'
      +cell('open-settings','設定','')
      +cell('open-saves','存檔',saveMenuSub())
@@ -9498,8 +9704,10 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
   const life=E.lifeStatsView(s);
   // T-124③ 在地成就 48：每縣 5＋旅程 8，達成亮、還沒灰，不分金銀銅
   const ach=E.achievementsView(s), achGot=ach.filter(a=>a.got).length;
-  const achCard=a=>'<div class="ach'+(a.got?' got':'')+'"><span class="ach-badge">'
-    +(a.got?'達成':'還沒')+'</span><b>'+esc(a.title)+'</b><small>'+esc(a.how)+'</small></div>';
+  const achCard=a=>{ const isNew=a.got&&E.isNewSeen(s,'ach',a.id); // T-135
+    return '<div class="ach'+(a.got?' got':'')+(isNew?' is-new':'')+'"><span class="ach-badge">'
+    +(a.got?'達成':'還沒')+'</span>'+(isNew?'<span class="new-tag">NEW</span>':'')
+    +'<b>'+esc(a.title)+'</b><small>'+esc(a.how)+'</small></div>'; };
   const achGroup=(name,list)=>'<h3 class="menu-group">'+esc(name)+'（'
     +list.filter(a=>a.got).length+'/'+list.length+'）</h3><div class="ach-grid">'
     +list.map(achCard).join('')+'</div>';
@@ -9533,6 +9741,7 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
      : '還沒有紀錄')
    +row('休息被打斷',life.restInterrupted+' 次（睡滿 '+life.restCompleted+' 次）')
    +achHtml); // T-124③ 成就區接在紀錄後，同一面板內捲
+  markSeenAfter('ach',ach.filter(a=>a.got).map(a=>a.id)); // T-135 看過消失
 }
 function settingsPanel(){
   openPanel('settings','設定','<div id="menu-settings"></div>');
@@ -9874,15 +10083,18 @@ function feedPanel(){
   const recipes=E.recipeList(s);
   openPanel('feed','餵食／料理',
     ''+(foods.length?foods.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
-      sub:i.effect,
+      isNew:E.isNewSeen(s,'bag',i.id),sub:i.effect,
       act:'feed-item',arg:i.id,label:'餵食',reason:restingNow()?'休息中':i.usable?'':i.reason})).join('')
      :'<p class="note">背包裡沒有食物，出門探索找吧。</p>')
    +'<h3 style="margin:16px 0 4px">料理</h3>'
    +recipes.map(r=>r.unlocked?rowBtn({img:dishImg(r.id),title:r.name,
-      sub:r.effect+'｜食材 '+r.ingredients.map(x=>x.name+' '+x.have+'/'+x.count).join('、'),
+      isNew:E.isNewSeen(s,'recipes',r.id)||r.canCook,
+      sub:(r.canCook?'現在可煮！':'')+r.effect+'｜食材 '+r.ingredients.map(x=>x.name+' '+x.have+'/'+x.count).join('、'),
       act:'cook',arg:r.id,label:'煮來吃',reason:r.canCook?'':r.reason})
      :rowBtn({title:'？？？',sub:'還沒學會的料理',
       act:'cook',arg:r.id,label:'未解鎖',reason:'還沒學會'})).join(''));
+  markSeenAfter('recipes',recipes.filter(r=>r.unlocked).map(r=>r.id)); // T-135
+  markSeenAfter('bag',foods.map(i=>i.id));
 }
 function cookPanel(){ feedPanel(); panelKind='cook'; }
 function bagPanel(){
@@ -9892,18 +10104,24 @@ function bagPanel(){
     .filter(c=>c[0]==='all'||ownedCats.has(c[0])); // 爆雷：沒拿到的分類不顯示
   if(!cats.some(c=>c[0]===bagFilter)) bagFilter='all';
   const items=E.bagList(s).filter(i=>bagFilter==='all'||i.cat===bagFilter);
+  const allItems=E.bagList(s); // T-135 分類頁籤徽章
   openPanel('bag','背包',
-    '<div class="tabs">'+cats.map(c=>'<button data-act="bag-filter" data-arg="'+esc(c[0])+'"'
-      +(bagFilter===c[0]?' class="on"':'')+'>'+esc(c[1])+'</button>').join('')+'</div>'
+    '<div class="tabs">'+cats.map(c=>{ const n=allItems
+        .filter(i=>(c[0]==='all'||i.cat===c[0])&&E.isNewSeen(s,'bag',i.id)).length;
+      return '<button data-act="bag-filter" data-arg="'+esc(c[0])+'"'
+      +(bagFilter===c[0]?' class="on"':'')+'>'+esc(c[1])
+      +(n?'<span class="tab-badge">'+n+'</span>':'')+'</button>'; }).join('')+'</div>'
    +(items.length?items.map(i=>{
       const isDecor=i.cat==='decor';
       const uh=i.useHint;
       return rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
+        isNew:E.isNewSeen(s,'bag',i.id),
         sub:(CAT_LABEL[i.cat]||'物品')+(i.desc?'・'+i.desc:''),
         act:isDecor?'decor-place':(!i.usable&&uh&&uh.panel?'open-'+uh.panel:'bag-use'),arg:i.id,
         label:isDecor?'放安全屋':(!i.usable&&uh&&uh.label?uh.label:(i.cat==='food'?'餵食':'使用')),
         reason:restingNow()?'休息中':isDecor?(s.exploring?'回家才能放裝飾':''):(i.usable||(uh&&uh.panel)?'':i.reason)});}).join('')
      :'<p class="note">這一類是空的。</p>'));
+  markSeenAfter('bag',items.map(i=>i.id)); // T-135 只標這次實際看到的（分類外不消）
 }
 
 /* ===== 面板：貓/市集/任務/圖鑑/地圖/車/安全屋/書信/天氣/健康 ===== */
@@ -9911,14 +10129,15 @@ function catPanel(){
   const cats=E.catList(s);
   const report=s.dispatchReport;
   openPanel('cats','貓夥伴',
-    ''+(report?rowBtn({title:'派遣報告待領',sub:'點領取看帶回什麼',act:'dispatch-collect',label:'領報告',
+    ''+(report?rowBtn({title:'派遣報告待領',isNew:true,sub:'點領取看帶回什麼',act:'dispatch-collect',label:'領報告',
       reason:restingNow()?'休息中':''}):'')
    +cats.map(c=>{
      const met=c.joined||c.stage>0; // 爆雷：未遇見不顯示名字/最愛/圖
      if(!met) return '<div class="row"><div class="grow"><b>？？？</b>'
        +'<br><span class="note">還沒遇見。</span></div></div>';
-     let h='<div class="row"><img class="thumb" data-cat="'+esc(c.id)+'" src="'+esc(catImg(c.id,c.joined?'idle':'sleepy',0))+'" alt="">'
-       +'<div class="grow"><b>'+esc(c.name)+'</b> '+(c.joined?'（已入隊）':'（遇見過，還沒入隊）')
+     const catNew=E.isNewSeen(s,'cats',c.id); // T-135 新遇見/新入隊
+     let h='<div class="row'+(catNew?' is-new':'')+'"><img class="thumb" data-cat="'+esc(c.id)+'" src="'+esc(catImg(c.id,c.joined?'idle':'sleepy',0))+'" alt="">'
+       +'<div class="grow">'+(catNew?'<span class="new-tag">NEW</span>':'')+'<b>'+esc(c.name)+'</b> '+(c.joined?'（已入隊）':'（遇見過，還沒入隊）')
        +(c.joined?'<br><span class="note">飽食 '+c.satiety+'（'+(c.satiety>=80?'吃飽了':c.satiety>=40?'還不餓':c.satiety>0?'有點餓':'餓了，快餵牠')+'）・心情 '+c.mood+'（'+c.moodLabel+'）・體力 '+c.energy+'</span>':'')
        +'<br><span class="note">最愛：'+esc(c.favFoodName)
        +(c.joined&&c.away?'・派遣中，還剩 '+c.dispatchMinutesLeft+' 分鐘':'')
@@ -9950,12 +10169,14 @@ function catPanel(){
      return h; }).join('')
    +(joinedCats().length?rowBtn({title:'主畫面同伴貓',sub:'關掉只隱藏常駐貓',act:'toggle-cat',
      label:prefs.companionCat?'開':'關'}):''));
+  markSeenAfter('cats',cats.map(c=>c.id)); // T-135 看過消失（派遣報告領取才消）
 }
 function catFeedPanel(catId){
   const c=E.catList(s).find(x=>x.id===catId);
   const foods=E.bagList(s).filter(i=>i.cat==='catfood');
   openPanel('cats','餵 '+c.name,
     ''+(foods.length?foods.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
+      isNew:E.isNewSeen(s,'bag',i.id),
       sub:i.id===c.favFood?'最愛！':'' ,act:'cat-feed',arg:catId+':'+i.id,label:'餵牠',
       reason:restingNow()?'休息中':''})).join('')
      :'<p class="note">背包裡沒有貓食。</p>')
@@ -9980,37 +10201,50 @@ function marketPanel(){
      ?rowBtn({title:'？？？',sub:'還沒走到那一帶的攤位',
         act:'stall-open',arg:st.id,label:'未抵達',reason:'還沒走到那一帶'})
      :rowBtn({img:A('assets/spots/stall.png'),title:st.name+'（'+st.county+'）',
+      isNew:st.nodeReq<=E.cityIndex(s)&&E.isNewSeen(s,'market',st.id),
       sub:GAME_LABEL[st.game]+'・'+(st.free?'免費':'付 '+st.payName+' x'+st.payCount)
         +' → '+st.getName+(st.getCount?' x'+st.getCount:''),
       act:'stall-open',arg:st.id,label:st.nodeReq<node?'不在當地':'玩',
       reason:restingNow()?'休息中':st.nodeReq<node?('在'+st.county+'，到當地才逛得到')
         :(st.available?'':st.reason)})).join(''));
+  markSeenAfter('market',stalls.filter(st=>st.nodeReq<=node).map(st=>st.id)); // T-135 只標實際看到的攤位
 }
 function questPanel(){
   const q=E.questList(s);
-  const row=x=>'<div class="row"><div class="grow"><b>'+esc(x.title)+'</b><br><span class="note">進度 '
+  const dayNew=(s.questDay||0)>((s.seenNew&&s.seenNew.questDay)||0); // T-135 今日任務更新
+  const row=(x,i)=>{ const isNew=x.completed&&E.isNewSeen(s,'quests',(s.questDay||s.day)+':'+i);
+    return '<div class="row'+(isNew?' is-new':'')+'"><div class="grow">'
+    +(isNew?'<span class="new-tag">NEW</span>':'')+'<b>'+esc(x.title)+'</b><br><span class="note">進度 '
     +esc(x.progress)+(x.completed?'・已完成':'')+'<br>獎勵：'+esc(x.rewardName)+' x'+x.rewardCount
     +(x.claimed?'（已放進背包）':'')+'</span></div>'
-    +(x.completed?'<b>完成</b>':'')+'</div>';
-  openPanel('quests','每日任務','<h3 style="margin:4px 0">今天</h3>'+q.map(row).join('')
+    +(x.completed?'<b>完成</b>':'')+'</div>'; };
+  openPanel('quests','每日任務','<h3 style="margin:4px 0">今天'
+    +(dayNew?' <span class="new-tag">NEW</span>':'')+'</h3>'+q.map(row).join('')
     +'<h3 style="margin:16px 0 4px">明天</h3>'
     +'<div class="row"><div class="grow"><b>？？？</b></div></div>');
+  E.markQuestSeen(s); save(); // T-135 看過消失（完成與今日更新）
 }
 function codexPanel(){
+  const nc=E.newCounts(s); // T-135 頁籤徽章
   let html='<div class="tabs"><button data-act="codex-tab" data-arg="items"'
-    +(codexTab==='items'?' class="on"':'')+'>發現物</button>'
+    +(codexTab==='items'?' class="on"':'')+'>發現物'
+    +(nc.codexItems?'<span class="tab-badge">'+nc.codexItems+'</span>':'')+'</button>'
     +'<button data-act="codex-tab" data-arg="enemies"'
-    +(codexTab==='enemies'?' class="on"':'')+'>在地敵人</button></div>';
+    +(codexTab==='enemies'?' class="on"':'')+'>在地敵人'
+    +(nc.codexEnemies?'<span class="tab-badge">'+nc.codexEnemies+'</span>':'')+'</button></div>';
   if(codexTab==='items'){
     const list=E.codexList(s).filter(x=>x.visible);
     html+='<p class="note">已發現 '+list.filter(x=>x.found).length+'（往南走會再展開新的）</p>'
-      +'<div class="codex-grid">'+list.map(x=>'<button class="codex-cell'+(x.found?'':' locked')
+      +'<div class="codex-grid">'+list.map(x=>{ const isNew=x.found&&E.isNewSeen(s,'codex',x.index);
+        return '<button class="codex-cell'+(x.found?'':' locked')+(isNew?' is-new':'')
         +'" data-act="codex-open" data-arg="'+esc(x.index)+'"'
         +(x.found?'':' data-reason="還沒發現"')
-        +'><img src="'+esc(A(x.asset))+'" alt="">'+esc(x.name)+'</button>').join('')+'</div>';
+        +'>'+(isNew?'<span class="new-tag">NEW</span>':'')
+        +'<img src="'+esc(A(x.asset))+'" alt="">'+esc(x.name)+'</button>'; }).join('')+'</div>';
   } else {
     html+=E.codexEnemies(s).map(e=>e.reached?rowBtn({
       img:e.artIndex>=0?A('assets/enemies/enemy_'+CITIES[e.node]+'_'+(e.artIndex+1)+'.png'):A('assets/scenes/zombie0.png'),
+      isNew:E.isNewSeen(s,'codexEnemy',e.index),
       title:e.name,sub:e.county+(e.human?'・人類':''),
       act:'codex-enemy',arg:e.index,label:'查看'})
      :rowBtn({img:A('assets/scenes/zombie0.png'),imgClass:'silhouette',
@@ -10031,7 +10265,8 @@ function mapPanel(){ // 底圖不重畫：疊縣市標籤＋路線，未抵達�
    +'<polyline points="'+pts+'" fill="none" stroke="#9a958c" stroke-width="1.1" stroke-dasharray="2.4 1.8" vector-effect="non-scaling-stroke"/>'
    +(m.currentNode>0?'<polyline points="'+donePts+'" fill="none" stroke="#5a7d4f" stroke-width="2.2" vector-effect="non-scaling-stroke"/>':'')
    +'</svg>'
-   +m.nodes.map(n=>'<div class="map-node '+(n.current?'now':n.reached?'done':'locked')
+    +m.nodes.map(n=>'<div class="map-node '+(n.current?'now':n.reached?'done':'locked')
+      +((n.current&&E.newCounts(s).map)?' is-new':'')
       +'" style="left:'+MAP_XY[n.index][0]+'%;top:'+MAP_XY[n.index][1]+'%">'
       +'<i></i><span style="transform:translateY(calc(-50% + '+dy[n.index]+'px))">'
       +(n.reached?esc(n.county)+(n.current?'・目前':''):'？？？')+'</span></div>').join('')
@@ -10044,6 +10279,7 @@ function mapPanel(){ // 底圖不重畫：疊縣市標籤＋路線，未抵達�
       title:'？？？',sub:'',
       act:'map-node',arg:n.index,label:'未抵達',
       reason:'未抵達'})).join(''));
+  E.markMapSeen(s); save(); // T-135 新縣市看過消失
 }
 const CAR_FILTERS=['none','hue-rotate(-172deg) saturate(1.15) brightness(.92)','hue-rotate(28deg) saturate(1.2) brightness(.8)','hue-rotate(-148deg) saturate(1.05) brightness(1.05)','saturate(.12) brightness(.85)'];
 const CAR_DECO_POS=[[32,0,34],[17,36,17],[86,30,16],[65,46,8],[40,60,19],[0,26,21],[-2,50,19]]; /* 精緻手繪裝飾 % 定位（x,y,w） */
@@ -10057,18 +10293,23 @@ function carPanel(){
       label:'出發',reason:restingNow()?'休息中':s.sleeping?'睡著了':s.exploring?'回家才能開車':''})
    +'<h3 style="margin:16px 0 4px">車色（目前：'+esc(car.colorName)+'）</h3>'
    +car.colors.map(c=>c.owned?rowBtn({title:c.name,
+      isNew:E.isNewSeen(s,'carColor',c.index),
       sub:c.current?'使用中':'已擁有',
       act:'car-color',arg:c.index,label:c.current?'使用中':'換上',
       reason:restingNow()?'休息中':c.current?'已經是這個顏色了':''})
-     :rowBtn({title:'？？？',sub:'', // 爆雷：未解鎖車色/條件泛稱
+     :rowBtn({title:'？？？',sub:c.canBuy?'材料齊了，可以兌換！':'', // 爆雷：未解鎖車色/條件泛稱
+      isNew:c.canBuy,
       act:'car-color',arg:c.index,label:'兌換',
       reason:restingNow()?'休息中':c.canBuy?'':(s.exploring?'回家才能改車':'材料還不夠')})).join('')
    +'<h3 style="margin:16px 0 4px">裝飾</h3>'
    +car.decos.map((d,i)=>d.unlocked?rowBtn({img:A('assets/drive/car_deco_exq_'+(i+1)+'.png'),title:d.name,
+      isNew:E.isNewSeen(s,'carDeco',i),
       sub:d.on?'已裝上車':'未裝上',act:'car-deco',arg:i,label:d.on?'取下':'裝上車',
       reason:d.reason})
      :rowBtn({title:'？？？',sub:'',
       act:'car-deco',arg:i,label:'未解鎖',reason:'未解鎖'})).join(''));
+  markSeenAfter('carDeco',car.decos.filter(d=>d.unlocked).map(d=>d.index)); // T-135
+  markSeenAfter('carColor',car.colors.filter(c=>c.owned).map(c=>c.index));
 }
 
 /* ===== 安全屋房間呈現 精緻版（2026-12-15：三段整間一體繪製/第三段南下路線亮起/六槽家具） ===== */
@@ -10242,6 +10483,7 @@ function housePanel(){
    +rowBtn({title:'打掃',sub:'',act:'house-clean',label:'打掃',
       reason:restingNow()?'休息中':s.exploring?'回家才能打掃':s.sleeping?'睡著了':''})
    +rowBtn({title:h.renovate.targetLevel?'整修這裡的安全屋到 Lv'+h.renovate.targetLevel:'這裡的安全屋已 Lv6',
+       isNew:!!h.renovate.can,
        sub:h.renovate.cost.length?h.renovate.cost.map(x=>x.name+' '+x.have+'/'+x.count).join('、')+'｜獎勵：'+h.renovate.nextReward:'這裡像家了',
        act:'house-renovate',label:'整修',reason:restingNow()?'休息中':h.renovate.can?'':h.renovate.reason})
    +'<h3 style="margin:16px 0 4px">背景樣式</h3>'
@@ -10255,7 +10497,9 @@ function housePanel(){
       reason:restingNow()?'休息中':d.item?'':d.slotName+'槽是空的'})).join('')
    +(decors.length?'<h3 style="margin:16px 0 4px">背包裡的裝飾</h3>'
       +decors.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,act:'decor-place',
+        isNew:E.isNewSeen(s,'bag',i.id),
         arg:i.id,label:'放上去',reason:restingNow()?'休息中':s.exploring?'回家才能放裝飾':''})).join(''):''));
+  markSeenAfter('bag',decors.map(i=>i.id)); // T-135 在安全屋看到的新裝飾算看過
   drawHouseScene(document.getElementById('house-preview'),!houseIsDay()); /* T-128 預覽與主畫面/睡覺同一疊層 */
 }
 Object.assign(HOUSE_COUNTY_ASSETS,{"house_c5_s1": "assets/house_c5_s1.jpg", "house_wide_c5_s1": "assets/house_wide_c5_s1.jpg", "house_c5_s1_day": "assets/house_c5_s1_day.jpg", "house_wide_c5_s1_day": "assets/house_wide_c5_s1_day.jpg", "house_c5_s2": "assets/house_c5_s2.jpg", "house_wide_c5_s2": "assets/house_wide_c5_s2.jpg", "house_c5_s2_day": "assets/house_c5_s2_day.jpg", "house_wide_c5_s2_day": "assets/house_wide_c5_s2_day.jpg", "house_c5_s3": "assets/house_c5_s3.jpg", "house_wide_c5_s3": "assets/house_wide_c5_s3.jpg", "house_c5_s3_day": "assets/house_c5_s3_day.jpg", "house_wide_c5_s3_day": "assets/house_wide_c5_s3_day.jpg"});Object.assign(HOUSE_COUNTY_ASSETS,{"house_c6_s1": "assets/house_c6_s1.jpg", "house_wide_c6_s1": "assets/house_wide_c6_s1.jpg", "house_c6_s1_day": "assets/house_c6_s1_day.jpg", "house_wide_c6_s1_day": "assets/house_wide_c6_s1_day.jpg", "house_c6_s2": "assets/house_c6_s2.jpg", "house_wide_c6_s2": "assets/house_wide_c6_s2.jpg", "house_c6_s2_day": "assets/house_c6_s2_day.jpg", "house_wide_c6_s2_day": "assets/house_wide_c6_s2_day.jpg", "house_c6_s3": "assets/house_c6_s3.jpg", "house_wide_c6_s3": "assets/house_wide_c6_s3.jpg", "house_c6_s3_day": "assets/house_c6_s3_day.jpg", "house_wide_c6_s3_day": "assets/house_wide_c6_s3_day.jpg"});Object.assign(HOUSE_COUNTY_ASSETS,{"house_c7_s1": "assets/house_c7_s1.jpg", "house_c7_s1_day": "assets/house_c7_s1_day.jpg", "house_c7_s2": "assets/house_c7_s2.jpg", "house_c7_s2_day": "assets/house_c7_s2_day.jpg", "house_c7_s3": "assets/house_c7_s3.jpg", "house_c7_s3_day": "assets/house_c7_s3_day.jpg", "house_wide_c7_s1": "assets/house_wide_c7_s1.jpg", "house_wide_c7_s1_day": "assets/house_wide_c7_s1_day.jpg", "house_wide_c7_s2": "assets/house_wide_c7_s2.jpg", "house_wide_c7_s2_day": "assets/house_wide_c7_s2_day.jpg", "house_wide_c7_s3": "assets/house_wide_c7_s3.jpg", "house_wide_c7_s3_day": "assets/house_wide_c7_s3_day.jpg"}); /* T-052 台南c7 Lv1-3 直/寬×日/夜12張，實機410x502同圖掛T-004 */
@@ -10274,22 +10518,23 @@ function lettersPanel(){ // 書信＝探索撿到的別人故事，與少波自�
       const anyGot=list.some(l=>l.set===set&&l.got); // 爆雷：整組未拿到不揭示主題
       return '<h3 style="margin:14px 0 4px">'+(anyGot?esc(name):'？？？')+'</h3>'
       +list.filter(l=>l.set===set).map(l=>rowBtn({
-        title:l.title+(l.unread?'（未讀）':''),
-        sub:l.got?(l.read?'已讀':'點開閱讀'):'',
+        title:l.title,isNew:l.unread,
+        sub:l.got?(l.read?'已讀':'未讀・點開閱讀'):'',
         act:'letter-open',arg:set+':'+l.index,label:l.got?'閱讀':'未拿到',
         reason:l.got?'':'這封信還沒拿到'})).join(''); }).join(''));
 }
 
 /* ===== T-082 打卡：明信片正面照片（圖未到顯示「照片還在洗」不破圖）、背面手寫字 ===== */
 function checkinPanel(){
-  const view=E.checkinView(s);
-  E.markCheckinsSeen(s);
+  const view=E.checkinView(s); // T-135 不再進頁全消：逐張翻開才消
   openPanel('checkin','打卡',
     '<p class="note">少波路上拍的明信片（'+view.gotCount+'/40）。點卡片翻到背面看他寫的字。</p>'
    +view.counties.map(sec=>'<h3 style="margin:14px 0 4px">'+esc(sec.countyName)
       +'（安全屋 Lv'+sec.houseLevel+'）</h3><div class="checkin-grid">'
       +sec.cards.map(card=>card.got
-        ? '<button class="checkin-card" data-act="checkin-flip" aria-label="'+esc(card.place)+'">'
+        ? '<button class="checkin-card'+(E.isNewSeen(s,'checkin',sec.county+':'+card.n)?' is-new':'')
+          +'" data-act="checkin-flip" data-arg="'+sec.county+':'+card.n+'" aria-label="'+esc(card.place)+'">'
+          +(E.isNewSeen(s,'checkin',sec.county+':'+card.n)?'<span class="new-tag">NEW</span>':'')
           +'<span class="checkin-front"><span class="checkin-photo">照片還在洗'
           +'<img src="'+esc(A(card.asset))+'" alt="" onerror="this.style.display=\'none\'"></span>'
           +'<span class="checkin-stamp">'+esc(card.place)+'</span> '
@@ -10313,7 +10558,8 @@ function ruoshuiPanel(){
           :e.relay?'路上補到的':'沿途消息';
         if(!e.got) return rowBtn({title:sec.countyName+'・'+(e.kind==='ending'?'在台南':'還沒找到'),
           sub:tag,act:'ruoshui-none',label:'還沒找到',plain:true});
-        return rowBtn({title:e.title,sub:tag+(e.day?'・第 '+e.day+' 天':''),
+        return rowBtn({title:e.title,isNew:E.isNewSeen(s,'ruoshui',e.key),
+          sub:tag+(e.day?'・第 '+e.day+' 天':''),
           act:'ruoshui-open',arg:e.key,label:'重看'}); }).join('')).join(''));
 }
 
@@ -10362,13 +10608,14 @@ function diaryPanel(){
     '<p class="note">少波自己寫的當天紀錄，睡一覺就多一篇。</p>'
     +'<h3 style="margin:12px 0 4px">誰的日記</h3>'
     +chars.map(c=>rowBtn({title:c.name,
+        isNew:E.diaryList(s,c.id).some(e=>E.isNewSeen(s,'diary',e.id)),
         sub:c.count?c.count+' 篇':'',
         act:'diary-char',arg:c.id,
         label:c.id===diaryChar&&c.count?'正在看':(c.count?'看他的':'還沒寫'),
         reason:c.count?'':c.reason})).join('')
     +'<h3 style="margin:16px 0 4px">篇目</h3>'
     +(pageItems.length?pageItems.map(e=>rowBtn({
-        title:'第 '+e.day+' 天・'+e.title,
+        title:'第 '+e.day+' 天・'+e.title,isNew:E.isNewSeen(s,'diary',e.id),
         sub:e.dateKey||'',act:'diary-open',arg:e.id,label:'閱讀'})).join('')
       :'<p class="note">還沒寫下第一篇。睡一覺，明天就有了。</p>')
     +(pageCount>1?'<p class="note" style="text-align:center">'
@@ -11964,16 +12211,20 @@ document.addEventListener('click',e=>{
     case 'open-letters': feedback('tap',btn); lettersPanel(); break;
     case 'open-ruoshui': feedback('tap',btn); ruoshuiPanel(); break;
     case 'open-checkin': feedback('tap',btn); checkinPanel(); save(); break;
-    case 'checkin-flip': feedback('tap',btn); btn.classList.toggle('flipped'); break;
+    case 'checkin-flip': feedback('tap',btn); btn.classList.toggle('flipped');
+      if(arg){ E.markSeen(s,'checkin',arg); save(); // T-135 翻開才消、外層同步扣
+        btn.classList.remove('is-new');
+        const t=btn.querySelector('.new-tag'); if(t) t.remove(); render(); } break;
     case 'ruoshui-none': feedback('tap',btn); toast('還沒找到，往南走會找到的'); break;
     case 'ruoshui-open': { feedback('event',btn);
+      E.markSeen(s,'ruoshui',arg); save(); render(); // T-135
       const entry=E.ruoshuiView(s).sections.flatMap(x=>x.entries).find(e=>e.key===arg);
       if(entry) openCard({title:entry.title,body:entry.body,
         onClose:()=>{ if(panelKind==='ruoshui') ruoshuiPanel(); render(); }});
       break; }
     case 'open-diary': feedback('tap',btn); diaryOpenId=null; diaryListPage=0; diaryPanel(); break;
     case 'diary-char': feedback('tap',btn); diaryChar=arg; diaryListPage=0; diaryOpenId=null; diaryPanel(); break;
-    case 'diary-open': feedback('event',btn); diaryOpenId=arg; diaryReadPage=0; diaryPanel(); break;
+    case 'diary-open': feedback('event',btn); E.markSeen(s,'diary',arg); save(); diaryOpenId=arg; diaryReadPage=0; diaryPanel(); render(); break; // T-135
     case 'diary-back': feedback('tap',btn); diaryOpenId=null; diaryPanel(); break;
     case 'diary-prev': feedback('tap',btn); diaryReadPage--; diaryPanel(); break;
     case 'diary-next': feedback('tap',btn); diaryReadPage++; diaryPanel(); break;
@@ -12195,8 +12446,10 @@ document.addEventListener('click',e=>{
       if(!r.ok){ toast(r.reason); feedback('deny',btn); break; }
       battleTurns++; battleEnd(r); break; }
     case 'codex-open': { const x=E.codexList(s).find(v=>v.index===+arg); feedback('tap',btn);
+      if(x.found){ E.markSeen(s,'codex',x.index); save(); render(); } // T-135
       openCard({title:x.name,img:A(x.asset),body:x.lore}); break; }
     case 'codex-enemy': { const x=E.codexEnemies(s)[+arg]; feedback('tap',btn);
+      if(x.reached){ E.markSeen(s,'codexEnemy',x.index); save(); render(); } // T-135
       openCard({title:x.realName,img:x.artIndex>=0
         ?A('assets/enemies/enemy_'+CITIES[x.node]+'_'+(x.artIndex+1)+'.png')
         :A('assets/scenes/zombie0.png'),
@@ -12213,7 +12466,7 @@ document.addEventListener('click',e=>{
     case 'drive-start': feedback('tap',btn); startDriveView(E.cityIndex(s),false); break;
     case 'letter-open': { const [set,idx]=arg.split(':').map(Number);
       const l=E.lettersView(s).find(x=>x.set===set&&x.index===idx);
-      E.markLetterRead(s,set,idx); feedback('event',btn);
+      E.markLetterRead(s,set,idx); save(); render(); feedback('event',btn); // T-135 外層同步扣
       openCard({title:l.title,body:l.body,
         onClose:()=>{ if(panelKind==='letters') lettersPanel(); render(); }}); break; }
     case 'step-on': { const p=enableStepCounting(); /* 點擊手勢內同步請求 */
@@ -12231,6 +12484,7 @@ document.addEventListener('click',e=>{
     case 'toggle-auto-depart': feedback('tap',btn); E.setAutoDepart(s,!s.autoDepart);
       save(); refreshPanel(); render(); break;
     case 'open-giant': { const v=E.bossLandmarkView(s); feedback('tap',btn);
+      E.markSeen(s,'giant',v.county); save(); render(); // T-135
       openCard({title:'屍王：'+v.name,img:A('assets/scenes/zombie3.png'),
         body:v.landmark+'盤踞著一隻屍王（Lv'+v.level+'）。'+(v.defeated?'已經打倒了。':(v.savedHp?'上次打到剩 '+v.savedHp+' 血，牠不會回血。':'血很厚，可以分好幾次打，隨時撤退，牠不會回血。')),
         actionsHtml:v.defeated?'<button class="choice-btn" data-act="card-ok">知道了</button>'
