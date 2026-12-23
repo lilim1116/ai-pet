@@ -2210,7 +2210,7 @@ function newState(now){
     boss:{ defeated:{}, giantHp:{}, heavySeen:{}, bossHp:{} }, // T-084/T-136 boss 首殺＋兩型剩血/上限（跨遭遇存檔）
     pendingHorde:false, pendingHordeOffer:false, battle:null, battleReturnExploring:false,
     lastEventId:-1, catGapCells:0, catJoinedPending:-1, npcFledMask:0, npcFledPending:-1,
-    dispatch:null, dispatchReport:null,
+    dispatch:[], dispatchReport:[], // T-143 多貓派遣：dispatch=派遣中清單、dispatchReport=待領報告佇列
     stallFreeDay:0, stallFreeUsed:{}, tavernWinDay:0,
     homeCountedEventId:-1, homeCountedDay:0,
     quests:[], questDay:0,
@@ -2350,14 +2350,13 @@ function sanitizePending(s){ // 待決物件：形狀壞掉就清掉，不讓 re
         !(b.maxHp > 0) || badNum(b, ['type','localIndex','atk','xp','loot','attackBuffPct']) ||
         (b.name != null && typeof b.name !== 'string')) s.battle = null;
   }
-  if (s.dispatch != null &&
-      (!isPlainObj(s.dispatch) || !CAT_IDS.includes(s.dispatch.catId) ||
-       badNum(s.dispatch, ['minutesLeft','totalMinutes','until'])))
-    s.dispatch = null;
-  if (s.dispatchReport != null &&
-      (!isPlainObj(s.dispatchReport) || !CAT_IDS.includes(s.dispatchReport.catId) ||
-       !Array.isArray(s.dispatchReport.items)))
-    s.dispatchReport = null;
+  { const seenCat = new Set(); // T-143 多槽逐槽驗證/去重/上限三隻（舊單槽物件先轉陣列）
+    s.dispatch = dispatchSlots(s).filter(d => isPlainObj(d) &&
+      CAT_IDS.includes(d.catId) && !seenCat.has(d.catId) &&
+      !badNum(d, ['minutesLeft','totalMinutes','until','order','energyCost']) &&
+      (seenCat.add(d.catId), true)).slice(0, 3); }
+  s.dispatchReport = reportQueue(s).filter(r => isPlainObj(r) &&
+    CAT_IDS.includes(r.catId) && Array.isArray(r.items)).slice(0, 9); // T-143 報告佇列
   if (s.drive != null &&
       (!isPlainObj(s.drive) || finNum(s.drive.destNode) == null ||
        s.drive.destNode < 0 || s.drive.destNode > 7)) s.drive = null;
@@ -2722,13 +2721,13 @@ function migrate(raw, now){
     if (s.companionBuffCdMin > 0)
       s.companionBuffCdMin = Math.max(0, s.companionBuffCdMin - elapsedMin);
   }
-  if (s.dispatch && typeof s.dispatch === 'object'){
-    if (s.dispatch.until)
-      s.dispatch.minutesLeft = Math.max(0,
-        Math.ceil((s.dispatch.until - now.getTime()) / 60000));
-    else if (s.dispatch.minutesLeft > 0)
-      s.dispatch.until = now.getTime() + s.dispatch.minutesLeft * 60000;
+  for (const d of dispatchSlots(s)){ // T-143 每槽各自重算（舊單槽已轉陣列）
+    if (d.until)
+      d.minutesLeft = Math.max(0, Math.ceil((d.until - now.getTime()) / 60000));
+    else if (d.minutesLeft > 0)
+      d.until = now.getTime() + d.minutesLeft * 60000;
   }
+  reportQueue(s); // T-143 舊單份報告轉佇列
   // T-135 已看集合：無欄位（舊存檔/舊雲端）＝首次基準不誤報整包新；
   // 有欄位照已看集合清理，雲端還原不復活已看過的提示。
   s.seenNew = sanitizeSeenNew(src.seenNew, s);
@@ -3270,13 +3269,13 @@ function tick(s, now){
 function tickMinutes(s, minutes, now){
   tickBuffMinutes(s, minutes);
   if (s.companionBuffCdMin > 0) s.companionBuffCdMin -= minutes;
-  if (s.dispatch){ s.dispatch.minutesLeft -= minutes;
-    if (s.dispatch.minutesLeft <= 0) finishDispatch(s, Math.random); }
+  for (const d of dispatchSlots(s).slice()){ d.minutesLeft -= minutes; // T-143 多槽倒數
+    if (d.minutesLeft <= 0) finishDispatch(s, Math.random, d.catId); }
   s.companionRecAcc.e += minutes; s.companionRecAcc.h += minutes;
   const eGain = Math.floor(s.companionRecAcc.e / 8), hGain = Math.floor(s.companionRecAcc.h / 10);
   s.companionRecAcc.e %= 8; s.companionRecAcc.h %= 10;
   if (eGain > 0 || hGain > 0) for (const id of CAT_IDS){
-    if (s.dispatch && s.dispatch.catId === id) continue;
+    if (isDispatched(s, id)) continue; // T-143 派遣中的貓不回復
     const c = s.cats[id], cap = DATA.companions.find(x=>x.id===id).max_hp;
     c.energy = Math.min(100, c.energy + eGain);
     c.hp = Math.min(cap, c.hp + hGain);
@@ -3938,11 +3937,31 @@ function discoverRecipeRoll(s, rng, opts){ // DiscoverRecipeRoll：探索中、�
 // ---------- 貓 ----------
 function catIndex(catId){ return CAT_IDS.indexOf(catId); }
 function catJoinedMask(s){ let m = 0; CAT_IDS.forEach((id,i)=>{ if (s.cats[id].joined) m |= (1<<i); }); return m; }
-function catDispatchedMask(s){ if (!s.dispatch) return 0;
-  const i = catIndex(s.dispatch.catId); return i >= 0 ? (1<<i) : 0; }
+// T-143 多貓派遣（建議B）：第一隻照舊；第二隻起件數-1、體力+10、在地材料機率減半。
+// 順序以「派出去當下已有幾隻在外」定（order=在外數+1），記在槽裡，結果畫面照槽講清。
+function dispatchSlots(s){ // 正規化：舊單槽物件/null -> 陣列（欄位名不變，白名單免改）
+  if (Array.isArray(s.dispatch)) return s.dispatch;
+  s.dispatch = (s.dispatch && typeof s.dispatch === 'object') ? [s.dispatch] : [];
+  return s.dispatch; }
+function reportQueue(s){ if (Array.isArray(s.dispatchReport)) return s.dispatchReport;
+  s.dispatchReport = (s.dispatchReport && typeof s.dispatchReport === 'object')
+    ? [s.dispatchReport] : []; return s.dispatchReport; }
+function dispatchSlotOf(s, catId){ return dispatchSlots(s).find(d => d.catId === catId) || null; }
+function isDispatched(s, catId){ return !!dispatchSlotOf(s, catId); }
+function dispatchCostFor(s){ return dispatchSlots(s).length >= 1 ? 45 : 35; } // 第二隻起 +10
+function dispatchLootRange(comp, order){ const pen = order >= 2 ? 1 : 0; // 第二隻起件數-1
+  return { min:Math.max(1, comp.loot_min - pen), max:Math.max(1, comp.loot_max - pen) }; }
+function catDispatchedMask(s){ let m = 0;
+  for (const d of dispatchSlots(s)){ const i = catIndex(d.catId); if (i >= 0) m |= (1<<i); }
+  return m; }
 function catList(s, now){
+  const outCount = dispatchSlots(s).length;
+  const nextOrder = outCount + 1, nextCost = dispatchCostFor(s);
   return DATA.cats.map(c => { const st = s.cats[c.id];
-    const away = !!(s.dispatch && s.dispatch.catId === c.id);
+    const slot = dispatchSlotOf(s, c.id);
+    const away = !!slot;
+    const comp = DATA.companions.find(x=>x.id===c.id);
+    const lootR = dispatchLootRange(comp, nextOrder);
     return { id:c.id, index:c.index, name:c.charDef.name, joined:st.joined, stage:st.stage,
       trust:st.trust, hasteTier:st.hasteTier, satiety:Math.round(clamp(Number(st.satiety) || 0, 0, 100)),
       mood:Math.round(clamp(st.mood == null ? 70 : Number(st.mood) || 0, 0, 100)),
@@ -3951,14 +3970,18 @@ function catList(s, now){
       maxHp:DATA.companions.find(x=>x.id===c.id).max_hp,
       favFood:c.favFoodItem, favFoodName:itemName(c.favFoodItem),
       chainMinDay:c.chain.min_day, chainMinMeters:c.chain.min_route_meters,
-      away, dispatchMinutesLeft: away ? s.dispatch.minutesLeft : 0,
-      canDispatch: st.joined && !away && !s.dispatch && !s.exploring && !isResting(s) &&
+      away, dispatchMinutesLeft: away ? slot.minutesLeft : 0,
+      dispatchOrder: away ? (slot.order || 1) : nextOrder, // T-143 在外是第幾隻/現在派是第幾隻
+      dispatchCost: away ? (slot.energyCost || 35) : nextCost,
+      dispatchLootMin: lootR.min, dispatchLootMax: lootR.max,
+      dispatchOutCount: outCount,
+      canDispatch: st.joined && !away && !s.exploring && !isResting(s) &&
         (st.mood == null || st.mood > 10) &&
-        st.energy >= 35 && st.hp * 2 >= DATA.companions.find(x=>x.id===c.id).max_hp,
+        st.energy >= nextCost && st.hp * 2 >= comp.max_hp,
       dispatchReason: !st.joined ? '還沒入隊' : isResting(s) ? '休息中' : away ? '派遣中'
-        : s.dispatch ? '已有同伴在派遣' : s.exploring ? '回家才能派遣'
+        : s.exploring ? '回家才能派遣'
         : (st.mood != null && st.mood <= 10) ? '心情低落，先陪牠玩或餵牠'
-        : st.energy < 35 ? '體力不足'
+        : st.energy < nextCost ? '體力不足（這趟要 ' + nextCost + '）'
         : st.hp * 2 < DATA.companions.find(x=>x.id===c.id).max_hp ? 'HP 太低，先休息' : '' };
   });
 }
@@ -3975,7 +3998,7 @@ function playCat(s, catId, itemId){ // T-056 用貓玩具陪玩：玩具可重�
   const c = s.cats[catId];
   if (!c || !c.joined) return { ok:false, result:'kNotJoined', reason:'這隻貓還沒入隊' };
   if (s.exploring) return { ok:false, result:'kNotHome', reason:'回家才能陪貓玩' };
-  if (s.dispatch && s.dispatch.catId === catId)
+  if (isDispatched(s, catId)) // T-143
     return { ok:false, result:'kAway', reason:'牠派遣外出中' };
   if (!isCatToy(itemId)) return { ok:false, result:'kNotCatToy', reason:'這不是貓玩具' };
   if (bagCount(s,itemId) <= 0) return { ok:false, result:'kNoItem', reason:'背包裡沒有' };
@@ -3999,7 +4022,7 @@ function feedCat(s, catId, itemId){ // FeedCat：飽食上升（最愛×1.5）�
   const c = s.cats[catId];
   if (!c || !c.joined) return { ok:false, result:'kNotJoined', reason:'這隻貓還沒入隊' };
   if (s.exploring) return { ok:false, result:'kNotHome', reason:'回家才能餵貓' };
-  if (s.dispatch && s.dispatch.catId === catId)
+  if (isDispatched(s, catId)) // T-143
     return { ok:false, result:'kAway', reason:'牠派遣外出中' };
   if (!isCatFood(itemId)) return { ok:false, result:'kNotCatFood', reason:'這不是貓食' };
   if (bagCount(s,itemId) <= 0) return { ok:false, result:'kNoItem', reason:'背包裡沒有' };
@@ -4039,7 +4062,7 @@ function petCat(s, catId, part, rng){ // 摸貓反應（批八文案；part=head
   const rb = restBlock(s); if (rb) return rb;
   const c = s.cats[catId];
   if (!c || !c.joined) return { ok:false, reason:'這隻貓還沒入隊' };
-  if (s.dispatch && s.dispatch.catId === catId)
+  if (isDispatched(s, catId)) // T-143
     return { ok:false, reason:'牠派遣外出中' };
   const kindMap = { head:'kPetHead', back:'kPetBack', chin:'kPetChin', belly:'kPetBelly' };
   const def = DATA.cats[catIndex(catId)];
@@ -4074,56 +4097,80 @@ function catHomeLine(s, catId, rng, now){ // 在家貓台詞（條件：雨/晴�
   const pool = def.homeLines.filter(l => l.condValue === 0 || (cond & l.condValue));
   return pool.length ? pick(rng, pool).text : null;
 }
-function dispatchCat(s, catId, now){ // DispatchCompanion（貓序3..5；體力-35、120分/加速60/30）
+function dispatchCat(s, catId, now){ // T-143 多貓派遣：第一隻體力-35照舊，第二隻起-45（120分/加速60/30不變）
   now = now || new Date();
   const rb = restBlock(s, now); if (rb) return rb;
   const info = catList(s, now).find(c => c.id === catId);
   if (!info) return { ok:false, reason:'沒有這隻貓' };
   if (!info.canDispatch) return { ok:false, reason:info.dispatchReason };
   const c = s.cats[catId];
-  c.energy -= 35;
+  const order = info.dispatchOrder, cost = info.dispatchCost;
+  c.energy -= cost;
   let minutes = 120;
   if (c.hasteTier > 0){ minutes = c.hasteTier >= 2 ? 30 : 60; c.hasteTier = 0; }
-  s.dispatch = { catId, minutesLeft:minutes, totalMinutes:minutes,
-    until: now.getTime() + minutes * 60000 };
+  dispatchSlots(s).push({ catId, minutesLeft:minutes, totalMinutes:minutes,
+    until: now.getTime() + minutes * 60000, order, energyCost:cost });
   logPush(ensureDayLog(s).cats, { name:info.name, kind:'dispatch' });
-  return { ok:true, msg:info.name+' 出發探索了。', minutes };
+  const lootTxt = info.dispatchLootMin + '–' + info.dispatchLootMax + ' 件';
+  const msg = order >= 2
+    ? info.name + ' 也出發了（第 ' + order + ' 隻一起出門）。分頭找比較累：體力 -' + cost
+      + '（多花 10），帶回少 1 件（' + lootTxt + '），在地材料也比較難找。約 ' + minutes + ' 分鐘回來。'
+    : info.name + ' 出發探索了。體力 -' + cost + '，約 ' + minutes + ' 分鐘回來，帶回 ' + lootTxt + '。';
+  return { ok:true, msg, minutes, order, energyCost:cost,
+    lootMin:info.dispatchLootMin, lootMax:info.dispatchLootMax };
 }
 function dispatchStatus(s, now){ now = now || new Date();
-  if (!s.dispatch) return { active:false };
-  return { active:true, catId:s.dispatch.catId,
-    minutesLeft: Math.max(0, Math.ceil((s.dispatch.until - now.getTime())/60000)),
-    totalMinutes:s.dispatch.totalMinutes }; }
-function finishDispatch(s, rng){ // FinishDispatch：貓帶回2-4件（中層掉落表深度4）、30%受驚
-  if (!s.dispatch) return null;
-  const catId = s.dispatch.catId; s.dispatch = null;
-  const comp = DATA.companions.find(x=>x.id===catId);
-  const catSt = s.cats[catId];
-  const happyBonus = catSt && catSt.mood >= 80 ? 1 : 0; // T-056 開心派遣多帶 1 件
-  const total = range(rng, comp.loot_min, comp.loot_max) + happyBonus;
+  const slots = dispatchSlots(s);
+  if (!slots.length) return { active:false, count:0, list:[] };
+  const list = slots.map(d => ({ catId:d.catId, order:d.order || 1,
+    energyCost:d.energyCost || 35,
+    minutesLeft: Math.max(0, Math.ceil(((d.until || now.getTime()) - now.getTime())/60000)),
+    totalMinutes:d.totalMinutes }));
+  return { active:true, count:list.length, list, catId:list[0].catId,
+    minutesLeft:list[0].minutesLeft, totalMinutes:list[0].totalMinutes }; }
+function finishDispatch(s, rng, catId){ // T-143 逐隻結算：第一隻2-4件照舊，第二隻起1-3件＋在地材料減半、30%受驚
+  const slots = dispatchSlots(s);
+  const idx = catId ? slots.findIndex(d => d.catId === catId) : (slots.length ? 0 : -1);
+  if (idx < 0) return null;
+  const slot = slots.splice(idx, 1)[0];
+  const order = slot.order || 1, energyCost = slot.energyCost || 35;
+  const comp = DATA.companions.find(x=>x.id===slot.catId);
+  const catSt = s.cats[slot.catId];
+  const happyBonus = catSt && catSt.mood >= 80 ? 1 : 0; // T-056 開心派遣多帶 1 件（多貓照算）
+  const lootR = dispatchLootRange(comp, order);
+  const total = range(rng, lootR.min, lootR.max) + happyBonus;
+  const localMatScale = order >= 2 ? 0.5 : 1; // T-143 第二隻起在地材料機率減半
   const items = {};
   for (let n = 0; n < total; n++){
-    const got = rollLoot(s, 4, rng, 1.0);
+    const got = rollLoot(s, 4, rng, 1.0, localMatScale);
     if (!got.id) continue;
     bagAdd(s, got.id, got.count);
     items[got.id] = (items[got.id]||0) + got.count;
   }
   const startled = chance(rng, 0.3);
+  const moodDelta = startled ? -10 : 5;
   if (catSt) catSt.mood = clamp((catSt.mood == null ? 70 : Number(catSt.mood) || 0)
-    + (startled ? -10 : 5), 0, 100); // T-056 派遣回來心情
-  const def = DATA.cats[catIndex(catId)];
+    + moodDelta, 0, 100); // T-056 派遣回來心情
+  const def = DATA.cats[catIndex(slot.catId)];
   const story = def && def.dispatchStories.length ? pick(rng, def.dispatchStories) : null;
-  logPush(ensureDayLog(s).cats, { name:def ? def.charDef.name : catId,
+  logPush(ensureDayLog(s).cats, { name:def ? def.charDef.name : slot.catId,
     kind:'dispatchReturn', startled });
-  s.dispatchReport = { catId, items:Object.keys(items).map(id=>({ id:+id,
-      name:itemName(+id), count:items[id] })), startled, hurt:false, story };
-  return s.dispatchReport;
+  const rep = { catId:slot.catId, items:Object.keys(items).map(id=>({ id:+id,
+      name:itemName(+id), count:items[id] })), startled, hurt:false, story,
+    order, energyCost, lootMin:lootR.min, lootMax:lootR.max, happyBonus,
+    totalRolled:total, localMatHalved:order >= 2, moodDelta,
+    energyLeft:catSt ? Math.round(catSt.energy) : null };
+  reportQueue(s).push(rep);
+  return rep;
 }
 function collectDispatch(s, now, rng){ now = now || new Date(); rng = rng || Math.random;
   const rb = restBlock(s, now); if (rb) return rb; // 報告留著，休息完再領
-  if (s.dispatch && now.getTime() >= s.dispatch.until) finishDispatch(s, rng);
-  const rep = s.dispatchReport; s.dispatchReport = null;
-  return rep ? { ok:true, report:rep } : { ok:false, reason:'沒有派遣報告' };
+  for (const d of dispatchSlots(s).slice()) // T-143 到期的全結算進佇列
+    if (d.until && now.getTime() >= d.until) finishDispatch(s, rng, d.catId);
+  const q = reportQueue(s);
+  const rep = q.length ? q.shift() : null; // 一次領一份，剩下的排隊
+  return rep ? { ok:true, report:rep, remaining:q.length }
+             : { ok:false, reason:'沒有派遣報告', remaining:0 };
 }
 
 // ---------- 事件引擎（events.cc 照搬）----------
@@ -4771,10 +4818,11 @@ function resolveCatChainChoice(s, def, idx, choice, rng, eatenCatFood){
 }
 
 // ---------- 掉落（exploration.cc RollLoot / RollBiasedLoot 照搬）----------
-function rollLoot(s, depth, rng, bonus){ // 回 {id,count}（未入包）
+function rollLoot(s, depth, rng, bonus, localMatScale){ // 回 {id,count}（未入包）；T-143 localMatScale 預設1
   bonus = bonus == null ? lootBonus(s) : bonus;
   { const localMat = COUNTY_LOCAL_MATERIAL[cityIndex(s)]; // T-035 在地修繕材料來源
-    if (localMat && chance(rng, 0.18)) return { id:localMat, count:1 };
+    if (localMat && chance(rng, 0.18 * (localMatScale == null ? 1 : localMatScale)))
+      return { id:localMat, count:1 }; // T-143 派遣第二隻起 0.18->0.09，探索不傳參照舊
     const prevMat = (s.countyNode > 0 && !(s.visitNode >= 0)) // T-058 前縣低權重（當前縣 1/4）
       ? COUNTY_LOCAL_MATERIAL[s.countyNode - 1] : 0;
     if (prevMat && prevMat !== localMat && chance(rng, 0.045))
@@ -6910,7 +6958,7 @@ function newCounts(s){
   const equip = bagItems.filter(i => i.cat === 'equipment' && !seen.bag[i.id]).length;
   const decorNew = bagItems.filter(i => i.cat === 'decor' && !seen.bag[i.id]).length;
   const cats = catList(s).filter(c => c.stage > (seen.cats[c.id] || 0)).length
-    + (s.dispatchReport ? 1 : 0);
+    + reportQueue(s).length; // T-143 待領報告份數
   const quests = (s.quests || []).filter((q, i) => q.completed
       && !seen.quests[(s.questDay || s.day) + ':' + i]).length
     + ((Math.floor(Number(s.questDay) || 0) > seen.questDay) ? 1 : 0);
@@ -6973,6 +7021,7 @@ const PetEngine = {
   discoverRecipeRoll, buffList, buffSum,
   catList, feedCat, catFeedWaiting, petCat, playCat, catMoodLabel, CAT_TOY_MOOD, CAT_FAV_TOY, CAT_QQ_BELLY_MOOD, CAT_PET_ESCAPE_AT,
   catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
+  dispatchSlots, reportQueue, isDispatched, dispatchCostFor, dispatchLootRange, // T-143
   rollSceneEvent, pendingEventView, resolveEventChoice, dismissPendingEvent,
   EVENT_DEFS, EVENT_FLAG_BITS, MAINLINE_CLUES, hasNamedFlag, mainlineInfo, mainlineRelayClue, // T-077+沿路補發
   startPendingEventBattle, notifyShaken, fireNodeArrivalEvent,
@@ -9895,15 +9944,14 @@ function renderNow(){
       msg:c.name+' 入隊了！',
       line:c.name+'跟上來了。……以後一起走。'}); }
   statFloaters();
-  if(started&&!resting&&s.dispatchReport&&!$('overlay-card').classList.contains('open')){
+  if(started&&!resting&&E.reportQueue(s).length&&!$('overlay-card').classList.contains('open')){ // T-143 報告佇列逐份領
     const r=E.collectDispatch(s,new Date(),Math.random);
     if(r.ok&&r.report){ const rep=r.report; const c=E.catList(s).find(x=>x.id===rep.catId);
       track('cat_returned',{cat_id:rep.catId,result:rep.startled?'startled':'success'});
       feedback('pickup'); sfx('meow'); fxSparkle($('shaobo'));
       fxRewardCascade(rep.items.map(i=>({id:i.id,name:i.name,actual:i.count})),$('shaobo'));
       openCard({title:(c?c.name:rep.catId)+' 派遣回來了',img:catImg(rep.catId,'happy',0),
-        body:(rep.story||'')+'\n帶回：'+(rep.items.map(i=>i.name+' x'+i.count).join('、')||'沒有東西')
-          +(rep.startled?'\n牠看起來受了點驚嚇。':'')}); } }
+        body:dispatchReportText(rep)}); } }
   if(started&&!resting&&s.nodeArrivalPending>=0&&!s.exploring&&!s.battle&&curView==='home'
      &&!$('overlay-card').classList.contains('open')&&s.pendingEventId<0){
     const node=s.nodeArrivalPending; startDriveView(node,true);
@@ -10461,11 +10509,28 @@ function bagPanel(){
 }
 
 /* ===== 面板：貓/市集/任務/圖鑑/地圖/車/安全屋/書信/天氣/健康 ===== */
+function dispatchReportText(rep){ // T-143 結果畫面講清件數/體力變化（舊報告缺欄位走第一隻預設）
+  const order=rep.order||1, cost=rep.energyCost||35;
+  const got=rep.items.reduce((a,i)=>a+i.count,0);
+  let t=(rep.story||'')+'\n帶回：'+(rep.items.map(i=>i.name+' x'+i.count).join('、')||'沒有東西')
+    +'（共 '+got+' 件）';
+  t+='\n這趟是第 '+order+' 隻出門：體力 -'+cost+(order>=2?'（第二隻起多花 10）':'')
+    +(rep.energyLeft!=null?'，回來剩 '+rep.energyLeft:'')+'。';
+  if(rep.lootMin!=null) t+='\n帶回件數 '+rep.lootMin+'–'+rep.lootMax+' 件'
+    +(order>=2?'（一起出門分頭找，少 1 件）':'')
+    +(rep.happyBonus?'，心情好多帶 1 件':'')+'。';
+  if(rep.localMatHalved) t+='\n在地材料這趟比較難找（機率減半）。';
+  t+=rep.startled?'\n牠看起來受了點驚嚇，心情 -10。':'\n牠看起來挺開心，心情 +5。';
+  return t; }
 function catPanel(){
   const cats=E.catList(s);
-  const report=s.dispatchReport;
+  const reportN=E.reportQueue(s).length;
+  const outN=cats.length&&cats[0].dispatchOutCount||0;
   openPanel('cats','貓夥伴',
-    ''+(report?rowBtn({title:'派遣報告待領',isNew:true,sub:'點領取看帶回什麼',act:'dispatch-collect',label:'領報告',
+    '<p class="note">可以同時派好幾隻一起出門。第一隻照舊（體力 -35、帶回 2–4 件）；'
+    +'第二隻起分頭找比較累：體力 -45（多花 10）、帶回少 1 件（1–3 件）、在地材料比較難找。'
+    +(outN?'現在有 '+outN+' 隻在外面。':'')+'</p>'
+   +(reportN?rowBtn({title:'派遣報告待領'+(reportN>1?'（'+reportN+' 份）':''),isNew:true,sub:'點領取看帶回什麼',act:'dispatch-collect',label:'領報告',
       reason:restingNow()?'休息中':''}):'')
    +cats.map(c=>{
      const met=c.joined||c.stage>0; // 爆雷：未遇見不顯示名字/最愛/圖
@@ -10496,8 +10561,11 @@ function catPanel(){
            +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')+'>'+esc(t[1])
            +(t[0]===c.favToy?'・最愛':'')
            +(why?'<small>'+esc(why)+'</small>':'')+'</button>'; }).join('')+'</div>';
-       h+=rowBtn({title:'派遣探索',sub:'',
-         act:'cat-dispatch',arg:c.id,label:'派遣',reason:c.canDispatch?'':c.dispatchReason});
+       h+=rowBtn({title:'派遣探索',sub:c.away?'派遣中，還剩 '+c.dispatchMinutesLeft+' 分鐘（第 '+c.dispatchOrder+' 隻、體力已扣 '+c.dispatchCost+'）'
+          :'第 '+c.dispatchOrder+' 隻出門：體力 -'+c.dispatchCost+'・約 2 小時・帶回 '
+            +c.dispatchLootMin+'–'+c.dispatchLootMax+' 件'
+            +(c.dispatchOrder>=2?'（少 1 件、在地材料較少）':''),
+         act:'cat-dispatch',arg:c.id,label:'派遣',reason:c.canDispatch?'':c.dispatchReason}); // T-143
      } else {
        h+=rowBtn({title:'餵貓',sub:'',
          act:'cat-feed-open',arg:c.id,label:'餵貓',reason:restingNow()?'休息中':'還沒入隊'});
@@ -12846,8 +12914,8 @@ document.addEventListener('click',e=>{
         feedback('pickup',btn); sfx('meow'); fxSparkle(btn);
         fxRewardCascade(r.report.items.map(i=>({id:i.id,name:i.name,actual:i.count})),btn);
         openCard({title:'派遣報告',img:catImg(r.report.catId,'happy',0),
-          body:(r.report.story||'')+'\n帶回：'
-            +(r.report.items.map(i=>i.name+' x'+i.count).join('、')||'沒有東西')}); }
+          body:dispatchReportText(r.report) // T-143 件數/體力講清
+            +(r.remaining?'\n還有 '+r.remaining+' 份報告排隊，關掉這張再領下一份。':'')}); }
       else { toast(r.reason); feedback('deny',btn); }
       refreshPanel(); render(); break; }
     case 'stall-open': feedback('tap',btn); startStallGame(+arg); break;
