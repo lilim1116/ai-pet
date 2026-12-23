@@ -610,7 +610,7 @@ function renderAchievements() {
   var total = Number(c.value);
   ACH_GROUPS.forEach(function (g) {
     var box = el('article', 'ach wide'), body = el('div', 'body');
-    body.appendChild(el('p', 'title', g[0]));
+    body.appendChild(el('p', 'title', g[0] === '旅程' ? g[0] : '？？？')); // T-138 v3 全服頁無個人抵達狀態，縣市分組標題一律遮罩
     box.appendChild(el('span', 'badge', '在地'));
     var rows = el('div', 'rows');
     g[1].forEach(function (a) {
