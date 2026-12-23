@@ -1607,7 +1607,7 @@ function mailPostcardView(s, county){
   ensureMailState(s);
   const mp = s.mailPostcard[c];
   return { county:c, countyName:ROUTE[c][0],
-    eligible:MAIL_POSTCARD_COUNTIES.includes(c) && countyLevelOf(s, c) >= 6,
+    eligible:MAIL_POSTCARD_COUNTIES.includes(c) && c <= clamp(Math.floor(Number(s.countyNode) || 0), 0, 7) && countyLevelOf(s, c) >= 6, /* T-149 */
     houseLevel:countyLevelOf(s, c), state:mp.state, day:mp.day, sentAt:mp.sentAt,
     attempts:mp.attempts, lastAttemptAt:mp.lastAttemptAt,
     consentAgreed:!!s.mailConsent.agreedAt,
@@ -2770,6 +2770,11 @@ function migrate(raw, now){
         if (!st.decorAtLv6.length) st.decorAtLv6 = s.house.decor.slice();
       }
     } }
+  { /* T-149 已誤發回收：未抵達縣書信/明信片載入時清掉，抵達後照正常條件再給，不動其他進度 */
+    const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
+    for (let set = 3; set <= 10; set++) if (set - 3 > node){ s.events.letterBits[set] = 0; s.events.lettersRead[set] = 0; }
+    if (s.checkin && Array.isArray(s.checkin.masks)) for (let c = node + 1; c < 8; c++){ s.checkin.masks[c] = 0; if (Array.isArray(s.checkin.days)) s.checkin.days[c] = [0,0,0,0,0]; }
+  }
   s.savedAt = now.getTime();
   return s;
 }
@@ -3667,6 +3672,7 @@ function ensureCheckinState(s){
   c.pendingBackfill = !!c.pendingBackfill;
   return c; }
 function grantCheckin(s, county, n){ // n=1..5，回傳是否新取得（不排提示，由呼叫端彙整）
+  if (county > clamp(Math.floor(Number(s.countyNode) || 0), 0, 7)) return false; /* T-149 未抵達縣明信片不發 */
   const c = ensureCheckinState(s), bit = 1 << (n - 1);
   if (c.masks[county] & bit) return false;
   c.masks[county] |= bit; c.days[county][n-1] = Math.max(1, Math.floor(Number(s.day) || 1));
@@ -3722,7 +3728,7 @@ function checkinView(s){
   const c = ensureCheckinState(s);
   const counties = CHECKIN_DEFS.map((defs, county) => ({
     county, countyName:county<=clamp(Math.floor(Number(s.countyNode)||0),0,7)?ROUTE[county][0]:'？？？', houseLevel:countyLevelOf(s, county), // T-138
-    cards:defs.map((d, k) => { const got = !!((c.masks[county] >> k) & 1);
+    cards:defs.map((d, k) => { const got = county <= clamp(Math.floor(Number(s.countyNode) || 0), 0, 7) && !!((c.masks[county] >> k) & 1); /* T-149 */
       return { county, n:k + 1, got, place:got ? d[0] : '', text:got ? d[1] : '',
         day:c.days[county][k] || 0,
         asset:'assets/checkin_c' + county + '_' + (k + 1) + '.webp',
@@ -4484,7 +4490,8 @@ function setEventFlags(s, mask){
 }
 function letterCount(s, set){ let bits = s.events.letterBits[set] || 0, n = 0;
   while (bits){ bits &= bits - 1; n++; } return n; }
-function grantNextLetter(s, set){ if (set < 0 || DATA.letterSetSizes[set] == null) return -1;
+function letterSetAllowed(s, set){ return set < 3 || (set - 3) <= clamp(Math.floor(Number(s.countyNode) || 0), 0, 7); } /* T-149 縣信須抵達該縣 */
+function grantNextLetter(s, set){ if (set < 0 || DATA.letterSetSizes[set] == null || !letterSetAllowed(s, set)) return -1;
   const size = DATA.letterSetSizes[set];
   for (let i = 0; i < size; i++)
     if (!((s.events.letterBits[set] || 0) & (1 << i))){
@@ -4496,13 +4503,13 @@ function grantNextLetterAny(s){ const ci = cityIndex(s); const order = ci === 0 
   const idx = grantNextLetter(s, set); if (idx >= 0) return { set, index:idx }; }
   return null; }
 function lettersView(s){
-  return DATA.letters.map(L => { const got = !!((s.events.letterBits[L.set]||0) & (1<<L.index));
-    const read = !!((s.events.lettersRead[L.set]||0) & (1<<L.index));
+  return DATA.letters.map(L => { const allowed = letterSetAllowed(s, L.set); const got = allowed && !!((s.events.letterBits[L.set]||0) & (1<<L.index)); /* T-149 未抵達縣信不出現 */
+    const read = got && !!((s.events.lettersRead[L.set]||0) & (1<<L.index));
     return { set:L.set, index:L.index, got, read, unread:got && !read,
       title: got ? L.title : '？？？', body: got ? L.text : '' }; });
 }
 function markLetterRead(s, set, index){
-  if (!((s.events.letterBits[set]||0) & (1<<index)))
+  if (!letterSetAllowed(s, set) || !((s.events.letterBits[set]||0) & (1<<index))) /* T-149 */
     return { ok:false, reason:'這封信還沒拿到' };
   s.events.lettersRead[set] = (s.events.lettersRead[set]||0) | (1<<index);
   return { ok:true };
@@ -5505,7 +5512,7 @@ function codexList(s){
   return CODEX.map((d,i) => { const found = codexFound(s,i);
     const county = (d.county != null ? d.county : -1);
     // T-125 未抵達縣市的限定條目不露剪影；已發現的永遠顯示（存檔相容，不消失）
-    const visible = found || county < 0 || county <= reached;
+    const visible = county < 0 || county <= reached; /* T-149 未抵達縣圖鑑先隱藏（foundBits 不刪，抵達後顯示） */
     return { index:i, found, visible, name: found ? d.name : '？？？',
       county, rarity:d.rarity || 'kCommon',
       lore: found ? d.lore : '', asset:'assets/codex/codex_' +
@@ -6092,7 +6099,7 @@ function transactStall(s, stallId, gameSuccess, rng){
   const rb = restBlock(s); if (rb) return rb;
   const st = STALLS[stallId];
   if (!st) return { ok:false, reason:'沒有這個攤位' };
-  if (cityIndex(s) !== st.node_req)
+  if (cityIndex(s) !== st.node_req && s.pendingStall !== stallId) /* T-140 事件攤跨縣結算與開玩端一致 */
     return { ok:false, reason:'在'+DATA.routeNodes[st.node_req].county+'，到當地才逛得到' };
   const free = st.free || st.pay_item === 0;
   if (s.stallFreeDay !== s.day){ s.stallFreeDay = s.day; s.stallFreeUsed = {}; }
@@ -6343,6 +6350,16 @@ class BalanceGame{ // 五金材料行：傾斜維持（觸控拖曳可轉 tiltMd
   get success(){ return this.state === 'kSuccess'; }
   get done(){ return this.state !== 'kPlaying'; }
 }
+class SlotGame{ /* T-140 五金吃角子老虎：三格各5圖示等機率，任兩格同圖(含三連)中獎52%，三連只演出 */
+  static SYMBOLS=['🔩','⚙️','🔧','🪛','⛓️'];
+  spin(rng){ rng=rng||Math.random;
+    const reels=[0,1,2].map(()=>Math.min(4,Math.floor(rng()*5)));
+    const triple=reels[0]===reels[1]&&reels[1]===reels[2];
+    const win=triple||reels[0]===reels[1]||reels[0]===reels[2]||reels[1]===reels[2];
+    this.reels=reels; this.win=win; this.triple=triple;
+    return { reels, win, triple }; }
+  get success(){ return !!this.win; }
+}
 class TimingTapGame{ // 木材行：時機敲擊（3 中成功、最多6次）
   constructor(){ this.windowMs=220; this.rounds=3; this.maxAttempts=6;
     this.hits=0; this.attempts=0; this.fallStartMs=0; this.travelMs=0; this.falling=false; }
@@ -6398,7 +6415,7 @@ class RingTossGame{ // 夜市套圈圈（3投、半徑70千分比）
   get done(){ return this.state !== 'kPlaying'; }
 }
 class PourGame{ // 熱湯/茶水攤：倒到72-88%（觸控按住=flowing）
-  constructor(){ this.ratePctPerSec = 22; this.bandLo = 72; this.bandHi = 88;
+  constructor(bandLo, bandHi, rate){ this.ratePctPerSec = rate || 22; this.bandLo = bandLo != null ? bandLo : 72; this.bandHi = bandHi != null ? bandHi : 88; /* T-140 熱湯/茶水判定區隔 */
     this.fillPct = 0; this.state = 'kPlaying'; }
   feed(flowing, dtMs){ if (this.state !== 'kPlaying') return this.state;
     if (flowing) this.fillPct += this.ratePctPerSec * dtMs / 1000;
@@ -7100,7 +7117,7 @@ const PetEngine = {
   markSeen, markQuestSeen, markMapSeen, newCounts, checkinNewKeys, syncCheckinUnseen, // T-135
   readyStateKeys, pruneReadySeen, isReadyNew, markReadySeen, // T-135重開
   mergeDiaries, generateDiary,
-  BalanceGame, TimingTapGame, MeasureGame, LotGame, RingTossGame, PourGame,
+  BalanceGame, SlotGame, TimingTapGame, MeasureGame, LotGame, RingTossGame, PourGame,
   TavernPour, CatchBallGame, ShootingGame, startShooting, settleShooting,
   applyShootingBite, fleeShooting, applyDamage, dropCarriedItems,
   HordeEscape, HordeShakeCounter, ShakeReactionDetector,
@@ -10653,7 +10670,7 @@ function catFeedPanel(catId){
    +'<button class="plain-wide" data-act="open-cats">回貓夥伴</button>');
   markSeenAfter('bag',foods.map(i=>i.id)); // T-135重開 子面板看到的新貓食算看過
 }
-const GAME_LABEL={kTiltBalance:'傾斜保持',kTimingCatch:'時機敲擊',kDragMeasure:'拖曳量布',
+const GAME_LABEL={kTiltBalance:'吃角子老虎',kTimingCatch:'時機敲擊',kDragMeasure:'拖曳量布',
   kShakeLot:'搖籤筒',kRingToss:'套圈圈',kTimingFlip:'時機翻面',kTiltPour:'倒湯',kPickupPour:'倒茶'};
 /* 酒館 gating（實機是探索搜查點；網頁搜查點池未移植前先做引擎外最小 gating）：
    探索中才進得去、倒酒成功每天限一次（s.tavernWinDay 記遊戲日）。 */
@@ -10665,16 +10682,22 @@ function tavernGateReason(){
   return ''; }
 function marketPanel(){
   const stalls=E.stallList(s), node=E.cityIndex(s);
+  const sorted=stalls.slice().sort((a,b)=>a.nodeReq-b.nodeReq||a.id-b.id); /* T-140 提案6縣市序 */
   openPanel('market','市集',
-    ''+rowBtn({img:A('assets/spots/tavern.png'),title:'酒館',sub:'喝一杯，或聽情報',
+    '<p class="note">付費攤：失敗也成交，成功多拿 1 個，可重複玩。免費攤每天一次。玩完才扣，取消不扣。</p>'
+   +rowBtn({img:A('assets/spots/tavern.png'),title:'酒館',sub:'倒酒成功：狀態全滿（每天一次，探索中限定）',
      act:'tavern-open',label:'進酒館',reason:tavernGateReason()})
-   +stalls.map(st=>st.nodeReq>node // 爆雷：未解鎖攤位不揭示名稱/商品/價格
+   +rowBtn({img:A('assets/spots/tavern.png'),title:'聽老闆情報',sub:'不用倒酒也能聽，喝過了照樣能聽',
+     act:'tavern-intel',label:'聽情報',reason:restingNow()?'休息中':s.sleeping?'睡著了':!s.exploring?'酒館在探索路上，出門探索時再進':''})
+   +sorted.map(st=>st.nodeReq>node // 爆雷：未解鎖攤位不揭示名稱/商品/價格
      ?rowBtn({title:'？？？',sub:'還沒走到那一帶的攤位',
         act:'stall-open',arg:st.id,label:'未抵達',reason:'還沒走到那一帶'})
      :rowBtn({img:A('assets/spots/stall.png'),title:st.name+'（'+st.county+'）',
       isNew:st.nodeReq<=E.cityIndex(s)&&E.isNewSeen(s,'market',st.id),
-      sub:GAME_LABEL[st.game]+'・'+(st.free?'免費':'付 '+st.payName+' x'+st.payCount)
-        +' → '+st.getName+(st.getCount?' x'+st.getCount:''),
+      sub:GAME_LABEL[st.game]+'・'+(st.free?'免費（每天一次）':'付 '+st.payName+' x'+st.payCount)
+        +' → '+(st.getCount?st.getName+' x'+st.getCount+'（成功 x'+(st.getCount+st.bonusCount)+'）'
+          :'成功'+st.getName+' x'+st.bonusCount+'，失敗沒有')
+        +(st.game==='kShakeLot'?'・抽到上上籤多給 1 顆，純看運氣':''), /* T-140 提案1/5 */
       act:'stall-open',arg:st.id,label:st.nodeReq<node?'不在當地':'玩',
       reason:restingNow()?'休息中':st.nodeReq<node?('在'+st.county+'，到當地才逛得到')
         :(st.available?'':st.reason)})).join(''));
@@ -11981,30 +12004,33 @@ function startStallGame(stallId){
     feedback('deny'); return; }
   if(!st.available){ toast(st.reason); feedback('deny'); return; }
   closePanel(); $('overlay-card').classList.remove('open');
-  const head='<p class="note">'+esc(st.name)+'：'+(st.free?'免費':('付 '+esc(st.payName)+' x'+esc(st.payCount)))
-    +' → '+esc(st.getName)+(st.getCount?' x'+st.getCount:'')+'</p>';
+  const head='<p class="note">'+esc(st.name)+'：'+(st.free?'免費（每天一次）':('付 '+esc(st.payName)+' x'+esc(st.payCount)))
+    +' → '+(st.getCount?esc(st.getName)+' x'+st.getCount+'（成功 x'+(st.getCount+st.bonusCount)+'，失敗也成交）'
+      :'成功'+esc(st.getName)+' x'+st.bonusCount+'，失敗沒有')+'・取消不扣</p>'; /* T-140 */
   const g=st.game;
-  if(g==='kTiltBalance'){
-    const game=new E.BalanceGame(); let tilt=0,last=performance.now();
-    gamePanel(st.name+'・傾斜保持',head
-      +'<div class="game-stage"><div class="big" id="g-val">0°</div>'
-      +'<div class="meter"><span class="band" style="left:38%;width:24%"></span><i id="g-fill" style="width:0%"></i></div>'
-      +'<p class="note">傾斜手機或拖曳滑桿，把角度保持在中間綠帶。</p>'
-      +'<input type="range" id="g-slider" min="-30" max="30" value="0"></div>');
-    const slider=$('g-slider');
-    slider.addEventListener('input',()=>{ tilt=+slider.value; });
-    const iv=setInterval(()=>{ const now=performance.now(),dt=now-last; last=now;
-      const useTilt=orient.seen&&document.activeElement!==slider?orient.gamma:tilt;
-      game.feed(useTilt*1000,dt);
-      $('g-val').textContent=Math.round(useTilt)+'°';
-      $('g-fill').style.width=Math.min(100,game.heldMs/game.holdMs*100)+'%';
-      if(game.done){ clearInterval(iv); finishStall(stallId,game.success); } },50);
-    gameCleanup=()=>clearInterval(iv);
+  if(g==='kTiltBalance'){ /* T-140 五金改吃角子老虎，舊傾斜保持停用 */
+    const game=new E.SlotGame();
+    gamePanel(st.name+'・吃角子老虎',head
+      +'<div class="game-stage"><div class="big" id="g-reels" style="letter-spacing:12px">🔩 ⚙️ 🔧</div>'
+      +'<p class="note" id="g-msg">拉下去！任兩格同圖就中獎，三格同圖有特別演出。沒中也拿基本量，取消不扣罐頭。</p>'
+      +'<button class="main-btn" id="g-spin">拉霸！</button></div>');
+    let iv=null;
+    $('g-spin').onclick=()=>{ $('g-spin').disabled=true; feedback('tap');
+      const r=game.spin(Math.random); let tick=0;
+      iv=setInterval(()=>{ tick++;
+        const show=r.reels.map((v,i)=> tick>=(i+1)*6 ? E.SlotGame.SYMBOLS[v]
+          : E.SlotGame.SYMBOLS[Math.floor(Math.random()*5)]);
+        $('g-reels').textContent=show.join(' '); sfx('tap');
+        if(tick>=18){ clearInterval(iv); iv=null;
+          $('g-msg').textContent=r.triple?'三格同圖！老闆都看呆了！':r.win?'中獎了！':'沒中，基本量照拿。';
+          if(r.triple){ sfx('fizz'); celebrate(true); }
+          setTimeout(()=>finishStall(stallId,r.win),r.triple?1100:700); } },90); };
+    gameCleanup=()=>{ if(iv) clearInterval(iv); };
   } else if(g==='kTimingCatch'||g==='kTimingFlip'){
     const game=new E.TimingTapGame(); let raf=null;
     gamePanel(st.name+(g==='kTimingFlip'?'・時機翻面':'・時機敲擊'),head
-      +'<div class="game-stage" id="g-stage"><div class="big" id="g-item">🍠</div>'
-      +'<p class="note" id="g-msg">東西掉到線上的瞬間點畫面！</p>'
+      +'<div class="game-stage" id="g-stage"><div class="big" id="g-item">'+(g==='kTimingFlip'?'🍠':'🪵')+'</div>'
+      +'<p class="note" id="g-msg">'+(g==='kTimingFlip'?'地瓜掉到線上的瞬間點畫面，幫它翻面！':'木頭落到線的瞬間敲下去！')+'</p>' /* T-140 提案3 */
       +'<div style="border-top:3px dashed #b97a1a;margin-top:70px"></div></div>');
     const stage=$('g-stage'), item=$('g-item');
     function fall(){ const travel=900+Math.random()*500;
@@ -12044,7 +12070,7 @@ function startStallGame(stallId){
     const game=new E.LotGame(); const counter=new E.HordeShakeCounter();
     gamePanel(st.name+'・搖籤筒',head
       +'<div class="game-stage" id="g-stage"><div class="big">🧧</div>'
-      +'<p class="note" id="g-msg">搖手機，或連點籤筒。</p>'
+      +'<p class="note" id="g-msg">搖手機，或連點籤筒。抽到上上籤多給 1 顆，中籤下籤也照拿基本量。</p>' /* T-140 提案5 */
       +'<div class="meter"><i id="g-fill" style="width:0%"></i></div></div>');
     window.__lotShake=mag=>{ if(counter.feed(mag,performance.now())) bump(); };
     function bump(){ game.shake(); feedback('step',$('g-stage'));
@@ -12067,13 +12093,14 @@ function startStallGame(stallId){
       $('g-msg').textContent='落在 '+(r.landing>0?'右邊':'左邊');
       if(game.done) setTimeout(()=>finishStall(stallId,game.success),500); };
   } else if(g==='kTiltPour'||g==='kPickupPour'){
-    const game=new E.PourGame(); let flowing=false,last=performance.now();
-    gamePanel(st.name+'・倒到剛好',head
-      +'<div class="game-stage beer-stage" id="g-stage"><div class="big" id="g-val">0%</div>'
+    const isTea=g==='kPickupPour'; /* T-140 茶水斟茶74-86快、熱湯盛湯70-88慢 */
+    const game=new E.PourGame(isTea?74:70,isTea?86:88,isTea?24:20); let flowing=false,last=performance.now();
+    gamePanel(st.name+(isTea?'・斟茶':'・盛湯'),head
+      +'<div class="game-stage beer-stage" id="g-stage"><div class="big">'+(isTea?'🍵':'🍲')+'</div><div class="big" id="g-val">0%</div>'
       +'<div class="beer-glass" id="g-glass"><div class="beer-stream" id="g-stream"></div>'
       +'<div class="beer-liquid" id="g-liquid"><div class="beer-foam"></div></div></div>'
-      +'<div class="meter" id="g-meter"><span class="band" style="left:72%;width:16%"></span><i id="g-fill" style="width:0%"></i></div>'
-      +'<p class="note" id="g-msg">按住下方按鈕倒（或傾斜手機），差不多就放開。</p>'
+      +'<div class="meter" id="g-meter"><span class="band" style="left:'+game.bandLo+'%;width:'+(game.bandHi-game.bandLo)+'%"></span><i id="g-fill" style="width:0%"></i></div>'
+      +'<p class="note" id="g-msg">'+(isTea?'按住斟茶，茶香剛好就放開。':'按住盛湯，湯面到綠帶就放開，別燙到。')+'</p>'
       +'<button class="main-btn" id="g-pour">按住倒</button></div>');
     const btn=$('g-pour');
     btn.addEventListener('pointerdown',e=>{ e.preventDefault(); flowing=true; });
@@ -12085,7 +12112,7 @@ function startStallGame(stallId){
       const tiltFlow=orient.seen&&Math.abs(orient.beta)>35;
       const active=flowing||tiltFlow;
       game.feed(active,dt);
-      const pct=game.fillPct, perfect=pct>=72&&pct<=88, over=pct>88;
+      const pct=game.fillPct, perfect=pct>=game.bandLo&&pct<=game.bandHi, over=pct>game.bandHi; /* T-140 */
       $('g-val').textContent=Math.floor(pct)+'%';
       $('g-fill').style.width=pct+'%';
       $('g-liquid').style.height=pct+'%';
