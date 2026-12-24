@@ -1439,6 +1439,22 @@ DATA.items.forEach(d=>{ if(!Number.isInteger(d.county)) d.county=-1; if(!d.rarit
   };
   SPOT_DEFS.forEach(d => { if (spotRename[d.id]) d.name = spotRename[d.id]; });
 })();
+// T-160 若水沿途消息取得修正 overlay（只改指定欄位、不整檔覆蓋；實機同表掛 T-004）。
+// 382「若水的名字」原需新竹主線線索（kFlagClue2）＋好感階段2，卻列在桃園段，
+// 桃園期間永遠抽不到、面板也沒講；改為桃園主線線索（kFlagClue1）＋好感階段1，
+// 睡前就可能聽少波開口。828「仲介的口信」原 effect 沒設 kFlagClue35，主線判定
+// 永遠缺這件、只能靠沿路補發口信補旗標；補上旗標，事件本身即算取得。
+(function t160RuoshuiOverlay(){
+  const ev = id => DATA.events.find(e => e.id === id);
+  { const e = ev(382);
+    e.cond.requires_flag_names = ['kFlagClue1'];
+    e.cond.requires_flags = 268435456; // kFlagClue1 位元（原 536870912 = kFlagClue2）
+    e.cond.affection_stage_min = 1; }
+  { const e = ev(828);
+    e.effect.set_flag_names = e.effect.set_flag_names || [];
+    if (!e.effect.set_flag_names.includes('kFlagClue35'))
+      e.effect.set_flag_names.push('kFlagClue35'); }
+})();
 // 探索文字擴寫：在地點前情句、加量空手句、雲林佔位點重寫、喪屍開場依地形、材料用途
 const EXPLORE_TEXT_V2 = {"spots":{"r_airport":{"f":["免稅店的收銀台下有個抽屜，還鎖著一半。","行李推車翻倒在一邊，底下壓著一個提袋。","貓鑽進登機門的櫃台底下，不肯出來——"],"e":["空橋停在半空，接不到任何一架飛機。","廣播還在重複一段英文，說的是登機門改了。"]},"r_pond":{"f":["塘邊的竹寮門虛掩著，裡面有個木箱。","水閘門旁塞著一個塑膠袋，綁得很緊。","貓蹲在田埂上，盯著草叢裡的什麼東西——"],"e":["一隻白鷺鷥站在水裡，一動也不動。","塘埂上的牛車輪印，被雨泡得軟軟的。"]},"r_daxi":{"f":["木器行的長板凳底下，塞著一個布包。","騎樓柱子後面擺著一個竹籃，蓋著報紙。","豆干店的冰櫃角落，還有一層沒翻過。"],"e":["牌樓上的雕花有幾隻鳥，翅膀刻得好細。","老街轉角的神將大頭還擺著，眼睛圓滾滾。"]},"r_cargo":{"f":["棧板縫裡卡著一個小紙箱，膠帶還沒拆。","堆高機的駕駛座下面，塞著一個背包。","貓跳上貨盤，對著一個箱子拍了兩下——"],"e":["一捆打包帶散在地上，像一條很長的蛇。","貨運站的大門只開了一半，風灌進來。"]},"r_windmill":{"f":["維修梯旁的鐵櫃，門被風吹開了一條縫。","草叢裡有個工程帽，帽子底下壓著東西。","貓在風機底座繞圈，最後停在一個箱子前——"],"e":["風機的葉片轉一圈要好久，影子慢慢掃過。","海邊的沙被風吹到草坡上，一層薄薄的。"]},"r_reservoir":{"f":["販賣部後門的倉庫，貨架還有半排。","觀景台的長椅下，綁著一個防水袋。","貓對著垃圾桶後面的紙箱，豎起耳朵——"],"e":["湖面有一艘遊艇，綁在浮台上慢慢轉。","山嵐從對岸爬過來，水庫一下就白了。"]},"r_zhongli":{"f":["米干店的櫥櫃下層，有個沒開封的紙袋。","騎樓的摺疊桌下，用繩子綁著一個箱子。","貓把頭伸進一個竹簍，聞得很認真——"],"e":["招牌上寫著雲南兩個字，字邊掉了漆。","辣椒醬罐排成一排，蓋子都鎖得很緊。"]},"r_longtan":{"f":["吊橋頭的小攤，攤布底下還有東西。","花生糖店的鐵罐疊在門邊，搖起來有聲。","貓趴在池邊的石頭上，盯著一個塑膠袋——"],"e":["吊橋被風吹得輕輕晃，踩上去吱吱叫。","池裡的錦鯉游過來，以為有人要餵。"]},"r_yongan":{"f":["魚貨攤的保麗龍箱，蓋子用膠帶封著。","漁船艙口的帆布底下，鼓起來一塊。","貓繞著拍賣台走，鼻子貼著地——"],"e":["港口的紅色燈塔，在霧裡一閃一閃。","防波堤上的消波塊，一塊一塊疊到海裡。"]},"r_hutou":{"f":["涼亭的柱子後面，靠著一個登山背包。","步道邊的工具箱，鎖頭早就鏽斷了。","貓鑽進灌木叢，叼出一根布條——"],"e":["從這裡看出去，市區的屋頂一片灰。","一群麻雀在石椅上跳來跳去，搶一塊餅乾。"]},"r_textile":{"f":["裁布台的抽屜沒關，裡面塞滿東西。","布捲中間夾著一個紙箱，膠帶是新的。","貓鑽進布堆裡，只露出一條尾巴——"],"e":["縫紉機排成一列，每台都蓋著一塊布。","窗戶破了一格，布屑被風吹得滿天飛。"]},"r_warehouse":{"f":["貨架最底層，有一箱還沒被拆過。","出貨區的推車上，放著一個沒送出的包裹。","貓跳上貨架第二層，往裡面鑽——"],"e":["倉庫的燈只亮一排，另一頭黑漆漆的。","掃描槍掛在牆上，紅光還一閃一閃。"]},"r_noodle":{"f":["曬架下的竹簍，蓋著一塊乾淨的紗布。","工坊的木櫃有一格沒關，伸手進去摸摸。","貓在米粉架底下嗅來嗅去，停住了——"],"e":["竹架被風吹得喀喀響，像在數拍子。","米粉沒人收，被風一根一根吹斷了。"]},"r_chenghuang":{"f":["小吃攤的瓦斯爐下，塞著一個塑膠箱。","供桌底下的紅布，掀起來有東西。","貓坐在廟口的石階上，盯著一個紙袋——"],"e":["城隍爺的算盤還掛在牆上，算得很清楚。","廟口的長板凳一張張靠牆收好。"]},"r_science":{"f":["警衛亭的置物櫃，門牌寫著「備品」。","員工餐廳的推車上，留著一個保冷袋。","貓在廠房鐵門前坐下，尾巴一甩一甩——"],"e":["園區的路樹長得好高，把路燈都蓋住了。","交通車停在站牌邊，車門開著，沒有人。"]},"r_nanliao":{"f":["冰櫃門被風吹開又關上，裡面好像還有東西。","漁網底下壓著一個塑膠袋，摸起來沉沉的。","貓對著保麗龍箱嗅個不停，掀開看看——"],"e":["退潮後的沙灘很平，貓在上面印了一排腳印。","風箏攤的竹骨架還在，紙早就飛走了。"],"x":{"0":"九降風把漁網吹得鼓起來，像有人在拉。","1":"拍賣台的黑板還寫著最後一天的魚價。"}},"r_xiangshan":{"f":["賞蟹步道的木箱，蓋子用石頭壓著。","紅樹林邊卡著一個漂流的塑膠桶。","貓蹲在步道上，盯著泥灘上的一個袋子——"],"e":["蚵農的竹筏擱在泥灘上，等不到漲潮。","遠處的海天一色，分不出哪裡是邊。"]},"r_neiwan":{"f":["戲院售票口的小窗，裡面有個鐵盒。","粽子攤的竹籃還吊著，摸起來有重量。","貓沿著鐵軌走，在枕木邊停了下來——"],"e":["內灣線的鐵軌生了鏽，枕木間長出小花。","吊橋那頭的山，霧一層一層的。"]},"r_beipu":{"f":["擂茶店的櫃子裡，還放著幾個紙包。","老屋的竹籃掛在樑上，踮腳勾下來——","貓鑽進柿餅攤的布簾後面，不出來了。"],"e":["慈天宮的香爐還有一點溫度。","石板路縫裡長了青苔，踩上去軟軟的。"]},"r_xinpu":{"f":["柿餅棚角落的紙箱，封口還很整齊。","曬架下的木桶，蓋子壓著一塊磚。","貓在竹架間穿來穿去，叼出一個小布袋——"],"e":["九降風吹過棚子，竹架嘎嘎地響。","地上的柿子皮被太陽曬成了一捲一捲。"],"x":{"1":"棚邊的秤還掛著，秤砣停在三斤。"}},"r_eastgate":{"f":["城門洞裡的長椅下，有人留了一個背包。","護城河的步道邊，草叢裡卡著一個袋子。","貓跳上城牆的矮階，對著磚縫嗅——"],"e":["城門上的匾額寫著「迎曦」，字還很清楚。","圓環的噴水池乾了，池底有幾枚硬幣。"]},"r_qingcao":{"f":["碼頭邊的小船裡，座位下塞著東西。","涼亭的欄杆上掛著一個布袋，綁了兩圈。","貓站在船頭，朝著水裡的東西伸爪——"],"e":["湖心有一群鴨子，排成一條線游過去。","岸邊的柳樹垂到水面，霧裡看不清楚。"]},"r_shibajian":{"f":["防空洞口的木箱，蓋子被雨泡得翹起來。","步道的休息站，長椅下綁著一個塑膠袋。","貓衝進防空洞裡，又慢慢退了出來——"],"e":["木棧道上有松鼠跑過，尾巴好大。","山頂的電視塔還在，紅燈慢慢閃。"],"x":{"1":"步道邊的里程樁寫著 1.2 公里，走一半了。"}},"r_zhudong":{"f":["市場攤位的鐵櫃，掛鎖只是虛扣著。","湯圓攤的冰箱底層，還有一個保冷盒。","貓在騎樓下的紙箱堆裡，翻出一個袋子——"],"e":["市場的鐵捲門拉下一半，彎腰才看得進去。","醬菜攤的玻璃罐一排排，標籤寫得很工整。"],"x":{"0":"客家湯圓的招牌晃了一下，掉下一片漆。","1":"騎樓下一盆蘿蔔乾曬到一半，被雨淋濕了。"}},"r_wood":{"f":["木料堆中間有個工具箱，扣環鬆開了。","店裡的展示櫃底下，還有一層抽屜。","貓在木屑堆裡打滾，滾出一個布包——"],"e":["一尊彌勒佛笑得很開心，肚子被摸得發亮。","樟木的味道很濃，聞久了有點暈。"]},"r_hakka":{"f":["穀倉的米缸蓋子沒蓋緊，裡面有東西。","伙房的碗櫃下層，塞著一個竹籃。","貓跳上曬穀場的竹匾，對著角落嗅——"],"e":["正廳的祖先牌位前，香爐擦得很乾淨。","晾衣竿上掛著一件藍衫，被風吹得鼓鼓的。"]},"r_tung":{"f":["涼亭的留言簿旁，有個用石頭壓著的袋子。","步道的木階下面，塞著一個防水袋。","貓在落花堆裡挖了挖，挖出一個小包——"],"e":["一隻藍鵲從頭上飛過，叫聲很吵。","步道往上是一片霧，看不到盡頭。"]},"r_shengxing":{"f":["站房的售票窗口，抽屜沒關好。","月台的長椅下，用鐵絲綁著一個塑膠袋。","貓沿著月台邊走，停在一個紙箱前——"],"e":["海拔最高的車站，木牌上的數字還很清楚。","鐵道邊的小攤收著，竹簍疊得高高的。"]},"r_longteng":{"f":["橋墩下的石縫裡，卡著一個背包。","步道入口的小攤，攤布下面鼓起一塊。","貓在藤蔓間鑽來鑽去，扯出一條布——"],"e":["溪谷的風從橋洞穿過，嗚嗚地響。","斷橋上的拱一個一個，像一排門。"],"x":{"0":"紅磚被雨洗得很亮，有幾塊刻著年份。"}},"r_dahu":{"f":["草莓棚的塑膠布底下，壓著一個紙箱。","採果籃疊在一起，最下面那個有重量。","貓蹲在棚架下，對著一個保冷箱嗅——"],"e":["棚架被風吹得啪啪響，塑膠布破了一角。","草莓田的田埂上，有一排小小的腳印。"],"x":{"0":"幾顆草莓被鳥啄了一半，留在葉子上。","1":"果園門口的木牌寫著「採果 一斤」，價錢被擦掉了。"}},"r_nanzhuang":{"f":["老郵局的櫃台下，有一個沒寄出的包裹。","巷口的竹簍蓋著布，掀開來看看——","貓沿著石階往上爬，停在一個木箱前——"],"e":["溪邊的吊橋晃啊晃，橋下的水很清。","桂花掉在石階上，踩過去整條巷都香。"],"x":{"1":"老郵局的郵筒還是綠的，投信口塞滿落葉。"}},"r_baishatun":{"f":["廟邊的香客休息室，櫃子還有幾格滿的。","粉筆圈裡放著一個紙箱，貼著「自取」。","貓跳上廟前的石獅子，又跳到一個袋子旁——"],"e":["媽祖的轎子收在廟裡，紅布蓋得很好。","廟前的海邊，浪一波一波打上來。"]},"r_haowangjiao":{"f":["步道邊的觀景亭，長椅下有個塑膠盒。","草坡的木樁旁，有人埋了一個鐵罐。","貓在草坡上打滾，滾到一個背包旁——"],"e":["海邊的風車一排，影子掃過草坡。","遠處的海很藍，看不出末日的樣子。"],"x":{"0":"風太大，帽子被吹走，滾了好遠。"}},"r_mingde":{"f":["碼頭邊的木屋，門縫塞著一個布包。","遊湖船的座位底下，有個塑膠箱。","貓跳上浮台，盯著一個漂在水邊的袋子——"],"e":["壩頂的步道很直，走到底只有風聲。","水面上有一群魚跳起來，又落回去。"],"x":{"0":"湖中間的小島上，有一座小廟。","1":"釣客的折疊椅還留在壩邊，椅面被曬白了。"}},"r_tongluo":{"f":["曬花棚的竹匾下，壓著一個塑膠袋。","田邊小屋的米缸裡，還有一點東西。","貓在花田裡跑了一圈，叼回一個小布包——"],"e":["菊花田一片白，像下過一場雪。","遠處的火炎山光禿禿的，一片土紅色。"]},"r_yuanli":{"f":["編織台下的竹籃，裝著一包東西。","展示櫃的玻璃門沒鎖，伸手進去拿——","貓在藺草堆裡鑽，鑽出一個小紙盒——"],"e":["一頂編到一半的草帽，邊緣還翹著。","藺草泡在水桶裡，泡得軟軟的。"]},"r_market2":{"f":["六角樓的樓梯下，有個沒被翻過的紙箱。","蘿蔔糕攤的蒸籠底下，墊著一個布包。","貓跳上冰櫃，對著裡面喵了一聲——"],"e":["市場的走道彎彎曲曲，走著走著就繞回來。","菜販的竹簍還擺著，簍子裡的菜都乾了。"]},"r_audit":{"f":["小店門口的木箱，貼著「寄放」兩個字。","宿舍樓梯間的紙箱，最上面那箱比較新。","貓鑽進一間小店的窗口，又跳出來——"],"e":["牆上的彩繪是一隻大貓，貓看了好久。","老宿舍的窗台上，多肉長得滿出盆子。"]},"r_museum":{"f":["服務台下面的失物箱，還沒被翻過。","紀念品店的倉庫，門半開著。","貓走到恐龍腳下，對著一個背包嗅——"],"e":["太空劇場的門關著，裡面一片星星。","植物園的玻璃溫室，葉子貼滿了玻璃。"]},"r_taichung_station":{"f":["站房的行李寄放櫃，有一格門沒關。","月台的便當車翻了，車底塞著一個箱子。","貓沿著舊月台走，在柱子後面停下——"],"e":["紅磚站房的鐘塔，時針停在三點。","新站的高架軌道就在旁邊，一樣沒有車。"],"x":{"0":"舊站的木頭長椅一排排，椅面被坐得發亮。","1":"剪票口的鐵欄還在，貓從底下鑽了過去。"}},"r_fengjia":{"f":["攤車下層的保冷箱，蓋子綁著橡皮筋。","巷口的飲料店，櫃台下還有一箱。","貓在攤車間穿梭，停在一個背包旁邊——"],"e":["夜市的巷子好窄，招牌一個疊一個。","地上的竹籤和紙盒，被風捲成一堆。"]},"r_gaomei":{"f":["棧道入口的寄物櫃，有一格還鎖著半邊。","風車下的工具箱，扣環被海風吹鏽了。","貓在棧道邊探頭，盯著泥灘上的一個袋子——"],"e":["退潮時的泥灘一片亮，像鏡子。","一排風車在海邊慢慢轉，聲音嗡嗡的。"],"x":{"1":"夕陽把泥灘照成橘色，貓看得好專心。"}},"r_dajia":{"f":["香客大樓的櫃台下，有一箱沒發完的。","廟邊的芋頭酥店，玻璃櫃還有一層。","貓跳上長桌，對著一個紙袋拍了一下——"],"e":["廟前的鑼鼓收在牆邊，鼓面還很緊。","繞境的旗子捲起來靠在柱子上。"]},"r_qingshui":{"f":["米糕店的竹筒架下，塞著一個塑膠袋。","騎樓的小攤，攤布下面還有東西。","貓鑽進灶腳後面，叼出一個布包——"],"e":["米糕的竹筒堆成一座小山。","老街的紅磚拱廊，一格一格很整齊。"]},"r_wufeng":{"f":["花廳後面的廂房，木櫃還鎖著一半。","戲台下的空間，有一個沒被翻過的箱子。","貓沿著迴廊走，在一扇木門前停下——"],"e":["園子裡的池塘長滿了浮萍，青蛙在叫。","迴廊的木窗雕著花鳥，每扇都不一樣。"]},"r_xinshe":{"f":["香菇寮的層架下，有個裝滿的竹簍。","工寮門邊的木桶，蓋子壓著一塊石頭。","貓在太空包之間穿來穿去，叼出一個袋子——"],"e":["香菇寮裡很暗，空氣濕濕的。","山坡上的花海還開著，沒人去看。"],"x":{"1":"太空包上的菇長得太大，傘蓋都翻開了。"}},"r_donghai":{"f":["教堂旁的長椅下，有人留了一個書包。","文理大道的路燈下，綁著一個塑膠袋。","貓在草坡上撲蝴蝶，撲到一個背包旁——"],"e":["相思樹林裡很安靜，落葉一層一層。","牧場的乳牛跑掉了，柵欄門開著。"]},"r_liuchuan":{"f":["步道邊的花台下，塞著一個防水袋。","橋下的涼亭，柱子後面靠著一個箱子。","貓沿著河岸走，在一個紙箱前坐下——"],"e":["河裡有一群小魚，逆著水慢慢游。","柳樹的枝條垂到水裡，被水流拉得長長的。"],"x":{"1":"河邊的長椅上，有人留了一本沒看完的書。"}},"r_rouyuan":{"f":["蒸籠架底下，墊著一個沒拆的紙箱。","櫃台的零錢盒旁邊，塞著一個布包。","貓跳上醬料鍋旁的檯面，嗅個不停——"],"e":["地上的竹筷筒倒了，筷子滾了一地。","肉圓的紅色醬汁乾在碗邊，像一圈印子。"]},"r_fan":{"f":["工具間的鐵櫃，抽屜卡住了，用力一拉——","火車頭的駕駛室裡，座位下有東西。","貓跳上轉車台的邊緣，盯著一個箱子——"],"e":["轉車台的軌道還很亮，像昨天才轉過。","一節老車廂的窗上，還貼著學生的貼紙。"]},"r_lukang":{"f":["老店的木櫃台下，有個上了扣的木盒。","摸乳巷口的雜物堆裡，有一個布包。","貓鑽進半邊井旁的小門，又探出頭——"],"e":["窄巷兩邊的紅磚牆，伸手就碰得到。","老街的店招是木頭刻的，漆都斑駁了。"]},"r_baguashan":{"f":["大佛下的香客休息處，桌底有個箱子。","步道邊的石燈籠裡，塞著一個小布袋。","貓沿著階梯往上跳，停在一個背包旁——"],"e":["大佛的眼睛半閉著，像在看整個市區。","九龍池的水乾了，池底的龍還張著嘴。"]},"r_fan_depot":{"f":["維修坑邊的工具推車，最下層還有東西。","庫房角落的鐵桶，蓋子沒有扣緊。","貓沿著軌道走進車庫，在暗處停下——"],"e":["扇形的車庫一格一格，像一把張開的扇子。","火車頭的煙囪上，有鴿子做了窩。"]},"r_lukang_old":{"f":["烤爐旁的鐵櫃，門沒有關緊。","糕餅店的木盒疊得高高的，最下面有重量。","貓蹲在烤爐旁，尾巴一甩一甩——"],"e":["龍山寺的方向傳來風鈴聲，叮叮噹噹。","老店的匾額寫著創業的年份，好久以前了。"]},"r_wanggong":{"f":["蚵殼堆旁的竹筐，蓋著一塊帆布。","蚵車的車斗裡，蓋著一塊濕麻布。","貓在蚵殼堆上走得很小心，停在一個袋子邊——"],"e":["退潮後，蚵車的輪印一路延伸到海裡。","燈塔的黑白條紋，在夕陽下很好看。"]},"r_tianwei":{"f":["溫室的層架下面，有個沒拆的紙箱。","花圃邊的工具間，門閂只是隨便扣著。","貓在花盆間鑽來鑽去，叼出一個小布包——"],"e":["一整排盆栽沒人澆水，葉子垂下來了。","花苗的名牌插在土裡，字被曬得淡了。"]},"r_beidou":{"f":["老店的蒸籠架下，墊著一個塑膠袋。","灶腳後面的木櫃，門板鬆了一邊。","貓在騎樓下嗅了一圈，停在一個箱子前——"],"e":["老街的店面窄窄長長，一間接一間。","老店的大灶冷了，鍋邊結了一圈白。"]},"r_shetou":{"f":["織襪機旁的紙箱，封箱膠帶還很新。","線軸架的最底層，塞著一個布袋。","貓在毛線堆裡打滾，滾出一個小盒子——"],"e":["織襪機停在半截，針上還掛著一隻襪子。","工廠的電風扇被風吹得自己慢慢轉。"]},"r_xihu_sugar":{"f":["五分車的車廂裡，座位下塞著東西。","廠房的工具櫃，有一格門沒關。","貓跳上甘蔗渣堆，挖了挖，挖出一個袋子——"],"e":["冰品部的招牌還在，冰櫃早就不冷了。","鐵軌往甘蔗田延伸，被草蓋住了一半。"]},"r_fangyuan":{"f":["步道起點的小屋，櫃子還有一層。","蚵田竹架邊，卡著一個漂來的塑膠桶。","貓趴在棧道邊，伸爪撈水裡的東西——"],"e":["棧道一直延伸到海裡，看不到盡頭。","蚵農的鐵牛車停在岸邊，輪子埋在泥裡。"]},"r_puppet":{"f":["後台的戲偶箱，有一層夾層拉得開。","戲台下的道具堆裡，有一個布包。","貓跳進戲偶箱，又叼著一條布跳出來——"],"e":["戲台的布幕半掀著，後面黑漆漆的。","牆上貼著一張戲碼表，最後一場沒演完。"]},"r_soy":{"f":["醬油甕之間的木箱，蓋子沒釘死。","倉庫角落的木棧板下，塞著一個紙箱。","貓繞著醬油甕走，在一個角落停下——"],"e":["曬醬的空地很大，太陽曬得地板發燙。","一張舊照片貼在牆上，是全廠的大合照。"]},"r_beigang":{"f":["廟邊的金紙店，櫃台下還有一箱。","香客休息室的長椅下，塞著一個布袋。","貓在廟埕上散步，停在一個紙袋旁——"],"e":["廟頂的剪黏龍很鮮豔，一點都沒褪色。","香爐裡的灰很厚，插滿了沒燒完的香。"]},"r_yunlin1":{"f":["花生攤的鐵桶，蓋子壓著一塊磚。","遊覽車的行李艙，門沒鎖好——","貓鑽進攤棚底下，叼出一個小布袋——"]},"r_yunlin2":{"f":["布莊的櫃台下，有一個上了扣的木盒。","騎樓柱子後面，靠著一個沒打開的紙箱。","貓跳上老店的櫃台，對著抽屜嗅——"]},"r_yunlin3":{"f":["工寮的冰箱底層，還有一個保冷盒。","堤岸邊的蘆葦叢裡，卡著一個塑膠桶。","貓蹲在魚塭邊，盯著水閘旁的袋子——"]},"r_yunlin4":{"f":["值班室的鐵櫃，門牌寫著「緊急備品」。","海堤的樓梯下，塞著一個防水袋。","貓沿著堤防走，在一個工具箱前坐下——"]},"r_yunlin5":{"f":["站房的售票櫃台下，抽屜沒關好。","月台小攤的竹簍，蓋著一塊布。","貓跳上月台的長椅，對著椅下喵了一聲——"]},"r_yunlin6":{"f":["工寮的竹簍堆裡，有一個比較重。","田埂上的手推車，車斗蓋著麻布。","貓在田裡挖了挖，挖出一個塑膠袋——"]},"r_yunlin7":{"f":["麻袋堆的縫裡，塞著一個鐵盒。","磅秤間的辦公桌，抽屜還鎖著一半。","貓爬上麻袋堆，對著最上面那袋嗅——"]},"r_yunlin8":{"f":["農具攤的鐵櫃沒上鎖，拉開一條縫——","牛車板底下塞著一捆用麻繩綁好的東西。","貓鑽進草堆又鑽出來，嘴邊沾著稻草。"]},"r_yunlin9":{"f":["果寮的層架下，有一箱沒封的紙箱。","樹下的竹簍裡，鋪著乾草，草下有東西。","貓爬上柚子樹，又叼著一個小袋子下來——"]},"r_turkey":{"f":["廚房的冰箱底層，還有一個保冷袋。","櫃台下的紙箱，貼著「外送」兩個字。","貓坐在店門口，一直盯著廚房裡面——"],"e":["醬汁鍋乾了，鍋邊留著一圈油亮的痕。","店門口的機車一排排，車鑰匙都還插著。"]},"r_hinoki":{"f":["木屋的玄關櫃，拉門輕輕一推就開。","屋後的倉庫，木箱疊得很整齊。","貓鑽進木屋的地板下，叼出一個布包——"],"e":["日式木屋的屋簷很低，風鈴叮叮響。","庭院的石燈籠長了青苔，綠綠的。"]},"r_alishan":{"f":["車廂的行李架上，留著一個登山包。","候車室的置物櫃，有一格門沒關。","貓跳進車廂，在座位底下嗅來嗅去——"],"e":["月台邊的鐵軌往山上延伸，一路都是霧。","站長室的帽子掛在牆上，擦得很乾淨。"]},"r_chiayi1":{"f":["售票口的抽屜半開，裡面有東西。","站前圓環的花台後面，靠著一個紙箱。","貓跳上候車室的長椅，盯著椅背後面——"],"e":["圓環中間的銅像，被鴿子停滿了。","車站大鐘的指針停著，秒針還輕輕抖。"],"x":{"0":"售票口的玻璃上貼著「往阿里山請換車」。"}},"r_chiayi2":{"f":["烤玉米攤的炭爐下，塞著一個鐵盒。","騎樓的摺疊桌底下，堆著幾個紙袋。","貓在攤位間鑽來鑽去，停在一個背包旁——"],"e":["夜市的燈串還掛著，一顆都不亮。","雞肉飯攤的招牌，比隔壁的大一倍。"]},"r_chiayi3":{"f":["檜木站房的窗台下，放著一個竹籃。","月台邊的木箱，蓋子用鐵絲綁著。","貓繞著檜木柱子走了一圈，停在箱子前——"],"e":["往山上的鐵軌，從這裡開始慢慢爬高。","站房的木頭被太陽曬出香味。"]},"r_chiayi4":{"f":["便當店後門的木箱，蓋子沒蓋緊。","階梯轉角的雨棚下堆著幾袋東西。","貓在糕餅店門口坐定，怎麼叫都不走。"],"e":["霧從山谷爬上來，十步外就看不清了。","老火車頭還停在車庫，鐵軌長滿青苔。"]},"r_chiayi5":{"f":["橋頭的售票亭，抽屜裡還有東西。","茶園邊的工寮，門口放著一個竹簍。","貓沿著茶園的小路跑，停在一個袋子旁——"],"e":["雲梯下面是深谷，雲在腳底下慢慢流。","茶樹修剪得整整齊齊，一排一排。"]},"r_chiayi6":{"f":["蚵架邊的竹筏上，綁著一個塑膠桶。","碼頭的攤位，攤布下面鼓起一塊。","貓沿著碼頭邊走，盯著水裡的一個袋子——"],"e":["海上的蚵架一排排，像一片小樹林。","碼頭的木板被海水泡得發黑。"]},"r_chiayi7":{"f":["草地上的長椅背後，掛著一個布袋。","鹽田邊的工寮，門口的木箱沒上鎖。","貓繞著高跟鞋走了一圈，停在一個紙袋旁——"],"e":["一對婚紗照的看板倒在草地上，人還在笑。","海風把鹽田的水吹出一圈一圈的紋。"]},"r_chiayi8":{"f":["館外的服務台，櫃子下還有一層。","湖邊步道的長椅下，綁著一個塑膠袋。","貓沿著湖邊走，停在一個紙箱旁——"],"e":["湖面的倒影比博物館本身還清楚。","步道邊的路燈一盞盞，都不亮了。"]},"r_chiayi9":{"f":["塔下的售票處，櫃台下有個箱子。","公園的涼亭裡，柱子後面靠著一個背包。","貓在樹下打了個滾，滾到一個布包旁——"],"e":["松鼠在樹上跑來跑去，對貓很不客氣。","塔頂的觀景台看得到整個市區。"]},"r_beef":{"f":["後院的洗碗槽下，有個保冷盒還涼著。","收銀檯的抽屜卡住了，用力一拉——","貓跳上灶台邊，對著櫃子嗅個不停——"],"e":["早上五點的營業時間，寫在門口的木板上。","一碗沒收的湯碗，碗底只剩一片薑。"]},"r_anping":{"f":["蝦餅店的倉庫，鐵盒疊得高高的。","巷子口的雜貨店，貨架最下層還有東西。","貓鑽進窄巷，在一個木箱前坐下——"],"e":["巷子彎來彎去，走著走著就到了海邊。","老古堡的城牆，紅磚縫裡長了榕樹根。"]},"r_chikan":{"f":["庭園的石椅下，有人留了一個袋子。","樓邊的小賣部，櫃子還有半層。","貓跳上贔屭的背，又跳到一個背包旁——"],"e":["樓上的窗格雕得好細，陽光一格一格照進來。","庭園的水池裡，有一隻烏龜在曬太陽。"]},"r_tainan1":{"f":["禮門邊的石凳下，靠著一個布包。","庭院的老榕樹下，有人埋了一個鐵罐。","貓沿著泮池走，停在一個紙箱前——"],"e":["大成殿的屋簷翹得好高，燕子飛進飛出。","樹下的石桌刻著棋盤，棋子不見了。"]},"r_tainan2":{"f":["老屋門縫塞著一個信封袋，鼓鼓的。","燈籠底下吊著一個小竹籃，伸手摸摸——","藥行的百子櫃有一格拉不太動，用力一拉——"],"e":["門口的板凳還擺著，像剛有人坐著乘涼。","巷底有腳步聲，等了一會兒，原來是風。"]},"r_tainan3":{"f":["碗粿攤的蒸籠下，墊著一個布包。","騎樓的冰櫃，最下層還有東西。","貓鑽進攤位後面，叼出一個塑膠袋——"],"e":["攤位的菜單寫得密密麻麻，每樣都想吃。","騎樓下的機車一排排，車籃都是空的。"]},"r_tainan4":{"f":["防風林裡的吊床下，有一個塑膠盒。","沙灘邊的漂流木堆裡，卡著一個背包。","貓在沙裡挖了挖，挖出一個袋子——"],"e":["彩虹橋的顏色被海風吹淡了。","沙灘上的貝殼一片片，貓一個一個聞。"]},"r_tainan5":{"f":["鹽山腳下的工具間，門閂沒扣好。","販賣部的貨架，最下層還有一箱。","貓沿著鹽田的堤走，停在一個麻袋旁——"],"e":["爬上鹽山，鞋底一層白，舔了一下是鹹的。","遠處的潟湖很平，有幾隻鷺鷥站著。"]},"r_tainan6":{"f":["金紙店的鐵櫃，門沒有關緊。","蜂炮架下的竹簍，蓋著一塊紅布。","貓鑽到蜂炮架後面，盯著一個紙箱——"],"e":["地上還有炮紙，紅紅碎碎一大片。","廟前的意麵攤收著，麵條曬在竹篩上。"]},"r_tainan7":{"f":["港邊的小船裡，座位下塞著東西。","橋邊燈座的檢修口，蓋子鬆開了。","貓沿著港邊走，盯著岸邊的一個袋子——"],"e":["橋上的燈座做成月亮的樣子，晚上應該很美。","水邊的老街，木窗一扇一扇關著。"]},"r_tainan8":{"f":["樹屋的入口櫃台，抽屜還有東西。","樹根縫裡卡著一個布包，伸手掏掏——","貓爬上樹根，從牆洞裡叼出一個袋子——"],"e":["樹屋裡很涼，陽光從樹根之間漏下來。","老倉庫的牆上，還看得到商行的字。"]},"r_tainan9":{"f":["行李寄放處的架上，留著一個沒領的袋子。","月台的垃圾桶旁，放著一個綁好的袋子。","貓跳上售票機，對著退幣口嗅——"],"e":["站房的白色外牆，被雨水畫出一道道痕。","二樓的舊旅館窗戶開著，窗簾在飄。"],"x":{"0":"車站前的圓環，大樹的影子把地蓋住了。","1":"剪票口的閘門開著，誰都可以進去。"}},"bus":{"f":["站牌後面的廣告箱鬆了，伸手進去摸摸——","長椅底下用膠帶黏著一個小包。"],"e":["站牌的到站燈還一格一格亮著，沒有車會來。","候車亭的玻璃上有人畫了一隻貓，畫得很像。"]},"breakfast":{"f":["吐司櫃最下層的抽屜，拉開還有東西。","收銀機旁的塑膠籃，蓋著一條抹布——"],"e":["點餐單還夾在板子上：大冰奶、火腿蛋。","煎台上的鏟子擺得整齊，老闆很愛乾淨。"]},"scooter":{"f":["座墊下的置物箱彈開了，裡面塞著東西。","腳踏墊下壓著一個塑膠袋，摸起來鼓鼓的。"],"e":["後照鏡裡映出自己的臉，有點陌生。","安全帽裡住了一窩小蜘蛛，算了。"]},"market":{"f":["攤位底下的保麗龍箱，蓋子用膠帶封著。","秤盤旁的錢桶倒了，倒出來的不只是錢。"],"e":["市場的頂棚破了洞，光一條一條落下來。","魚攤的磁磚還很白，水管滴著水。"]},"stall":{"f":["攤車下的瓦斯桶旁塞著一個鐵盒。","醬料瓶後面藏著一個紙袋，還沒拆。"],"e":["招牌燈泡破了一顆，像缺了一顆牙。","攤車輪子用磚頭卡著，停得很穩。"]},"guard":{"f":["值班桌的抽屜卡住了，用力一拉——","巡邏箱的鎖早就壞了，掀開來看看。"],"e":["監視器螢幕全黑，只有一格還有雪花。","牆上的鑰匙板空了一半，掛勾一排。"]},"shutter":{"f":["倒下的貨架後面還有一層，伸手撈撈——","收銀台下的紙箱沒被翻過。"],"e":["地下街的空調早停了，空氣悶悶的。","鐵門上噴了個大大的「有人」，字跡很舊。"]},"binlang":{"f":["保冷箱底下墊著報紙，報紙下有東西。","玻璃櫃後面的小抽屜，鑰匙還插著。"],"e":["霓虹燈管斷了，只剩「檳」字還亮著。","攤位的小風扇被風吹得自己慢慢轉。"]},"claw":{"f":["兌幣機的底座鬆了，搖一搖有聲音。","店角的雜物籃裡，壓著一個袋子。"],"e":["一台機台的爪子停在半空，夾著一隻熊。","牆上貼著「保夾」兩個字，字很大。"]},"billboard":{"f":["看板的鐵架下卡著一個背包。","掀開看板一角，底下壓著一個紙箱。"],"e":["看板的燈管碎了一地，踩上去喀喀響。","鐵架上停著一排麻雀，一起看著你們。"]},"ubike":{"f":["一輛車的車籃裡留著一個購物袋。","倒下的車堆中間，夾著一個塑膠盒。"],"e":["站柱的螢幕還亮著：「本站無車可還」。","有一輛的座墊調得很低，是小孩騎的吧。"]},"noodlecart":{"f":["推車下層的木箱，蓋子沒釘死。","湯桶旁的布袋，綁得很緊——"],"e":["小凳子疊成一落，最上面放著一把扇子。","菜單寫著「大碗加 10」，筆畫很粗。"]},"hardware":{"f":["櫃台下的零件盒，一格一格翻過去——","鐵架最高那層有個沒拆的紙箱。"],"e":["工具牆上空出好幾個輪廓，都被拿走了。","一捆電線從天花板垂下來，晃啊晃。"]},"netcafe":{"f":["包廂座位底下，有人留了個背包。","櫃台的零食架最下層，還沒被翻過。"],"e":["一台電腦的螢幕保護程式還在跑，是魚。","耳機掛在椅背上，線纏成一團。"]},"shrine":{"f":["供桌下的紅布袋，綁著一條紅線。","香爐後面擺著一個小鐵盒。"],"e":["土地公的臉被香燻得黑黑的，還在笑。","供桌上的蠟燭燒到底，蠟流成一灘。"]},"boxes":{"f":["最下面那箱比較乾，拆開看看——","兩箱中間夾著一個塑膠袋。"],"e":["紙箱上寫著「易碎」，裡面空的。","雨棚的水滴在紙箱上，一滴一滴。"]},"fence":{"f":["工寮門口的工具箱沒鎖。","鷹架下的帆布鼓了一塊，掀開看看——"],"e":["水泥攪拌車停著，滾筒裡的水泥早硬了。","圍籬上的透視圖畫著草地和小孩。"]},"drinkstand":{"f":["吧台下的冰箱還有一點涼，打開——","杯架後面塞著一個保溫袋。"],"e":["點餐機的貼紙寫著「少冰半糖」。","吸管撒了一地，五顏六色的。"]},"lobby":{"f":["管理桌下的包裹堆，有幾個沒拆。","信件櫃有一格門沒關，裡面有東西。"],"e":["電梯門開著，裡面的燈一明一暗。","大廳的盆栽還活著，有人在澆水嗎？"]},"hydrant":{"f":["雜物堆裡有個沒破的塑膠桶。","消防箱的門半開，裡面塞著袋子。"],"e":["消防栓漆著亮紅色，是附近最新的東西。","雜物堆裡跑出一隻壁虎，貓追了兩步。"]},"bridge":{"f":["紙板床旁邊留著一個背包，像是給人的。","橋墩縫裡塞著一個塑膠盒。"],"e":["橋上偶爾有東西走過，腳步拖得很慢。","橋下的水面漂著一隻拖鞋，慢慢轉。"]},"drain":{"f":["水溝蓋縫裡卡著一個小包，撈起來。","溝邊的落葉堆底下，有東西反光。"],"e":["水溝裡有小魚，游得很努力。","溝蓋上的字是「污水」，貓還是想聞。"]},"scaffold":{"f":["鋼管堆旁的工具袋沒被翻過。","帆布下面壓著一個便當袋。"],"e":["一根鋼管被風吹得嗡嗡響。","安全網掛在半空，兜住了一堆落葉。"]},"trash":{"f":["垃圾桶旁的紙袋，看起來是故意放的。","桶底壓著一個塑膠袋，綁得很好。"],"e":["一隻野狗從桶後探頭，看了一眼就走了。","資源回收的分類貼紙還很新。"]},"bench":{"f":["椅子底下用鐵絲綁著一個袋子。","長椅旁的垃圾桶裡，有個沒拆的紙袋。"],"e":["鴿子在長椅上排排站，一點都不怕人。","溜滑梯上落滿了葉子，沒人溜了。"]},"kiosk":{"f":["櫃台下的鐵盒，扣環一扳就開。","倒下的架子後面，還有一箱沒拆。"],"e":["一本漫畫攤開在地上，翻到最後一頁。","彩券的開獎號碼還貼著，沒人對了。"]}},"rewrite":{"r_yunlin1":{"act":"翻找廟埕的攤棚和香客車","intro":"廟埕外圍的攤棚一排排收著，遊覽車停在路邊。翻翻攤棚…","empty":["攤棚的帆布被風吹得啪啪響，繩子快鬆了。","一台遊覽車的門開著，座位上留著進香旗。","廟埕的地磚有一排鞭炮屑，紅紅的。","花生糖攤的招牌倒在地上，字還很清楚。"]},"r_yunlin2":{"act":"翻找老街的店鋪和騎樓","intro":"太平老街的巴洛克立面一間接一間，騎樓很長。翻翻店鋪…","empty":["立面上的雕花寫著老店的名字，一間一個。","騎樓很長，走到底回頭，看不到入口。","一間布莊的布捲還立著，顏色很鮮豔。","老街的鐘停在三點，指針被鳥停過。"]},"r_yunlin3":{"act":"翻找濕地邊的魚塭和工寮","intro":"濕地的水面一格一格，魚塭邊的工寮門開著。沿著堤岸找找…","empty":["一群黑面琵鷺在淺水裡，用嘴巴掃來掃去。","魚塭的水車停了，水面一動也不動。","工寮的牆上掛著一排烏魚子，早就乾了。","堤岸的路很窄，兩邊都是水。"]},"r_yunlin4":{"act":"翻找燈塔下的值班室和堤防","intro":"燈塔立在海堤邊，遠處的煙囪一根根，都不冒煙了。翻翻值班室…","empty":["煙囪都不冒煙了，天空難得這麼藍。","燈塔的燈還會轉，晚上一圈一圈掃過海面。","海堤上的消波塊，縫裡卡滿了漂流木。","值班室的白板寫著潮汐時間，停在那一天。"]},"r_yunlin5":{"act":"翻找站房和月台邊的小攤","intro":"小小的車站，月台外就是田和遠山。翻翻站房和月台…","empty":["月台外就是稻田，風吹過來一片綠浪。","站房的公告欄貼著一張尋貓啟事，照片很可愛。","遠山的輪廓很清楚，今天沒有霧。","鐵軌上停著一節貨車廂，門是開的。"]},"r_yunlin6":{"act":"翻找田邊的工寮和蘿蔔堆","intro":"胡蘿蔔田一壟一壟，田邊的工寮堆著竹簍。翻翻工寮…","empty":["田裡的胡蘿蔔葉長得好高，沒人來拔。","一個稻草人歪在田中間，帽子掉了。","田埂邊的斗笠排成一排，一頂都沒被拿走。","遠處的防風林沙沙響，海就在後面。"]},"r_yunlin7":{"act":"翻找倉庫的麻袋和磅秤間","intro":"雜糧倉的鐵門開了一半，麻袋堆得比人高。翻翻倉庫…","empty":["麻袋上印著產地和重量，字被磨淡了。","倉庫的天窗漏進一束光，灰塵在裡面飄。","磅秤間的大秤停在零，指針不動了。","一隻老鼠從麻袋後面竄出來，貓追了兩步。"]},"r_yunlin8":{"act":"翻找牛墟的攤棚和牛車","intro":"牛墟的棚子塌了一半，地上還留著牛車輪印。翻翻攤棚…","empty":["拴牛的木樁排成一列，繩子全被解開了。","秤牛的大磅秤指針停在零，鏽住了。","攤棚下一雙雨鞋擺得整齊，主人沒回來。","遠處傳來一聲牛叫，貓整隻炸毛。"]},"r_yunlin9":{"act":"翻找柚子園的果寮和樹下","intro":"柚子樹一棵挨一棵，果寮裡堆著紙箱。翻翻果寮和樹下…","empty":["柚子掉了一地，香味濃得有點甜。","果寮的紙箱印著「斗六文旦」，箱子是空的。","樹上還掛著幾顆柚子，套著白紙袋。","一張竹床放在樹下，像有人在這裡午睡。"]}},"terrain":{"r_airport":"c","r_pond":"s","r_daxi":"c","r_cargo":"c","r_windmill":"s","r_reservoir":"m","r_zhongli":"c","r_longtan":"s","r_yongan":"s","r_hutou":"m","r_textile":"c","r_warehouse":"c","r_noodle":"c","r_chenghuang":"c","r_science":"c","r_nanliao":"s","r_xiangshan":"s","r_neiwan":"m","r_beipu":"m","r_xinpu":"m","r_eastgate":"c","r_qingcao":"m","r_shibajian":"m","r_zhudong":"m","r_wood":"m","r_hakka":"m","r_tung":"m","r_shengxing":"m","r_longteng":"m","r_dahu":"m","r_nanzhuang":"m","r_baishatun":"s","r_haowangjiao":"s","r_mingde":"m","r_tongluo":"m","r_yuanli":"c","r_market2":"c","r_audit":"c","r_museum":"c","r_taichung_station":"c","r_fengjia":"c","r_gaomei":"s","r_dajia":"c","r_qingshui":"c","r_wufeng":"m","r_xinshe":"m","r_donghai":"m","r_liuchuan":"c","r_rouyuan":"c","r_fan":"c","r_lukang":"c","r_baguashan":"m","r_fan_depot":"c","r_lukang_old":"c","r_wanggong":"s","r_tianwei":"c","r_beidou":"c","r_shetou":"c","r_xihu_sugar":"c","r_fangyuan":"s","r_puppet":"c","r_soy":"c","r_beigang":"c","r_yunlin1":"c","r_yunlin2":"c","r_yunlin3":"s","r_yunlin4":"s","r_yunlin5":"m","r_yunlin6":"s","r_yunlin7":"c","r_yunlin8":"c","r_yunlin9":"m","r_turkey":"c","r_hinoki":"m","r_alishan":"m","r_chiayi1":"c","r_chiayi2":"c","r_chiayi3":"m","r_chiayi4":"m","r_chiayi5":"m","r_chiayi6":"s","r_chiayi7":"s","r_chiayi8":"c","r_chiayi9":"c","r_beef":"c","r_anping":"s","r_chikan":"c","r_tainan1":"c","r_tainan2":"c","r_tainan3":"c","r_tainan4":"s","r_tainan5":"s","r_tainan6":"c","r_tainan7":"c","r_tainan8":"s","r_tainan9":"c"},"battle":{"generic":["翻動的聲音驚動了附近的東西——","身後的碎玻璃喀啦一響——","貓的尾巴突然炸開，死盯著暗處——","角落那團影子，慢慢站起來了——","拉開門的那一刻，一股腐味撲了出來——","頭頂的鐵皮被什麼踩得咚咚響——"],"s":["潮聲裡混著拖著腳走路的聲音——","浪退下去的時候，沙灘上站著一個人影——"],"m":["林子裡有東西踩斷了樹枝——","霧裡有個影子，一步一步走近——"],"c":["紅綠燈早就不亮了，路口卻有人影在晃——","騎樓深處，一雙腳慢慢拖了出來——"]},"material":{"10":"（補安全屋的牆用得到）","11":"（安全屋升級、改車色都用得到）","12":"（窗簾和床鋪用得到）","13":"（安全屋升到四級要用）","14":"（夜燈和收音機要用）","local_here":"（這一縣的安全屋修繕要用）","local_prev":"（上一縣的安全屋修繕要用）"}};
 SPOT_DEFS.forEach(d => { const rw = EXPLORE_TEXT_V2.rewrite[d.id];
@@ -1487,7 +1503,7 @@ function bagRemove(s,id,n){ // 不足不扣（Inventory::Remove 語意）；同�
 }
 function grantLoot(s,id,count){ // GrantLoot：入包+攜帶帳+任務收集
   if (!id || count <= 0) return 0;
-  bagAdd(s,id,count); s.carried[id] = (s.carried[id]||0) + count;
+  bagAdd(s,id,count); ensureEquipment(s); // T-161 裝備掉落自動上身（未選過的槽） s.carried[id] = (s.carried[id]||0) + count;
   s.today.lootItems += count; recordExploreLoot(s,id,count); logLoot(s,id,count);
   questOnLoot(s,id,count); checkQuestClaims(s);
   return count;
@@ -2210,6 +2226,7 @@ function newState(now){
     affection:0, affectionToday:{care:0,together:0,event:0,bedtime:0}, affectionTotalToday:0,
     partnerConfirmed:false, blessCount:0, injured:false, exhausted:false, weakened:false,
     bag:{5:2,1:2,3:2,10:3,20:1}, carried:{}, cats:defaultCats(), // 開局種子照實機
+    equipment:{ weapon:null, armor:null, weather:null, warm:null, gear:null, tool:null }, // T-161 裝備槽位
     exploring:false, depth:0, spots:[], spotCells:{}, spotCellKey:-1, noise:0, scouted:false, hordeMinDepth:0,
     exploreRemainder:0, exploreStepBase:null, tiltPeekDepth:-1, bestDepth:0, walkingHome:null,
     hordeToday:false, homeEventToday:0, petCountToday:0, moodInteractToday:0, playInteractToday:0, restUntil:0, /* T-152 摸摸/陪玩遞減拆開計數 */
@@ -2507,6 +2524,7 @@ function migrate(raw, now){
     s.house.achievements = [0,1,2,3,4,5,6,7].map(i => !!rawAch[i] || s.house.countyLevel[i] >= 6);
     const rawCk = isPlainObj(src.checkin) ? src.checkin : null;
     ensureCheckinState(s);
+    ensureEquipment(s, src); // T-161 舊檔補裝備槽位、自動上身最佳一件
     if (rawCk){
       s.checkin.masks = [0,1,2,3,4,5,6,7].map(i =>
         Math.max(0, Math.floor(Number((rawCk.masks || [])[i]) || 0)) & 31);
@@ -2879,6 +2897,7 @@ function cellCost(s){ // CurrentExploreCellCost：體力<=20→100、飽食<=25�
   if (s.stamina <= 20) cost = 100; else if (s.satiety <= 25) cost = 75;
   const disc = buffCapped(s,'kStepDiscountPct',30);
   if (disc > 0){ cost = Math.floor(cost * (100 - disc) / 100); if (cost < 20) cost = 20; }
+  cost = Math.max(20, cost - equipStepDiscount(s)); // T-161 裝備步數折扣（上限10）
   return cost;
 }
 function foodStock(s){ // 6.17.76 口徑：全部 kFood 飽食點（即食+食材，貓食不計）
@@ -3251,7 +3270,7 @@ function tick(s, now){
     s.restUntil = 0;
     if (!s.exploring && !s.sleeping){
       const staminaBefore = s.stamina;
-      s.stamina = clamp(s.stamina + 30, 0, maxStamina(s)); // T-147 小睡體力+25->+30
+      s.stamina = clamp(s.stamina + 30 + equipRestStamina(s), 0, maxStamina(s)); // T-147 小睡體力+25->+30；T-161 坐墊再+5
       s.restLastStaminaGain = Math.max(0, s.stamina - staminaBefore);
       s.satiety = clamp(s.satiety - 4, 0, 100);
       s.mood = clamp(s.mood + 2, 0, 100);
@@ -3382,7 +3401,8 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
     if (!d.ready_food) return { ok:false, reason:'生食材，要先料理' };
     if (s.sleeping) return { ok:false, reason:'睡著了，先叫醒他' };
     bagRemove(s,itemId,1);
-    s.satiety = clamp(s.satiety + d.power, 0, 100);
+    const canBonus = equipCanSatiety(s, itemId); // T-161 開罐器
+    s.satiety = clamp(s.satiety + d.power + canBonus, 0, 100);
     const fav = SHAOBO.fav_foods.includes(itemId);
     const moodBefore = Math.round(s.mood); /* T-152 餵食心情寫實際值 */
     s.mood = clamp(s.mood + 5 + (fav ? 5 : 0), 0, 100);
@@ -3393,11 +3413,11 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
     addAffection(s,'care', fav ? 2 : 1);
     logPush(ensureDayLog(s).fed, { id:itemId, name:d.name, fav });
     updateZeroStates(s);
-    return { ok:true, msg:'吃了'+d.name+' x1，飽食 +'+d.power
+    return { ok:true, msg:'吃了'+d.name+' x1，飽食 +'+(d.power+canBonus)
       +(moodGain > 0 ? '，心情 +'+moodGain+'（'+moodBefore+'→'+Math.round(s.mood)+'）' : '，心情已滿')
       +(hpGain > 0 ? '，血量 +'+hpGain : '')
       +(d.aux > 0 ? '，精神好一點' : ''),
-      satietyGain:d.power, staminaGain:Math.max(0,d.aux||0), hpGain, fav,
+      satietyGain:d.power+canBonus, staminaGain:Math.max(0,d.aux||0), hpGain, fav,
       moodGain, moodBefore, mood:Math.round(s.mood) };
   }
   if (d.cat === 'kMedical' || d.cat === 'kMedicine'){ // T-109 兩類同結算
@@ -3753,7 +3773,7 @@ function checkinView(s){
         hint:k < 4 ? (county < 7 ? '路程 ' + ((k + 1) * 20) + '%' : '抵達後 ' + ((k + 1) * 5) + ' 公里')
           : '安全屋 Lv6' }; }) }));
   const gotCount = counties.reduce((a, x) => a + x.cards.filter(y => y.got).length, 0);
-  return { counties, gotCount, total:40, unseen:c.unseen }; }
+  return { counties, gotCount, total:counties.reduce((a, x) => a + x.cards.length, 0), unseen:c.unseen }; }
 
 // ---------- T-082 若水的消息（現算，不另存；未找到不洩標題）----------
 const RUOSHUI_CLUE_SENTENCE = {
@@ -3813,13 +3833,77 @@ function ruoshuiView(s){
         relay:false, title:def ? def.name : '',
         body:def ? (def.text_key || def.line_shaobo || '') : '', sentence:'' }); }
     return { county, countyName:county<=clamp(Math.floor(Number(s.countyNode)||0),0,7)?ROUTE[county][0]:'？？？', entries }; }); // T-138
-  const clues = sections.flatMap(x => x.entries).filter(e => e.kind === 'clue');
+  // T-160 三種分開算（主線/沿途/書信），分母照實際條目數，不寫死；
+  // 沿路補到的口信與結局不進分母（口信是主線的補發、結局另列）。
+  const all = sections.flatMap(x => x.entries);
+  const clues = all.filter(e => e.kind === 'clue');
+  const others = all.filter(e => e.kind === 'other');
+  const letters = all.filter(e => e.kind === 'letter');
   const gotClues = clues.filter(e => e.got);
   const latest = gotClues.slice().sort((a, b) =>
     (a.day - b.day) || (clues.indexOf(a) - clues.indexOf(b))).pop();
-  return { clueGot:gotClues.length, clueTotal:8,
+  sections.forEach(sec => {
+    const counted = sec.entries.filter(e => e.kind !== 'relay' && e.kind !== 'ending');
+    sec.got = counted.filter(e => e.got).length;
+    sec.total = counted.length;
+    sec.entries.forEach(e => { if (!e.got) e.hint = ruoshuiHint(s, e); }); });
+  return { clueGot:gotClues.length, clueTotal:clues.length,
+    otherGot:others.filter(e => e.got).length, otherTotal:others.length,
+    letterGot:letters.filter(e => e.got).length, letterTotal:letters.length,
+    allGot:gotClues.length + others.filter(e => e.got).length
+      + letters.filter(e => e.got).length,
+    allTotal:clues.length + others.length + letters.length,
     current:latest ? latest.sentence : '還沒有若水的消息。往南走，會找到的。',
     sections }; }
+function ruoshuiHint(s, e){ // T-160 未找到的白話提示：去哪找、還缺什麼，不洩標題
+  if (e.kind === 'letter') return '探索時撿信，有機會拿到這封';
+  if (e.kind === 'ending') return '走到台南，故事最後會在那裡揭曉';
+  const def = EVENT_DEFS[e.id];
+  if (!def) return '往南走，路上留意';
+  if ((def.cond.requires_flag_names || []).some(n => !hasNamedFlag(s, n)))
+    return '故事還沒走到能找到它的時候，往南走推進後再回來看看';
+  if (def.cond.affection_stage_min >= 0
+      && affectionStage(s) < def.cond.affection_stage_min)
+    return '跟少波再熟一點，睡前有機會聽他說';
+  let hint = def.scenes.includes('kBedtime') ? '睡覺時有機會遇到'
+    : def.scenes.includes('kExplore') ? '出門探索時有機會遇到'
+    : def.scenes.includes('kSearch') ? '探查地點時有機會遇到'
+    : def.scenes.includes('kAfterBattle') ? '打完喪屍後有機會遇到'
+    : '在家休息時有機會遇到';
+  const nodeReq = def.cond.node_req;
+  if (nodeReq >= 0 && cityIndex(s) > nodeReq)
+    hint += '；它在' + ROUTE[nodeReq][0] + '一帶，可以回訪那裡再找';
+  return hint; }
+// T-160 沿途消息/書信保底：入縣第 7 天起（入縣日為第 1 天），本縣若水段
+// 還沒找到的沿途消息（或書信最後兩封）在對應場景定向必出，一天最多一則，
+// 不再只靠抽籤。主線保底優先（rollSceneEvent 先查主線）；條件未齊
+// （前置旗標/好感/不在該縣）不硬出，回訪該縣時入縣日已久、立即保底。
+const RUOSHUI_GUARANTEE_DAY = 7;
+function ruoshuiDueEvent(s, scene, now){
+  ensureMainlineState(s);
+  if ((s.events.ruoshuiGuaranteeDay || 0) >= s.day) return -1;
+  const sceneName = { home:'kHome', explore:'kExplore', search:'kSearch',
+    afterBattle:'kAfterBattle', bedtime:'kBedtime' }[scene];
+  if (!sceneName) return -1;
+  for (let county = 0; county < RUOSHUI_SECTIONS.length; county++){
+    const sec = RUOSHUI_SECTIONS[county];
+    const entered = s.events.mainline.enteredDay[county] || 0;
+    if (!entered || s.day < entered + RUOSHUI_GUARANTEE_DAY - 1) continue;
+    for (const id of sec.others){
+      if (s.events.lastFired[id]) continue;
+      const def = EVENT_DEFS[id];
+      if (def && def.scenes.includes(sceneName)
+          && eventEligible(s, def, scene, now)) return id; }
+    if (scene === 'explore' && sec.letters.length){
+      const set = sec.letters[0][0];
+      const missing = sec.letters.some(([st, idx]) =>
+        !((s.events.letterBits[st] || 0) & (1 << idx)));
+      // 只保底最後兩封（本段列的兩封）：前面幾封照常撿，避免整組信被保底灌完
+      if (missing && letterCount(s, set) >= DATA.letterSetSizes[set] - 2){
+        const cand = DATA.events.find(e => e.cond.letter_set === set
+          && e.cond.node_req === county && e.layer !== 'special99');
+        if (cand && eventEligible(s, cand, scene, now)) return cand.id; } } }
+  return -1; }
 
 // 物品用途提示（可發現性）：材料/食材/貓食標明去哪用，UI 點了直跳對應面板
 function itemUseHint(s, itemId){
@@ -3881,6 +3965,7 @@ function foodEffectText(itemId){ const d = ITEM_DEFS[itemId];
   return parts.join('・'); }
 // T-102 背包說明：食物沿既有效果格式，其餘分類定性說明（不預告代價/條件、不寫數值）
 function itemDescText(itemId){ const d = ITEM_DEFS[itemId]; if (!d) return '';
+  if (EQUIP_DEFS[itemId]) return EQUIP_DEFS[itemId].effect; // T-161 真效果
   if (d.cat === 'kFood') return foodEffectText(itemId);
   return { kCatFood:'餵貓用', kCatToy:'陪貓玩用', kMedical:'處理傷口用',
     kMedicine:'處理傷口用', kMaterial:'修繕與製作材料', kAmmo:'射擊用',
@@ -3905,11 +3990,11 @@ function bagList(s){
     else if (d.cat === 'kCatToy'){ usable = false; reason = '貓玩具，陪貓玩用'; }
     else if (d.cat === 'kFood' && !d.ready_food){ usable = false; reason = '生食材，要先料理'; }
     else if ((d.cat === 'kMedical' || d.cat === 'kMedicine') && s.hp >= maxHp(s) && !s.injured){ usable = false; reason = '沒傷沒病，不用藥'; }
-    else if (d.cat === 'kEquipment'){ usable = false; reason = '裝備中'; }
+    else if (EQUIP_DEFS[+id]){ usable = false; reason = isEquipped(s,+id) ? '裝備中' : '未裝備'; } // T-161
     else if (d.cat === 'kDecor'){ usable = false; reason = '裝飾品，放安全屋用'; }
     else if (d.cat === 'kMaterial' || d.cat === 'kAmmo'){ usable = false; reason = '材料/彈藥，不能直接用'; }
-    else if (d.cat === 'kGear'){ usable = false; reason = '穿戴用品，帶著就好'; }
-    else if (d.cat === 'kTool'){ usable = false; reason = '工具，帶著就好'; }
+    else if (d.cat === 'kGear'){ usable = false; reason = '穿戴用品，去裝備頁穿上'; }
+    else if (d.cat === 'kTool'){ usable = false; reason = '工具，去裝備頁帶上'; }
     else if (d.cat === 'kToy'){ usable = false; reason = '紀念小物，留著看'; }
     if (usable && isResting(s)){ usable = false; reason = '休息中'; }
     return { id:+id, name:d ? d.name : '物品'+id, cat:d ? (CAT_NAME[d.cat] || 'other') : '?',
@@ -3917,14 +4002,147 @@ function bagList(s){
       county:(d && d.county != null ? d.county : -1),
       rarity:(d && d.rarity) || 'kCommon',
       readyFood:!!(d && d.ready_food), usable, reason, hpGain:foodHpGain(+id),
-      effect:foodEffectText(+id), desc:itemDescText(+id),
+      equipSlot:EQUIP_DEFS[+id] ? EQUIP_DEFS[+id].slot : '', equipped:isEquipped(s,+id), // T-161
+      effect:foodEffectText(+id)+(equipCanSatiety(s,+id)?'・開罐器飽食 +'+equipCanSatiety(s,+id):''), desc:itemDescText(+id),
       useHint:itemUseHint(s,+id) }; })
     .sort((a,b)=>a.id-b.id);
 }
-function weaponAtk(s){ let best = 0; [40,41].forEach(id=>{
-  if (bagCount(s,id) > 0) best = Math.max(best, ITEM_DEFS[id].power); }); return best; }
-function armorDef(s){ let best = 0; [42,43].forEach(id=>{
-  if (bagCount(s,id) > 0) best = Math.max(best, ITEM_DEFS[id].power); }); return best; }
+// ---------- T-161 裝備槽位＋效果實裝＋可卸下 ----------
+// 現況盤點：舊版無槽位狀態，武器40/41、防具42/43 只看背包持有取最高（bagCount>0），
+// 背包一律標「裝備中」所以看似只能裝不能卸；其餘 kEquipment/kGear/kTool 14 件
+// power/aux 沒有任何結算讀取（效果未實裝）。本批改為明確槽位 s.equipment：
+// 裝備仍留在背包計數（卸下＝清槽位、物品本來就在背包，不消失、不複製、
+// carried 掉落帳不變）；效果只認槽位上那一件且背包仍持有（被掉落/回收即失效）。
+// 槽位值 null=從未選過（舊存檔/新掉落自動上身最佳一件，維持舊行為不變弱）、
+// 0=玩家主動卸下（之後撿到同槽不自動再穿）、id=裝備中。
+const EQUIP_SLOTS = [['weapon','武器'],['armor','防具'],['weather','外層'],
+  ['warm','保暖'],['gear','用品'],['tool','工具']];
+const EQUIP_DEFS = {
+  40:{slot:'weapon',rank:3,effect:'攻擊 +3（近戰）'},
+  41:{slot:'weapon',rank:6,effect:'攻擊 +6（近戰）'},
+  42:{slot:'armor',rank:3,effect:'受傷 -15%（回合戰＋射擊咬傷＋屍潮抓傷）'},
+  43:{slot:'armor',rank:6,effect:'受傷 -30%（回合戰＋射擊咬傷＋屍潮抓傷）'},
+  92:{slot:'weather',rank:5,step:5,cond:'rain',effect:'雨天探索每格 -5 步'},
+  106:{slot:'weather',rank:6,step:6,cond:'coldFog',effect:'冷天或起霧探索每格 -6 步'},
+  137:{slot:'weather',rank:6,step:6,cond:'rain',effect:'雨天探索每格 -6 步'},
+  178:{slot:'weather',rank:8,step:8,cond:'rain',effect:'雨天探索每格 -8 步'},
+  123:{slot:'warm',rank:5,step:5,cond:'cold',effect:'冷天探索每格 -5 步'},
+  151:{slot:'warm',rank:4,step:4,cond:'cold',effect:'冷天探索每格 -4 步'},
+  143:{slot:'gear',rank:3,step:3,cond:'always',effect:'探索每格 -3 步'},
+  150:{slot:'gear',rank:5,step:5,cond:'always',effect:'探索每格 -5 步'},
+  179:{slot:'gear',rank:2,restStamina:5,effect:'小睡休息體力再 +5'},
+  192:{slot:'gear',rank:2,step:5,cond:'hot',effect:'熱天探索每格 -5 步'},
+  193:{slot:'gear',rank:1,step:4,cond:'hot',effect:'熱天探索每格 -4 步'},
+  162:{slot:'tool',rank:2,step:5,cond:'night',effect:'夜間探索每格 -5 步'},
+  163:{slot:'tool',rank:3,step:3,cond:'always',effect:'探索每格 -3 步（少走冤枉路）'},
+  164:{slot:'tool',rank:1,cookSatiety:5,effect:'料理飽食再 +5'},
+  166:{slot:'tool',rank:2,canSatiety:5,effect:'吃罐頭/軍用口糧飽食再 +5'},
+};
+function equipDefOf(id){ return EQUIP_DEFS[id] || null; }
+function equipSlotLabel(slot){ const f=EQUIP_SLOTS.find(x=>x[0]===slot); return f?f[1]:slot; }
+function ensureEquipment(s, srcRaw){
+  if (!isPlainObj(s.equipment)) s.equipment = {};
+  const eq = s.equipment;
+  for (const [slot] of EQUIP_SLOTS){
+    const v = eq[slot];
+    if (v === null || v === undefined) eq[slot] = null;
+    else if (v === 0) eq[slot] = 0;
+    else { const id = Math.floor(Number(v) || 0);
+      eq[slot] = (EQUIP_DEFS[id] && EQUIP_DEFS[id].slot === slot) ? id : 0; }
+  }
+  // null 槽自動上身背包最佳一件（舊存檔遷移與新掉落共用；0 槽尊重卸下不自動）
+  for (const [slot] of EQUIP_SLOTS){
+    if (eq[slot] !== null) continue;
+    let best = 0, bestRank = -1;
+    for (const idStr of Object.keys(s.bag || {})){
+      const id = +idStr, d = EQUIP_DEFS[id];
+      if (d && d.slot === slot && bagCount(s,id) > 0 && d.rank > bestRank){
+        best = id; bestRank = d.rank; } }
+    if (best) eq[slot] = best;
+  }
+  return eq; }
+function equippedId(s, slot){ ensureEquipment(s);
+  const id = s.equipment[slot];
+  return (id && bagCount(s,id) > 0) ? id : 0; }
+function isEquipped(s, id){ const d = EQUIP_DEFS[id];
+  return !!d && equippedId(s, d.slot) === id; }
+function equipCondMet(s, cond){
+  if (!cond || cond === 'always') return true;
+  const w = s.weather || {};
+  if (cond === 'rain') return weatherIsRain(w.type);
+  if (cond === 'cold') return w.tempBand <= 1;
+  if (cond === 'coldFog') return w.tempBand <= 1 || w.type === 5;
+  if (cond === 'hot') return w.tempBand >= 4;
+  if (cond === 'night'){ const h = Math.floor(Number(s.hourOfDay) || 0);
+    return h >= 18 || h < 6; }
+  return false; }
+function equipStepDiscount(s){ // 裝備步數折扣總上限 10 步/格（與料理折扣疊加，cellCost 下限20）
+  let total = 0;
+  for (const [slot] of EQUIP_SLOTS){ const id = equippedId(s, slot);
+    const d = id && EQUIP_DEFS[id];
+    if (d && d.step && equipCondMet(s, d.cond)) total += d.step; }
+  return Math.min(10, total); }
+function equipRestStamina(s){ const id = equippedId(s,'gear');
+  return id && EQUIP_DEFS[id].restStamina ? EQUIP_DEFS[id].restStamina : 0; }
+function equipCanSatiety(s, itemId){ const id = equippedId(s,'tool');
+  return (id && EQUIP_DEFS[id].canSatiety && (itemId === 1 || itemId === 5))
+    ? EQUIP_DEFS[id].canSatiety : 0; }
+function equipCookSatiety(s){ const id = equippedId(s,'tool');
+  return id && EQUIP_DEFS[id].cookSatiety ? EQUIP_DEFS[id].cookSatiety : 0; }
+function equipBlockReason(s){ // 換裝狀態規則：探索中可換；休息/睡覺/戰鬥/射擊/待決事件不可
+  if (isResting(s)) return '休息中';
+  if (s.sleeping) return '睡著了，先叫醒他';
+  if (s.battle) return '戰鬥中不能換裝備';
+  if (s.shooting) return '射擊中不能換裝備';
+  const block = pendingBlockReason(s);
+  if (block) return BLOCK_REASON_TEXT[block] || '先處理眼前的事';
+  return ''; }
+function equipItem(s, itemId){
+  const d = EQUIP_DEFS[itemId];
+  if (!d) return { ok:false, reason:'這件不是裝備' };
+  if (bagCount(s,itemId) <= 0) return { ok:false, reason:'背包裡沒有' };
+  const block = equipBlockReason(s); if (block) return { ok:false, reason:block };
+  ensureEquipment(s);
+  const old = equippedId(s, d.slot);
+  if (old === itemId) return { ok:false, reason:'已經裝備中' };
+  s.equipment[d.slot] = itemId;
+  return { ok:true, slot:d.slot, item:itemId, swapped:old || 0,
+    msg:'裝備了'+itemName(itemId)+'（'+d.effect+'）'
+      +(old ? '，換下'+itemName(old)+'，留在背包' : '') }; }
+function unequipSlot(s, slot){
+  if (!EQUIP_SLOTS.some(x=>x[0]===slot)) return { ok:false, reason:'沒有這個槽位' };
+  const block = equipBlockReason(s); if (block) return { ok:false, reason:block };
+  ensureEquipment(s);
+  const old = equippedId(s, slot);
+  if (!old){ s.equipment[slot] = 0;
+    return { ok:false, reason:equipSlotLabel(slot)+'槽是空的' }; }
+  s.equipment[slot] = 0; // 主動卸下：物品留在背包不消失，之後不自動再穿
+  return { ok:true, slot, item:old,
+    msg:'卸下了'+itemName(old)+'，放回背包（不會消失）' }; }
+function equipmentView(s){
+  ensureEquipment(s);
+  const block = equipBlockReason(s);
+  const slots = EQUIP_SLOTS.map(([slot,label])=>{
+    const id = equippedId(s, slot), d = id && EQUIP_DEFS[id];
+    return { slot, label, itemId:id || 0, name:id ? itemName(id) : '',
+      effect:d ? d.effect : '',
+      active:!!d && (!d.step || equipCondMet(s, d.cond)),
+      canUnequip:!!id && !block,
+      reason:!id ? label+'槽是空的' : block }; });
+  const items = Object.keys(EQUIP_DEFS).map(Number)
+    .filter(id => bagCount(s,id) > 0)
+    .sort((a,b)=>a-b)
+    .map(id=>{ const d = EQUIP_DEFS[id], eq = isEquipped(s,id);
+      return { id, name:itemName(id), count:bagCount(s,id), slot:d.slot,
+        slotLabel:equipSlotLabel(d.slot), effect:d.effect, equipped:eq,
+        active:eq && (!d.step || equipCondMet(s, d.cond)),
+        canEquip:!eq && !block, reason:eq ? '裝備中' : block }; });
+  return { slots, items, atk:weaponAtk(s), armorPct:armorPct(s),
+    stepDiscount:equipStepDiscount(s), blockReason:block }; }
+function weaponAtk(s){ const id = equippedId(s,'weapon');
+  return id ? ITEM_DEFS[id].power : 0; }
+function armorDef(s){ const id = equippedId(s,'armor');
+  return id ? ITEM_DEFS[id].power : 0; }
 
 // ---------- 料理 ----------
 function recipeSatiety(recipeId){ const r = RECIPES[recipeId]; if (!r) return 0;
@@ -3941,7 +4159,7 @@ function recipeList(s){
     return { id:r.id, name:r.name, buff:r.buff, buffName:BUFF_NAMES[r.buff],
       magnitude:r.magnitude, minutes:r.minutes, unlockNode:r.unlock_node,
       satiety:recipeSatiety(r.id), staminaGain:recipeStaminaGain(r.id), hpGain:recipeHpGain(r.id),
-      effect:recipeEffectText(r.id), unlocked, canCook:can, missing,
+      effect:recipeEffectText(r.id)+(equipCookSatiety(s)?'・水桶飽食 +'+equipCookSatiety(s):''), unlocked, canCook:can, missing,
       ingredients:r.ingredients.map(ing=>({ item:ing.item, name:itemName(ing.item),
         count:ing.count, have:bagCount(s,ing.item) })),
       reason: !unlocked ? '還沒學會'
@@ -3962,7 +4180,7 @@ function cookRecipe(s, recipeId){
   for (const id in need) if (bagCount(s,+id) < need[id])
     return { ok:false, reason:'缺食材：'+itemName(+id)+' 差 '+(need[id]-bagCount(s,+id)) };
   for (const id in need) bagRemove(s,+id,need[id]);
-  const satiety = recipeSatiety(recipeId); // 照食材飽食點折算（裁定2）
+  const satiety = recipeSatiety(recipeId) + equipCookSatiety(s); // 照食材飽食點折算（裁定2）；T-161 水桶再+5
   const moodBefore = Math.round(s.mood); /* T-152 料理心情寫實際值 */
   if (satiety > 0){ s.satiety = clamp(s.satiety + satiety, 0, 100);
     s.mood = clamp(s.mood + 5, 0, 100); }
@@ -4619,6 +4837,14 @@ function rollSceneEvent(s, scene, rng, now){
       s.homeCountedEventId = dueId; s.homeCountedDay = s.day; }
     if (scene === 'explore') s.events.cellsSinceEvent = 0;
     return fireDirected(s, dueId, scene, rng); }
+  // T-160 沿途/書信保底（主線之後）：入縣第7天起定向必出，一天一則
+  const ruoshuiId = ruoshuiDueEvent(s, scene, now);
+  if (ruoshuiId >= 0){
+    s.events.ruoshuiGuaranteeDay = s.day;
+    if (scene === 'home'){ s.events.homeEventsToday++; s.homeEventToday = s.events.homeEventsToday;
+      s.homeCountedEventId = ruoshuiId; s.homeCountedDay = s.day; }
+    if (scene === 'explore') s.events.cellsSinceEvent = 0;
+    return fireDirected(s, ruoshuiId, scene, rng); }
   if (scene === 'home'){
     if (s.events.homeEventsToday >= 2) return { fired:false, reason:'homeCap' };
     if (!chance(rng, 0.35)) return { fired:false, reason:'gate' };
@@ -5910,7 +6136,7 @@ function battleUseItem(s, itemId, rng){
     ensureDayLog(s).medicine++; }
   else { logPush(ensureDayLog(s).fed,
       { id:itemId, name:d.name, fav:SHAOBO.fav_foods.includes(itemId) });
-    s.satiety = clamp(s.satiety + d.power, 0, 100);
+    s.satiety = clamp(s.satiety + d.power + equipCanSatiety(s,itemId), 0, 100); // T-161 開罐器
     const fav = SHAOBO.fav_foods.includes(itemId);
     const moodBefore = Math.round(s.mood); /* T-152 戰鬥吃食物心情回報實際值 */
     s.mood = clamp(s.mood + 5 + (fav ? 5 : 0), 0, 100);
@@ -6032,13 +6258,14 @@ function dropCarriedItems(s, maxItems){ // DropCarriedItems：低 id 先掉、�
   return { dropped, lost };
 }
 function applyDamage(s, n){ // ApplyDamage：倒下受傷/HP=1/掉半攜帶物/強制回家
-  if (n <= 0 || s.battle) return { down:false, hp:s.hp, lost:[] };
-  s.hp -= n;
-  if (s.hp > 0) return { down:false, hp:s.hp, lost:[] };
+  if (n <= 0 || s.battle) return { down:false, hp:s.hp, lost:[], taken:0 };
+  const taken = mitigate(s, n); // T-161 護甲也擋射擊咬傷/屍潮抓傷
+  s.hp -= taken;
+  if (s.hp > 0) return { down:false, hp:s.hp, lost:[], taken };
   s.injured = true; s.hp = 1; ensureDayLog(s).down = true;
   const lost = loseCarriedHalf(s);
   s.exploring = false; s.depth = 0; s.walkingHome = null;
-  return { down:true, hp:s.hp, lost };
+  return { down:true, hp:s.hp, lost, taken };
 }
 function resolveBattleLose(s){
   persistBossHp(s); // T-136 戰敗兩型屍王剩血都存檔，下次接著打
@@ -6777,7 +7004,7 @@ function fleeShooting(s, game, rng){ // ShootFlee：手動撤退（UI 按鈕待 
 }
 function applyShootingBite(s, damage){ // 被咬走 ApplyDamage（咬傷=HP上限5%至少5）：可倒下掉半攜帶物回家
   const r = applyDamage(s, damage || Math.max(5, Math.round(maxHp(s) * 0.05)));
-  return { hp:s.hp, down:r.down, lost:r.lost,
+  return { hp:s.hp, down:r.down, lost:r.lost, taken:r.taken,
     msg: r.down ? '被撲倒了…受傷撤退' : '被咬了一口！' };
 }
 
@@ -6807,7 +7034,7 @@ class HordeEscape{
     if (advanced && !this.escaped){
       const dmg = Math.max(2, Math.round(maxHp(s) * 0.05)); this.stageDamage = dmg; // T-084 每階段抓傷HP上限5%
       const r = applyDamage(s, dmg);
-      out.hpDamage = dmg; out.hp = s.hp;
+      out.hpDamage = r.taken; out.hp = s.hp; // T-161 顯示護甲減傷後實際值
       if (r.down){ this.failed = true; this.settled = true; this.lost = r.lost;
         out.failed = out.caught = true; out.escaped = false; out.lost = r.lost;
         out.msg = '被屍潮衝倒了…受傷撤退'; }
@@ -7111,8 +7338,9 @@ const PetEngine = {
   addAffection, affectionStage, moodGainPct, noteConversation,
   feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES, REST_HP_DAILY_CAP, restDoneText, isResting,
   cleanHouse, dirtyLevel, wakeMoodFor, satietyNote, moodNote, cleanNote, // T-148
-  placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice, ruoshuiView, MAIL_POSTCARD_COUNTIES, ensureCountyStats, ensureMailState, mailPostcardView, mailPostcardPayload, setMailConsent, markMailPostcard, noteMailPostcardAttempt, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
+  placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice, ruoshuiView, ruoshuiDueEvent, MAIL_POSTCARD_COUNTIES, ensureCountyStats, ensureMailState, mailPostcardView, mailPostcardPayload, setMailConsent, markMailPostcard, noteMailPostcardAttempt, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, armorPct, mitigate, DIFFICULTY, COUNTY_FLOOR,
+  EQUIP_SLOTS, EQUIP_DEFS, ensureEquipment, equippedId, isEquipped, equipItem, unequipSlot, equipmentView, equipStepDiscount, // T-161
   difficultyOf, setDifficulty, enemyLevelFor, countyRouteProgress, BOSS_NAMES, bossKey, crystalId, bossState, bossLandmarkView, bossStatusView, startGiantBoss, bossSavedHp, shootDamageFor, maybeBossPending,
   recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
   foodEffectText, itemDescText, recipeStaminaGain, recipeEffectText, foodHpGain, recipeHpGain,
@@ -7128,7 +7356,7 @@ const PetEngine = {
   goOut, goHome, advance, feedExploreSteps, holdExploreSteps, searchSpot, spotLoot, tiltPeek, ensureSpots, spotCellKeyOf,
   AMBIENT_DIR_LINES, AMBIENT_WEATHER_LINES, AMBIENT_COUNTY_LINES,
   AMBIENT_DEPTH_LINES, AMBIENT_V2, composeExploreAmbient, exploreAmbientForState,
-  feedSteps, chargeHordeSteps, exploreNextCellSteps, loot, rollLoot, rollBiasedLoot,
+  feedSteps, chargeHordeSteps, exploreNextCellSteps, loot, rollLoot, rollBiasedLoot, grantLoot, // T-161 測試/交叉用
   discoverCodex, codexList, codexEnemies, T053_CONTENT, T054_CONTENT, T060_CONTENT, T061_CONTENT,
   startBattle, battleStepAttack, battleAttack, battleAbility, battleUseItem,
   battleFlee, startPendingEliteBattle, resolveHordeOffer, resolveBattleLose, resolveBattleWin,
@@ -7443,7 +7671,7 @@ const STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent']; // T-135 已看集合入存檔/雲端
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位
 const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
 // 解析前先掃括號深度（跳過字串內容）：超深直接拒，不讓 JSON.parse 爆堆疊。
 function jsonDepthOk(text, maxDepth){
@@ -8220,7 +8448,7 @@ const CLOUD_STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent']; // T-135 已看集合入存檔/雲端
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位
 const MAX_SANITIZE_DEPTH = 32;
 // 2026-12-19 雲端同步修正：Firestore 不收「陣列裡的陣列」（如 checkin.days 8×5），
 // 整份存檔會被拒。上雲時把「陣列裡的陣列」改存成 {"0":…,"1":…,_arr:長度} 的表，
@@ -9646,7 +9874,7 @@ function closePanel(){ $('panel').classList.remove('open'); panelKind=''; pumpHo
 $('panel-close').onclick=()=>{ feedback('tap'); closePanel(); };
 let catFeedCatId=''; // T-141 餵食子層目前的貓（刷新/定時器重繪子層用）
 function refreshPanel(){ const k=panelKind; if(!k) return;
-  const builders={feed:feedPanel,bag:bagPanel,cook:cookPanel,cats:catPanel,'cat-feed':()=>catFeedPanel(catFeedCatId),'battle-item':battleItemPanel,market:marketPanel,
+  const builders={feed:feedPanel,bag:bagPanel,equip:equipPanel,cook:cookPanel,cats:catPanel,'cat-feed':()=>catFeedPanel(catFeedCatId),'battle-item':battleItemPanel,market:marketPanel, // T-161
     quests:questPanel,codex:codexPanel,map:mapPanel,car:carPanel,house:housePanel,
     letters:lettersPanel,diary:diaryPanel,checkin:checkinPanel,ruoshui:ruoshuiPanel,status:statusPanel,menu:menuPanel,weather:weatherPanel,health:healthPanel,saves:savesPanel,settings:settingsPanel};
   if(builders[k]) builders[k](); }
@@ -10164,10 +10392,10 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
      +cell('open-house','安全屋',E.houseUpgradeReady(s)?E.routeInfo(s).county+' Lv'+E.houseInfo(s).level+'・可整修':E.routeInfo(s).county+' Lv'+E.houseInfo(s).level,restCellWhy,E.houseUpgradeReady(s),nc.house))
    +group('紀錄',
       cell('open-letters','書信',unread?unread+' 封未讀':'','',false,nc.letters)
-     +cell('open-ruoshui','若水','線索 '+E.ruoshuiView(s).clueGot+'/8','',false,nc.ruoshui)
+     +cell('open-ruoshui','若水',(v=>'主線 '+v.clueGot+'/'+v.clueTotal)(E.ruoshuiView(s)),'',false,nc.ruoshui)
      +cell('open-diary','日記',diaryCount?diaryCount+' 篇':'',
         diaryCount?'':'還沒寫下第一篇',false,nc.diary)
-     +cell('open-checkin','打卡',E.checkinView(s).gotCount+'/40','',E.checkinView(s).unseen,nc.checkin)
+     +cell('open-checkin','打卡',(v=>v.gotCount+'/'+v.total)(E.checkinView(s)),'',E.checkinView(s).unseen,nc.checkin)
      +cell('open-quests','任務','', '',false,nc.quests)
      +cell('open-codex','圖鑑','', '',false,nc.codex)
      +cell('open-stats','統計','', '',false,nc.ach))
@@ -10207,12 +10435,12 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
    +row('今天摸他',String(s.petCountToday||0)+' 次')
    +row('今天打倒喪屍',String(s.today?s.today.kills:0)+' 隻')
    +row('今天被打倒',String(s.today?s.today.battlesLost:0)+' 次')
-   +row('發現圖鑑',codex+' / '+E.codexList(s).length)
+   +row('發現圖鑑',codex+' / '+E.codexList(s).filter(x=>x.visible).length+'（已展開）')
    +row('入隊的貓',joinedCats().length?joinedCats().map(c=>c.name).join('、'):'還沒有')
    +row('日記',E.diaryList(s).length+' 篇')
    +row('探索物資','撿過 '+life.lootItems+' 件・'+life.lootKinds+' 種') // T-124③ 拿掉階級
    +row('安全屋成就',E.houseInfo(s).achievements.filter(Boolean).length+' / 8（各縣的家）')
-   +row('打卡',E.checkinView(s).gotCount+' / 40 張')
+   +row('打卡',(v=>v.gotCount+' / '+v.total+' 張')(E.checkinView(s)))
    +row('解鎖書信',life.lettersUnlocked+' / '+life.lettersTotal+' 封')
    +row('角色日記',life.diaryCount+' 篇')
    +row('通常睡多久喚醒',life.sleepCount
@@ -10558,6 +10786,9 @@ function statusPanel(){
    +line('清潔度',s.house.cleanliness,100,'green')+'<p class="stat-note">'+esc(E.cleanNote(s))+'</p>'
    +line('體力',s.stamina,E.maxStamina(s),'green')+line('血量',s.hp,E.maxHp(s),'')
    +'<div class="row"><div class="grow"><b>等級 Lv'+s.level+'</b></div></div>'
+   +(()=>{ const v=E.equipmentView(s); const worn=v.slots.filter(x=>x.itemId).map(x=>x.label+' '+x.name).join('・'); // T-161
+     return '<div class="row"><div class="grow"><b>裝備</b><br><span class="note">'
+       +(worn||'身上沒裝裝備')+'<br>攻擊 +'+v.atk+'・受傷 -'+v.armorPct+'%・探索 -'+v.stepDiscount+' 步/格</span></div></div>'; })()
    +'<div class="row"><div class="grow"><b>好感</b><br><span class="note">'+E.AFFECTION_STAGES[stage]+'</span></div></div>'
    +'<div class="row"><div class="grow"><b>步數</b><br><span class="note">今日 '+s.todaySteps+' 步・總計 '+s.totalSteps+' 步</span></div></div>'
    +'<div class="row"><div class="grow"><b>南下里程</b><br><span class="note">'+E.routeInfo(s).county+'・已走 '
@@ -10591,6 +10822,21 @@ function feedPanel(){
   markSeenAfter('bag',foods.map(i=>i.id));
 }
 function cookPanel(){ feedPanel(); panelKind='cook'; }
+function equipPanel(){ // T-161 裝備頁：看得出裝了什麼、效果多少、可卸下
+  const v=E.equipmentView(s);
+  openPanel('equip','裝備',
+    '<p class="note">攻擊 +'+v.atk+'・受傷 -'+v.armorPct+'%・探索步數折扣 -'+v.stepDiscount+' 步/格（上限 10）。卸下後留在背包，不會消失；探索中可換，休息/睡覺/戰鬥中不能換。</p>'
+   +'<h3 style="margin:10px 0 4px">身上裝備</h3>'
+   +v.slots.map(sl=>rowBtn({img:sl.itemId?itemImg(sl.itemId):'',title:sl.label+'：'+(sl.name||'（空）'),
+      sub:sl.itemId?(sl.effect+(sl.active?'':'（現在條件不符，未生效）')):'還沒裝這格',
+      act:'unequip-slot',arg:sl.slot,label:'卸下',reason:sl.canUnequip?'':sl.reason})).join('')
+   +'<h3 style="margin:14px 0 4px">背包裡可裝備</h3>'
+   +(v.items.length?v.items.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
+      isNew:E.isNewSeen(s,'bag',i.id),
+      sub:i.slotLabel+'・'+i.effect+(i.equipped?(i.active?'・裝備中':'・裝備中（條件不符未生效）'):'・未裝備'),
+      act:'equip-item',arg:i.id,label:i.equipped?'裝備中':'裝備',reason:i.canEquip?'':i.reason})).join('')
+     :'<p class="note">還沒有裝備，出門探索有機會找到。</p>'));
+  markSeenAfter('bag',v.items.map(i=>i.id)); }
 function bagPanel(){
   const ownedCats=new Set(E.bagList(s).map(i=>i.cat));
   const cats=[['all','全部'],['food','食物'],['catfood','貓食'],['cattoy','貓玩具'],['material','材料'],
@@ -10608,12 +10854,13 @@ function bagPanel(){
    +(items.length?items.map(i=>{
       const isDecor=i.cat==='decor';
       const uh=i.useHint;
-      return rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
+      const isEquip=!!i.equipSlot; // T-161
+      return rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count+(i.equipped?'（裝備中）':''),
         isNew:E.isNewSeen(s,'bag',i.id),
         sub:(CAT_LABEL[i.cat]||'物品')+(i.desc?'・'+i.desc:''),
-        act:isDecor?'decor-place':(!i.usable&&uh&&uh.panel?'open-'+uh.panel:'bag-use'),arg:i.id,
-        label:isDecor?'放安全屋':(!i.usable&&uh&&uh.label?uh.label:(i.cat==='food'?'餵食':'使用')),
-        reason:restingNow()?'休息中':isDecor?(s.exploring?'回家才能放裝飾':''):(i.usable||(uh&&uh.panel)?'':i.reason)});}).join('')
+        act:isDecor?'decor-place':isEquip?'open-equip':(!i.usable&&uh&&uh.panel?'open-'+uh.panel:'bag-use'),arg:i.id,
+        label:isDecor?'放安全屋':isEquip?'去裝備':(!i.usable&&uh&&uh.label?uh.label:(i.cat==='food'?'餵食':'使用')),
+        reason:restingNow()?'休息中':isDecor?(s.exploring?'回家才能放裝飾':''):isEquip?'':(i.usable||(uh&&uh.panel)?'':i.reason)});}).join('')
      :'<p class="note">這一類是空的。</p>'));
   markSeenAfter('bag',items.map(i=>i.id)); // T-135 只標這次實際看到的（分類外不消）
 }
@@ -11047,7 +11294,8 @@ function lettersPanel(){ // 書信＝探索撿到的別人故事，與少波自�
   openPanel('letters','書信','<p class="note">探索時撿到的信，是別人留下的故事。</p>' +
     setIds.map(set=>{ const name=sets[set]||'沿途的信';
       const anyGot=list.some(l=>l.set===set&&l.got); // 爆雷：整組未拿到不揭示主題
-      return '<h3 style="margin:14px 0 4px">'+(anyGot?esc(name):'？？？')+'</h3>'
+      const inSet=list.filter(l=>l.set===set);
+      return '<h3 style="margin:14px 0 4px">'+(anyGot?esc(name)+'（'+inSet.filter(l=>l.got).length+'/'+inSet.length+'）':'？？？')+'</h3>'
       +list.filter(l=>l.set===set).map(l=>rowBtn({
         title:l.title,isNew:l.unread,
         sub:l.got?(l.read?'已讀':'未讀・點開閱讀'):'',
@@ -11059,7 +11307,7 @@ function lettersPanel(){ // 書信＝探索撿到的別人故事，與少波自�
 function checkinPanel(){
   const view=E.checkinView(s); // T-135 不再進頁全消：逐張翻開才消
   openPanel('checkin','打卡',
-    '<p class="note">少波路上拍的明信片（'+view.gotCount+'/40）。點卡片翻到背面看他寫的字。</p>'
+    '<p class="note">少波路上拍的明信片（'+view.gotCount+'/'+view.total+'）。點卡片翻到背面看他寫的字。</p>'
    +view.counties.map(sec=>'<h3 style="margin:14px 0 4px">'+esc(sec.countyName)
       +(sec.county<=E.routeInfo(s).node?'（安全屋 Lv'+sec.houseLevel+'）':'')+'</h3>'+mailCheckinHtml(sec)+'<div class="checkin-grid">'
       +sec.cards.map(card=>card.got
@@ -11198,14 +11446,18 @@ function maybeMailOfferAfterUpgrade(r){
 function ruoshuiPanel(){
   const view=E.ruoshuiView(s);
   openPanel('ruoshui','若水',
-    '<div class="row"><div class="grow"><b>主線線索 '+view.clueGot+'/'+view.clueTotal+'</b>'
+    '<div class="row"><div class="grow"><b>主線線索 '+view.clueGot+'/'+view.clueTotal
+   +'・沿途消息 '+view.otherGot+'/'+view.otherTotal
+   +'・書信 '+view.letterGot+'/'+view.letterTotal+'</b>'
+   +'<br><span class="note">三種分開算：主線推進找若水的故事，沿途消息和書信是補充，找到的都會列在下面。</span>'
    +'<br><span class="note">目前知道的事：'+esc(view.current)+'</span></div></div>'
-   +view.sections.map(sec=>'<h3 style="margin:14px 0 4px">'+esc(sec.countyName)+'</h3>'
+   +view.sections.map(sec=>'<h3 style="margin:14px 0 4px">'+esc(sec.countyName)
+       +'（'+sec.got+'/'+sec.total+'）</h3>'
       +sec.entries.map(e=>{
         const tag=e.kind==='clue'?'主線線索':e.kind==='letter'?'書信':e.kind==='ending'?'結局'
           :e.relay?'路上補到的':'沿途消息';
         if(!e.got) return rowBtn({title:sec.countyName+'・'+(e.kind==='ending'&&sec.county<=E.routeInfo(s).node?'在台南':'還沒找到'),
-          sub:tag,act:'ruoshui-none',label:'還沒找到',plain:true});
+          sub:tag+(e.hint?'・'+e.hint:''),act:'ruoshui-none',label:'還沒找到',plain:true});
         return rowBtn({title:e.title,isNew:E.isNewSeen(s,'ruoshui',e.key),
           sub:tag+(e.day?'・第 '+e.day+' 天':''),
           act:'ruoshui-open',arg:e.key,label:'重看'}); }).join('')).join(''));
@@ -11696,7 +11948,7 @@ function shootLoop(now){
     let biteDown=false;
     evs.forEach(ev=>{ if(ev.type==='bite'){ const br=E.applyShootingBite(s,ev.damage); if(br.down) biteDown=true;
         shootFx.biteMs=520; shootFx.shake=Math.max(shootFx.shake,9);
-        feedback('bite'); spawnFloater(205,150,'被咬了 HP -'+ev.damage,'#ff8a70',22);
+        feedback('bite'); spawnFloater(205,150,'被咬了 HP -'+(br.taken!=null?br.taken:ev.damage),'#ff8a70',22); // T-161 護甲減傷後
         render(); } });
     if(biteDown){ /* T-113 被咬倒下：結束射擊自動回安全屋，不靠重新整理 */
       shootGame=null; cancelAnimationFrame(shootRaf); feedback('lose');
@@ -12859,6 +13111,7 @@ document.addEventListener('click',e=>{
       'open-market','open-car','open-house','feed-item','bag-use','cook',
       'decor-place','decor-remove','house-clean','house-upgrade','house-repair','house-renovate','cat-feed-open',
       'cat-feed','cat-pet','cat-play','cat-dispatch','dispatch-collect','stall-open',
+      'equip-item','unequip-slot', // T-161 休息中不能換裝備
       'tavern-open','tavern-intel','play-open','sleep','event-choice',
       'human-exchange','human-detour','human-special','human-fight',
       'elite-melee','elite-shoot','elite-bypass','giant-fight','horde-shoot','horde-escape','horde-dodge',
@@ -12873,7 +13126,7 @@ document.addEventListener('click',e=>{
     case 'open-bag': feedback('tap',btn); bagPanel(); break;
     case 'open-feed': feedback('tap',btn); feedPanel(); break;
     case 'open-cook': feedback('tap',btn); cookPanel(); break;
-    case 'open-equip': feedback('tap',btn); bagFilter='equipment'; bagPanel(); break;
+    case 'open-equip': feedback('tap',btn); equipPanel(); break; // T-161
     case 'open-settings': feedback('tap',btn); settingsPanel(); break;
     case 'menu-heal': { const med=E.bagList(s).find(i=>i.cat==='medical'&&i.usable);
       if(med) runDynAction('heal',med.id); break; }
@@ -12979,6 +13232,10 @@ document.addEventListener('click',e=>{
       if(done(r,'pickup')) say(r.msg,'happy'); refreshPanel(); render(); break; }
     case 'decor-remove': { const r=E.removeDecor(s,+arg);
       done(r,'tap'); refreshPanel(); render(); break; }
+    case 'equip-item': { const r=E.equipItem(s,+arg); // T-161
+      if(done(r,'pickup')){ save(); toast(r.msg); } refreshPanel(); render(); break; }
+    case 'unequip-slot': { const r=E.unequipSlot(s,arg); // T-161
+      if(done(r,'tap')){ save(); toast(r.msg); } refreshPanel(); render(); break; }
     case 'house-bg-auto': feedback('tap',btn); toast('背景已依安全屋等級與裝飾自動切換'); break;
     case 'house-bg-variant': { feedback('tap',btn); const bgv=resolveHouseBg(E.houseInfo(s));
       toast(bgv.variant?'裝飾變體整圖使用中':'放滿全套裝飾後自動換整圖，目前用疊畫'); break; }
