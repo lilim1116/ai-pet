@@ -2210,7 +2210,7 @@ function newState(now){
     bag:{5:2,1:2,3:2,10:3,20:1}, carried:{}, cats:defaultCats(), // 開局種子照實機
     exploring:false, depth:0, spots:[], spotCells:{}, spotCellKey:-1, noise:0, scouted:false, hordeMinDepth:0,
     exploreRemainder:0, exploreStepBase:null, tiltPeekDepth:-1, bestDepth:0, walkingHome:null,
-    hordeToday:false, homeEventToday:0, petCountToday:0, moodInteractToday:0, restUntil:0,
+    hordeToday:false, homeEventToday:0, petCountToday:0, moodInteractToday:0, playInteractToday:0, restUntil:0, /* T-152 摸摸/陪玩遞減拆開計數 */
     searchDayKey:dateKey(now), searchByDepth:{}, searchDayNum:1, sleeping:false,
     lastTickAt: now.getTime(), hourOfDay: now.getHours(), log:[], crystalRecallNotice:'', // T-127 誤發晶核回收提示（顯示一次）
     buffs:[], companionBuffCdMin:0,
@@ -2665,7 +2665,7 @@ function migrate(raw, now){
       if (typeof s.affectionToday[k] === 'number')
         s.affectionToday[k] = clamp(s.affectionToday[k], 0, AFFECTION_CAPS[k] || 99);
     ['todaySteps','totalSteps','exploreSpent','battleSpent','mileageM','noise',
-     'bestDepth','blessCount','catGapCells','moodInteractToday','petCountToday',
+     'bestDepth','blessCount','catGapCells','moodInteractToday','petCountToday','playInteractToday', /* T-152 */
      'homeEventToday','recipeRollCount','companionBuffCdMin','restHpToday',
      'restLastHpGain','restLastStaminaGain'].forEach(k => {
        s[k] = Math.max(0, Math.floor(s[k])); });
@@ -2956,7 +2956,7 @@ function addAffection(s, src, pts){
 function affectionStage(s){ let st = 0;
   AFFECTION_THRESHOLDS.forEach((t,i)=>{ if (s.affection >= t) st = i; });
   return (st >= 3 && !s.partnerConfirmed) ? 2 : st; }
-function moodGainPct(s){ return MOOD_PCT[Math.min(s.moodInteractToday || 0, 7)]; }
+function moodGainPct(s, field){ return MOOD_PCT[Math.min(s[field || 'moodInteractToday'] || 0, 7)]; } /* T-152 field=moodInteractToday(摸摸)/playInteractToday(陪玩) */
 function companionBuff(s){ // 陪伴增益：體力上限+10/120分，冷卻240分（InteractPet/Play/Conversation 共用）
   if (s.companionBuffCdMin > 0) return false;
   addBuff(s,'kEnergyCap',10,120,0); s.companionBuffCdMin = 240; return true;
@@ -3191,7 +3191,7 @@ function resetDailyCapsOnce(s, fromCalendar, prevKey){
   }
   s.affectionToday = {care:0,together:0,event:0,bedtime:0}; s.affectionTotalToday = 0;
   s.events.homeEventsToday = 0; s.homeEventToday = 0;
-  s.hordeToday = false; s.moodInteractToday = 0; s.petCountToday = 0;
+  s.hordeToday = false; s.moodInteractToday = 0; s.petCountToday = 0; s.playInteractToday = 0; /* T-152 */
   s.restHpToday = 0; // T-114 小睡回血額度跨日重置（換日/夜結算）
   for (const id of CAT_IDS) if (s.cats[id]){ s.cats[id].petToday = 0; s.cats[id].petDayKey = s.dateKey || ''; } // T-115
   s.capResetDateKey = s.dateKey; s.capResetBySettlement = !fromCalendar;
@@ -3382,7 +3382,9 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
     bagRemove(s,itemId,1);
     s.satiety = clamp(s.satiety + d.power, 0, 100);
     const fav = SHAOBO.fav_foods.includes(itemId);
+    const moodBefore = Math.round(s.mood); /* T-152 餵食心情寫實際值 */
     s.mood = clamp(s.mood + 5 + (fav ? 5 : 0), 0, 100);
+    const moodGain = Math.round(s.mood) - moodBefore;
     if (d.aux > 0) s.stamina = clamp(s.stamina + d.aux, 0, maxStamina(s));
     const hpGain = Math.min(foodHpGain(itemId), Math.max(0, maxHp(s) - s.hp)); // T-114 分級回血（實際值）
     s.hp = Math.min(maxHp(s), s.hp + hpGain);
@@ -3390,9 +3392,11 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
     logPush(ensureDayLog(s).fed, { id:itemId, name:d.name, fav });
     updateZeroStates(s);
     return { ok:true, msg:'吃了'+d.name+' x1，飽食 +'+d.power
+      +(moodGain > 0 ? '，心情 +'+moodGain+'（'+moodBefore+'→'+Math.round(s.mood)+'）' : '，心情已滿')
       +(hpGain > 0 ? '，血量 +'+hpGain : '')
       +(d.aux > 0 ? '，精神好一點' : ''),
-      satietyGain:d.power, staminaGain:Math.max(0,d.aux||0), hpGain, fav };
+      satietyGain:d.power, staminaGain:Math.max(0,d.aux||0), hpGain, fav,
+      moodGain, moodBefore, mood:Math.round(s.mood) };
   }
   if (d.cat === 'kMedical' || d.cat === 'kMedicine'){ // T-109 兩類同結算
     if (s.hp >= maxHp(s) && !s.injured) return { ok:false, reason:'沒傷沒病，不用藥' };
@@ -3408,30 +3412,42 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
 function pet(s){
   const rb = restBlock(s); if (rb) return Object.assign(rb, { gain:0 });
   if (s.sleeping) return { ok:false, reason:'睡著了，輕輕摸就好', gain:0 };
-  const pct = moodGainPct(s), gain = Math.floor(12 * pct / 100);
+  const pct = moodGainPct(s); /* T-152 摸摸只吃自己的遞減；pct>0 至少+1，不假增益 */
+  const nominal = pct > 0 ? Math.max(1, Math.floor(12 * pct / 100)) : 0;
+  const moodBefore = Math.round(s.mood);
   s.moodInteractToday = Math.min(255, (s.moodInteractToday||0) + 1);
   s.petCountToday = s.moodInteractToday;
-  s.mood = clamp(s.mood + gain, 0, 100);
+  s.mood = clamp(s.mood + nominal, 0, 100);
+  const gain = Math.round(s.mood) - moodBefore;
   s.stamina = clamp(s.stamina - 2, 0, maxStamina(s));
   ensureDayLog(s).pets++; companionBuff(s);
-  return { ok:true, gain, pct,
-    msg: pct === 0 ? '摸摸。少波蹭了蹭你的手。' : '少波瞇起眼睛' };
+  return { ok:true, gain, pct, moodBefore, mood:Math.round(s.mood),
+    msg: gain > 0 ? '少波瞇起眼睛，心情 +'+gain+'（'+moodBefore+'→'+Math.round(s.mood)+'）'
+      : moodBefore >= 100 ? '摸摸。少波心情已經滿了（100）。'
+      : '摸摸。少波蹭了蹭你的手，今天摸摸的心情增益用完了（現在 '+Math.round(s.mood)+'）。' };
 }
-function play(s){ // 陪玩結算（丟接球一輪打滿後 UI 呼叫本函式，規則同 InteractPlay）
+const PLAY_MOOD_BY_CAUGHT = [2,4,6,8,10,12,13,14,15]; /* T-152 v2 接0..8球基礎心情，接越多加越多 */
+function play(s, caught){ // 陪玩結算（丟接球一輪打滿後 UI 呼叫；caught=接球數0..8，未傳預設8）
   const rb = restBlock(s); if (rb) return Object.assign(rb, { gain:0 });
   if (s.sleeping) return { ok:false, reason:'睡著了' };
   if (s.exploring) return { ok:false, reason:'回家才能陪玩' };
-  const pct = moodGainPct(s), gain = Math.floor(15 * pct / 100);
-  s.moodInteractToday = Math.min(255, (s.moodInteractToday||0) + 1);
-  s.petCountToday = s.moodInteractToday;
-  s.mood = clamp(s.mood + gain, 0, 100);
+  const pct = moodGainPct(s, 'playInteractToday'); /* T-152 陪玩只吃自己的遞減，摸摸不再吃掉丟球增益 */
+  const caughtN = caught == null ? 8 : Math.max(0, Math.min(8, Math.floor(caught) || 0)); /* T-152 v2 */
+  const baseGain = PLAY_MOOD_BY_CAUGHT[caughtN];
+  const nominal = pct > 0 ? Math.max(1, Math.floor(baseGain * pct / 100)) : 0;
+  const moodBefore = Math.round(s.mood);
+  s.playInteractToday = Math.min(255, (s.playInteractToday||0) + 1);
+  s.mood = clamp(s.mood + nominal, 0, 100);
+  const gain = Math.round(s.mood) - moodBefore;
   s.stamina = clamp(s.stamina - 12, 0, maxStamina(s));
   s.satiety = clamp(s.satiety - 6, 0, 100);
   addAffection(s,'together',1);
   ensureDayLog(s).plays++; companionBuff(s);
   updateZeroStates(s);
-  return { ok:true, gain, pct,
-    msg: '陪他玩了一會兒' };
+  return { ok:true, gain, pct, caught:caughtN, baseGain, moodBefore, mood:Math.round(s.mood),
+    msg: gain > 0 ? '陪他玩了一會兒，接住 '+caughtN+' 球，心情 +'+gain+'（'+moodBefore+'→'+Math.round(s.mood)+'）'
+      : moodBefore >= 100 ? '陪他玩了一會兒，心情已經滿了（100）。'
+      : '陪他玩了一會兒，今天陪玩的心情增益用完了（現在 '+Math.round(s.mood)+'），明天再玩。' };
 }
 function rest(s, now){
   now = now || new Date();
@@ -3945,8 +3961,10 @@ function cookRecipe(s, recipeId){
     return { ok:false, reason:'缺食材：'+itemName(+id)+' 差 '+(need[id]-bagCount(s,+id)) };
   for (const id in need) bagRemove(s,+id,need[id]);
   const satiety = recipeSatiety(recipeId); // 照食材飽食點折算（裁定2）
+  const moodBefore = Math.round(s.mood); /* T-152 料理心情寫實際值 */
   if (satiety > 0){ s.satiety = clamp(s.satiety + satiety, 0, 100);
     s.mood = clamp(s.mood + 5, 0, 100); }
+  const moodGain = Math.round(s.mood) - moodBefore;
   // 扎實料理小量回體力（滷肉飯/口糧大鍋煮/肉圓大餐/火雞肉飯大餐 +8，
   // 不取代休息 +30；T-055 起面板預覽同值。照正典先回體力再上增益）
   const staminaGain = recipeStaminaGain(recipeId);
@@ -3963,9 +3981,10 @@ function cookRecipe(s, recipeId){
   return { ok:true, msg:'煮了'+r.name+'，用掉食材：'
       +Object.keys(need).map(id=>itemName(+id)+' x'+need[id]).join('、')
       +'，飽食 +'+satiety
+      +(moodGain > 0 ? '，心情 +'+moodGain+'（'+moodBefore+'→'+Math.round(s.mood)+'）' : '')
       +(hpGain > 0 ? '，血量 +'+hpGain : '')
       +(staminaGain > 0 ? '，精神好一點' : ''),
-    satiety, staminaGain, hpGain, buff:r.buff,
+    satiety, staminaGain, hpGain, moodGain, moodBefore, mood:Math.round(s.mood), buff:r.buff,
     magnitude:r.magnitude, minutes:r.minutes };
 }
 function discoverRecipeRoll(s, rng, opts){ // DiscoverRecipeRoll：探索中、每日上限8、40%
@@ -4059,13 +4078,14 @@ function playCat(s, catId, itemId){ // T-056 用貓玩具陪玩：玩具可重�
     mood:Math.round(c.mood) };
   if (c.energy < 5) return { ok:false, result:'kTired', reason:'牠累了，先休息' };
   const fav = CAT_FAV_TOY[catId] === itemId;
-  const moodGain = Math.round((CAT_TOY_MOOD[itemId] || 10) * (fav ? 1.5 : 1));
-  c.mood = clamp(c.mood + moodGain, 0, 100);
+  const moodBefore = Math.round(c.mood); /* T-152 貓玩具回報實際增益（貼頂不高報） */
+  c.mood = clamp(c.mood + Math.round((CAT_TOY_MOOD[itemId] || 10) * (fav ? 1.5 : 1)), 0, 100);
+  const moodGain = Math.round(c.mood) - moodBefore;
   c.energy = clamp(c.energy - 5, 0, 100);
   c.satiety = clamp((Number(c.satiety) || 0) - 3, 0, 100);
   const def = DATA.cats[catIndex(catId)];
   logPush(ensureDayLog(s).cats, { name:def.charDef.name, kind:'play', toy:itemId, fav });
-  return { ok:true, result: fav ? 'kFavToy' : 'kPlayed', fav, moodGain,
+  return { ok:true, result: fav ? 'kFavToy' : 'kPlayed', fav, moodGain, moodBefore,
     mood:Math.round(c.mood), moodLabel:catMoodLabel(c.mood),
     msg: def.charDef.name + (fav ? '玩瘋了，這是牠的最愛。' : '玩得很起勁。') };
 }
@@ -4090,13 +4110,14 @@ function feedCat(s, catId, itemId){ // FeedCat：飽食上升（最愛×1.5）�
   bagRemove(s,itemId,1);
   const satietyGain = Math.round((CAT_FOOD_SATIETY[itemId] || 25) * (liked ? 1.5 : 1));
   c.satiety = clamp(c.satiety + satietyGain, 0, 100);
-  const moodGain = liked ? 10 : 6; // T-056 餵食心情（最愛 +10/一般 +6）
-  c.mood = clamp((c.mood == null ? 70 : Number(c.mood) || 0) + moodGain, 0, 100);
+  const moodBefore = Math.round(clamp(c.mood == null ? 70 : Number(c.mood) || 0, 0, 100)); /* T-152 餵貓回報實際增益 */
+  c.mood = clamp(moodBefore + (liked ? 10 : 6), 0, 100); // T-056 餵食心情（最愛 +10/一般 +6）
+  const moodGain = Math.round(c.mood) - moodBefore;
   c.hasteTier = liked ? 2 : 1;
   logPush(ensureDayLog(s).cats, { name:def.charDef.name, kind:'feed', liked });
   const reaction = def.reactions.find(r => r.kind === (liked ? 'kFeedLiked' : 'kFeedNormal'));
   return { ok:true, result: liked ? 'kLiked' : 'kNormal', liked,
-    satiety:Math.round(c.satiety), satietyGain, mood:Math.round(c.mood), moodGain,
+    satiety:Math.round(c.satiety), satietyGain, mood:Math.round(c.mood), moodGain, moodBefore,
     consumed:{ id:itemId, name:itemName(itemId), count:1 },
     msg: reaction ? reaction.reaction : '吃完了',
     shaoboLine: reaction ? reaction.shaobo_line : null,
@@ -4125,11 +4146,12 @@ function petCat(s, catId, part, rng){ // 摸貓反應（批八文案；part=head
   const qqBelly = catId === 'qq' && part === 'belly'; // T-115 QQ 肚子禁區
   const escaped = !qqBelly && (catId === 'dora' || catId === 'mina')
     && c.petToday >= CAT_PET_ESCAPE_AT; // T-115 摸太多掙脫（QQ 不掙脫）
-  const moodGain = qqBelly ? CAT_QQ_BELLY_MOOD : escaped ? 0
-    : part === 'belly' ? 1 : 4; // T-056 摸貓心情（肚子 +1/其他 +4）；掙脫那下不加心情
-  c.mood = clamp((c.mood == null ? 70 : Number(c.mood) || 0) + moodGain, 0, 100);
+  const moodBefore = Math.round(clamp(c.mood == null ? 70 : Number(c.mood) || 0, 0, 100)); /* T-152 摸貓回報實際增益 */
+  c.mood = clamp(moodBefore + (qqBelly ? CAT_QQ_BELLY_MOOD : escaped ? 0
+    : part === 'belly' ? 1 : 4), 0, 100); // T-056 摸貓心情（肚子 +1/其他 +4）；掙脫那下不加心情
+  const moodGain = Math.round(c.mood) - moodBefore;
   logPush(ensureDayLog(s).cats, { name:def.charDef.name, kind:'pet' });
-  return { ok:true, mood:Math.round(c.mood), moodGain, petToday:c.petToday,
+  return { ok:true, mood:Math.round(c.mood), moodGain, moodBefore, petToday:c.petToday,
     escaped, unhappy:qqBelly, effect: qqBelly ? 'claw' : escaped ? 'footprint' : '',
     msg: escaped ? '摸太多下，' + def.charDef.name + '扭身掙脫，腳掌在你身上留了個印子。'
       : reaction ? reaction.reaction : '',
@@ -5879,7 +5901,7 @@ function battleUseItem(s, itemId, rng){
   if ((d.cat === 'kMedical' || d.cat === 'kMedicine') && s.hp >= maxHp(s) && !s.injured)
     return { ok:false, reason:'沒傷沒病，不用藥（不消耗）' }; // T-136 藥不白費
   bagRemove(s,itemId,1);
-  let hpGain = 0;
+  let hpGain = 0, battleMoodGain = 0; /* T-152 */
   if (d.cat === 'kMedical' || d.cat === 'kMedicine'){ hpGain = Math.min(d.power, Math.max(0, maxHp(s) - s.hp)); // T-109 兩類同結算
     s.hp = Math.min(maxHp(s), s.hp + hpGain);
     if (d.aux === 1) s.injured = false; addAffection(s,'care',1);
@@ -5888,7 +5910,9 @@ function battleUseItem(s, itemId, rng){
       { id:itemId, name:d.name, fav:SHAOBO.fav_foods.includes(itemId) });
     s.satiety = clamp(s.satiety + d.power, 0, 100);
     const fav = SHAOBO.fav_foods.includes(itemId);
+    const moodBefore = Math.round(s.mood); /* T-152 戰鬥吃食物心情回報實際值 */
     s.mood = clamp(s.mood + 5 + (fav ? 5 : 0), 0, 100);
+    battleMoodGain = Math.round(s.mood) - moodBefore;
     if (d.aux > 0) s.stamina = clamp(s.stamina + d.aux, 0, maxStamina(s));
     hpGain = Math.min(foodHpGain(itemId), Math.max(0, maxHp(s) - s.hp)); // T-114 與在家同分級
     s.hp = Math.min(maxHp(s), s.hp + hpGain); } // 戰鬥吃食物不給好感（只有用藥）
@@ -5896,6 +5920,7 @@ function battleUseItem(s, itemId, rng){
   if (s.hp <= 0) return { ok:true, lose:true, taken:counter.taken, hpGain,
     usedName:d.name, usedCount:1, settlement:resolveBattleLose(s) };
   return { ok:true, taken:counter.taken, enemyHp:s.battle.hp, hp:s.hp, hpGain,
+    moodGain:battleMoodGain, mood:Math.round(s.mood), /* T-152 */
     usedName:d.name, usedCount:1 };
 }
 function battleFlee(s, rng, legacyEnemy){
@@ -9579,7 +9604,7 @@ function statFloaters(){
   if(prevStats&&started){
     const dots=$('dots').children;
     cur.forEach((c,i)=>{ const d=Math.round(c[1]-prevStats[i]);
-      if(Math.abs(d)>=2&&dots[i]){
+      if(Math.abs(d)>=(i===1?1:2)&&dots[i]){ /* T-152 心情+1也要看得到浮字 */
         floatText(dots[i],(d>0?'+':'')+d,d>0?'#a8e063':'#ff9a7a',15);
         dots[i].classList.remove('pulse'); void dots[i].offsetWidth;
         dots[i].classList.add('pulse'); } });
@@ -10088,6 +10113,8 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
   const can=E.canSleep(new Date()), resting=restingNow();
   const sleepWhy=resting?'休息中':s.sleeping?'已經睡著了':s.exploring?'回家才能睡覺':can?'':'還沒到睡覺時間';
   const playWhy=resting?'休息中':s.sleeping?'睡著了':s.exploring?'回家才能陪玩':'';
+  const playPct=E.moodGainPct(s,'playInteractToday'); /* T-152 選單預告下一場陪玩心情增益 */
+  const playNextGain=playPct>0?Math.max(1,Math.floor(15*playPct/100)):0;
   const restWhy=s.sleeping?'睡著了':s.exploring?'回家才能休息':'';
   const healMed=E.bagList(s).find(i=>i.cat==='medical'&&i.usable);
   const healWhy=resting?'休息中':s.sleeping?'睡著了':s.exploring?'回家才能治療'
@@ -10116,7 +10143,7 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
         !healWhy&&(s.injured||s.hp<E.maxHp(s)*0.6))
      +cell('house-clean','打掃','',cleanWhy,
         !cleanWhy&&s.house.cleanliness<=50)
-     +cell('play-open','玩耍','',playWhy)
+     +cell('play-open','玩耍',playNextGain>0?'接越多心情加越多，最高 +'+playNextGain:'今日增益用完',playWhy) /* T-152 */
      +cell('rest',resting?'取消休息':'休息',
         resting?restLeftText():'',resting?'':restWhy)
      +cell('sleep','睡覺','',sleepWhy))
@@ -12265,13 +12292,14 @@ function startCatchBall(){ // 丟接球：玩家拋出弧線→少波手邊，�
         msg.textContent='點一下，把球拋給少波！'; } }
     hud();
     if(game.done){ cancelAnimationFrame(raf);
-      const r=E.play(s); if(r.ok) track('pet_play',{play_type:'catch_ball',balls_thrown:game.thrown,
-        balls_caught:game.caught,balls_perfect:game.perfect,best_streak:game.bestStreak}); feedback('play');
+      const r=E.play(s, game.caught); if(r.ok){ track('pet_play' /* T-152 v2 依接球數分級 */,{play_type:'catch_ball',balls_thrown:game.thrown,
+        balls_caught:game.caught,balls_perfect:game.perfect,best_streak:game.bestStreak}); save(); } feedback('play'); /* T-152 結算即存檔 */
       openPanel('menu-result','陪玩結束', /* T-141 結果頁獨立 kind */'<p style="font-size:17px;line-height:1.75">'
         +'接住 <b>'+game.caught+' / '+game.thrown+'</b> 球（完美 '+game.perfect
         +'・最高連續 '+game.bestStreak+'）<br>'
-        +(r.ok?'少波很開心。<br>':'')
-        +esc(r.msg||r.reason||'')+'</p>'
+        +(r.ok&&r.gain>0?'少波很開心，心情 <b>+'+r.gain+'</b>（'+r.moodBefore+' → '+r.mood+'）。<br>'
+          :r.ok?'心情沒有再往上（現在 '+r.mood+'）。<br>':'') /* T-152 增益0不再說很開心、數字攤開 */
+        +esc(r.ok&&r.gain>0?'':(r.msg||r.reason||''))+'</p>'
         +'<button class="main-btn" data-act="card-ok-panel">好</button>');
       queueHomeAnim('play',{msg:game.caught>=6?'……接得不錯。下次再來。':'陪他丟了一會兒球。'});
       render(); return; }
@@ -12652,13 +12680,13 @@ function doPet(){
   feedback('pet',$('shaobo'));
   { const sh=$('shaobo'); sh.classList.remove('shy-pop'); void sh.offsetWidth;
     sh.classList.add('shy-pop'); setTimeout(()=>sh.classList.remove('shy-pop'),580); }
-  if(r.pct===0){ fxGlyph($('shaobo'),'夠了啦…','#cbbfa5',19,1250,78); }
-  else { fxBlush($('shaobo')); fxHearts($('shaobo'),r.pct>=100?6:3);
+  if(r.gain>0){ fxBlush($('shaobo')); fxHearts($('shaobo'),r.pct>=100?6:3); /* T-152 有實際增益才愛心 */
     sfx('heartbeat',false); }
+  else fxGlyph($('shaobo'),'夠了啦…','#cbbfa5',19,1250,78);
   shaoboTransientUntil=Date.now()+1500;
   playFrames($('shaobo'),[A('assets/shaobo/petted/f1.png'),A('assets/shaobo/petted/f2.png'),
     A('assets/shaobo/petted.png')],260,()=>setShaobo(shaoboStateImg()));
-  say(r.pct===0?r.msg:PET_LINES[Math.floor(Math.random()*PET_LINES.length)]);
+  say(r.gain>0?PET_LINES[Math.floor(Math.random()*PET_LINES.length)]+'（心情 +'+r.gain+'，現在 '+r.mood+'）':r.msg); /* T-152 */
   render();
 }
 $('shaobo').onclick=doPet;
@@ -12667,7 +12695,7 @@ function petHomeCat(el){ const id=el.dataset.cat; if(!id) return;
   feedback(r.ok?(r.effect?'deny':'pet'):'deny',el);
   if(r.ok&&r.effect){ fxCatMark(r.effect); sfx('meow'); } // T-115 掙脫腳印
   else if(r.ok){ catPop(el); sfx('purr'); fxHearts(el,4); }
-  if(r.ok){ if(!r.effect) el.src=catImg(id,'happy',0); say(r.msg||'貓瞇起眼睛'); }
+  if(r.ok){ if(!r.effect) el.src=catImg(id,'happy',0); say((r.msg||'貓瞇起眼睛')+'（心情 '+(r.moodGain>0?'+':'')+r.moodGain+'，現在 '+r.mood+'）'); } /* T-152 */
   else toast(r.reason);
   render(); }
 ['home-cat','home-cat2','home-cat3'].forEach(elId=>{
@@ -12981,12 +13009,13 @@ document.addEventListener('click',e=>{
         toast(r.msg+(r.consumed?'（用掉 '+r.consumed.name+' x'+r.consumed.count+'）':''));
         queueHomeAnim('catfeed',{catId:cid,
           line:(r.shaoboLine?r.shaoboLine+' ':'')+r.msg
+            +'（心情 '+(r.moodGain>0?'+':'')+r.moodGain+'，現在 '+r.mood+'）' /* T-152 */
             +(r.consumed?'（用掉 '+r.consumed.name+' x'+r.consumed.count+'）':'')}); }
       catFeedPanel(cid); /* 成功更新飽食/數量、失敗（done 已 toast 原因）也停本層 */
       render(); break; }
     case 'cat-pet': { const [cid,part]=arg.split(':');
       const r=E.petCat(s,cid,part,Math.random);
-      if(done(r,r.effect?'deny':'pet')){ say((r.shaoboLine?r.shaoboLine+' ':'')+(r.msg||''));
+      if(done(r,r.effect?'deny':'pet')){ say((r.shaoboLine?r.shaoboLine+' ':'')+(r.msg||'')+'（心情 '+(r.moodGain>0?'+':'')+r.moodGain+'，現在 '+r.mood+'）'); /* T-152 */
         refreshPanel(); // T-115 心情即時更新（QQ 肚子下降看得到）
         const th=document.querySelector('#panel-body img.thumb[data-cat="'+cid+'"]');
         if(r.effect){ fxCatMark(r.effect); sfx('meow'); toast(r.msg||''); }
@@ -12994,7 +13023,7 @@ document.addEventListener('click',e=>{
       render(); break; }
     case 'cat-play': { const [cid,iid]=arg.split(':');
       const r=E.playCat(s,cid,+iid);
-      if(done(r,'pet')){ say(r.msg+' 心情 '+r.mood+'（'+r.moodLabel+'）'); sfx('purr');
+      if(done(r,'pet')){ say(r.msg+' 心情 '+(r.moodGain>0?'+':'')+r.moodGain+'（'+r.moodBefore+' → '+r.mood+'，'+r.moodLabel+'）'); sfx('purr'); /* T-152 */
         const th=btn.closest('.row')&&btn.closest('.row').parentElement
           &&btn.closest('.row').parentElement.querySelector('img.thumb');
         catPop(th); fxHearts(th||btn,5); }
