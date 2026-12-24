@@ -2222,7 +2222,7 @@ function newState(now){
   now = now || new Date();
   const s = { v:SAVE_VERSION, savedAt: now.getTime(), day:1, dateKey: dateKey(now),
     satiety:80, mood:70, stamina:90, hp:SHAOBO.max_hp, level:1, exp:0,
-    todaySteps:0, totalSteps:0, exploreSpent:0, battleSpent:0, mileageM:0, routeRemainder:0,
+    todaySteps:0, totalSteps:0, exploreSpent:0, battleSpent:0, stepCarry:0, mileageM:0, routeRemainder:0, // T-163 stepCarry=跨日保留步數（健康對帳基準）
     affection:0, affectionToday:{care:0,together:0,event:0,bedtime:0}, affectionTotalToday:0,
     partnerConfirmed:false, blessCount:0, injured:false, exhausted:false, weakened:false,
     bag:{5:2,1:2,3:2,10:3,20:1}, carried:{}, cats:defaultCats(), // 開局種子照實機
@@ -2684,11 +2684,15 @@ function migrate(raw, now){
     for (const k of Object.keys(s.affectionToday))
       if (typeof s.affectionToday[k] === 'number')
         s.affectionToday[k] = clamp(s.affectionToday[k], 0, AFFECTION_CAPS[k] || 99);
-    ['todaySteps','totalSteps','exploreSpent','battleSpent','mileageM','noise',
+    ['todaySteps','totalSteps','exploreSpent','battleSpent','stepCarry','mileageM','noise', // T-163
      'bestDepth','blessCount','catGapCells','moodInteractToday','petCountToday','playInteractToday', /* T-152 */
      'homeEventToday','recipeRollCount','companionBuffCdMin','restHpToday',
      'restLastHpGain','restLastStaminaGain'].forEach(k => {
        s[k] = Math.max(0, Math.floor(s[k])); });
+    // T-163 舊檔無 stepCarry 補 0 不歸零不懲罰；carry/已扣帳不得超過池（avail 不為負）
+    s.stepCarry = Math.min(s.stepCarry, s.todaySteps);
+    s.exploreSpent = Math.min(s.exploreSpent, s.todaySteps);
+    s.battleSpent = Math.min(s.battleSpent, s.todaySteps);
     s.depth = Math.max(0, Math.floor(s.depth));
     s.exploreRemainder = ci(s.exploreRemainder, 0, 99);
     s.routeRemainder = ci(s.routeRemainder, 0, 9);
@@ -2890,7 +2894,8 @@ function ensureExploreBase(s){ // 里程碑基準遷移：舊存檔以 todayStep
   return s.exploreStepBase; }
 function exploreProgress(s){ ensureExploreBase(s);
   return Math.max(0, s.todaySteps - s.exploreStepBase); } // 自出門/上次前進起的新步數
-function exploreAvail(s){ return Math.max(0, (s.todaySteps||0) - (s.exploreSpent||0)); } // T-034 探索池=今日步數-探索已扣，出門前存量可用（攻擊池分開）
+const STEP_POOL_CAP = 30000; // T-163 步數池上限（與健康匯入日上限一致，不無限囤）
+function exploreAvail(s){ return Math.max(0, (s.todaySteps||0) - (s.exploreSpent||0)); } // T-034/T-163 探索池=可用步數池-探索已扣，睡覺結算才歸零（攻擊池分開）
 function battleAvail(s){ return Math.max(0, s.todaySteps - s.battleSpent); }
 function cellCost(s){ // CurrentExploreCellCost：體力<=20→100、飽食<=25→75、料理折扣封頂30%最低20
   let cost = 50;
@@ -3222,8 +3227,11 @@ function noteDate(s, now){ // 真實日期向前跳才歸零，倒退不歸零�
   const k = dateKey(now);
   if (k <= s.dateKey){ if (k < s.dateKey) s.dateKey = k; return false; }
   const prev = s.dateKey; s.dateKey = k;
-  s.todaySteps = 0; s.exploreSpent = 0; s.battleSpent = 0; s.exploreStepBase = 0;
-  s.today = { steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 };
+  // T-163 方案A：步數雙子帳戶不午夜歸零，改睡覺結算才歸零；沒睡跨日保留池與
+  // 已扣帳（exploreSpent/battleSpent/exploreStepBase 不動），stepCarry 記保留量
+  // 供健康對帳只算今天新步。today.steps 與池一致保留合併，其他今日計數照舊重置。
+  s.stepCarry = Math.max(0, Math.floor(Number(s.todaySteps) || 0));
+  s.today = { steps:s.stepCarry, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 };
   resetDailyCapsOnce(s, true, prev);
   s.quests.forEach(q => { if (!q.completed) q.progress = 0; });
   s.searchDayKey = k; s.searchByDepth = {}; s.spotCells = {}; s.spotCellKey = -1;
@@ -3256,11 +3264,13 @@ function tick(s, now){
   now = now || new Date();
   noteDate(s, now);
   // 健康匯入 pending：匯入當下存檔還停在昨天（換日未結算）時先掛著，
-  // noteDate 真換日歸零後在這裡只補差額入帳，不重複計、不被歸零吃掉。
+  // noteDate 真換日後在這裡只補差額入帳（T-163 扣 stepCarry 保留池與 extra
+  // 補昨天量，只算今天新入帳），不重複計、不被保留池吃掉。
   if (s.healthImport && s.healthImport.pending){
     if (s.healthImport.dateKey === s.dateKey){
       s.healthImport.pending = false;
-      const diff = (s.healthImport.steps || 0) - (s.todaySteps || 0);
+      const diff = (s.healthImport.steps || 0) - Math.max(0,
+        (s.todaySteps || 0) - (s.stepCarry || 0) - (s.healthImport.extra || 0)); // T-163
       if (diff > 0) feedSteps(s, diff);
     } else if (s.healthImport.dateKey < s.dateKey) s.healthImport.pending = false;
   }
@@ -3348,7 +3358,10 @@ function tickMinutes(s, minutes, now){
 function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程、節點抵達、走路消耗
   if (n <= 0) return 0;
   const before = cityIndex(s); /* T-067 急修：before 未定義 */
-  s.todaySteps += n; s.totalSteps += n; s.today.steps += n;
+  // T-163 池上限 30000 只截池（today.steps 與池一致）；totalSteps/里程/任務/
+  // dayLog/縣統計照全額 n 入帳。舊檔池已超上限不倒扣，只是池不再增加。
+  const poolAdd = Math.max(0, Math.min(n, STEP_POOL_CAP - (s.todaySteps || 0)));
+  s.todaySteps = (s.todaySteps || 0) + poolAdd; s.totalSteps += n; s.today.steps += poolAdd;
   ensureDayLog(s).steps += n;
   countyStatAdd(s, 'steps', n, before); // T-132 步數計入帳當下所在縣
   questOnSteps(s, n); checkQuestClaims(s);
@@ -6527,6 +6540,7 @@ function nightSettlement(s, now, rng){
   s.weather.tempBand = temperatureFor(s.day, s.weather.type);
   if (s.weather.type === 4){ s.weather.typhoonSeen = true; s.weather.lastTyphoonDay = s.day; }
   s.todaySteps = 0; s.exploreSpent = 0; s.battleSpent = 0; s.exploreStepBase = 0;
+  s.stepCarry = 0; // T-163 步數結算時機＝睡覺結算，保留量一併清掉換新一天
   s.today = { steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 };
   s.searchDayNum = s.day; s.searchByDepth = {}; s.spotCells = {}; s.spotCellKey = -1; s.spots = [];
   generateQuestsForDay(s, s.day);
@@ -7332,7 +7346,7 @@ const PetEngine = {
   SPOT_ZONES, SPOT_GENERIC, SPOT_ROUTE_LOCAL, spotDef, makeSpots, CAR_COLORS, CAR_DECOS,
   newState, migrate, tick, noteDate, dateKey,
   maxHp, maxStamina, cityIndex, mileageNode, routeInfo, mapInfo, routeGateInfo,
-  departCounty, stayCounty, setAutoDepart, visitCounty, exploreAvail, battleAvail,
+  departCounty, stayCounty, setAutoDepart, visitCounty, exploreAvail, battleAvail, STEP_POOL_CAP, // T-163
   cellCost, foodStock, readyFoodStock, foodWeight, foodLootWeight,
   foodProductionFactor, lootBonus, lootNeedWeight, rescueLoot, bagHasMedicine, pendingBlockReason, BLOCK_REASON_TEXT,
   addAffection, affectionStage, moodGainPct, noteConversation,
@@ -7437,14 +7451,14 @@ function importHealthSteps(state, params, now, feedSteps){
     // 存檔日期還沒換日結算：掛 pending，等 tick 歸零後補差額（見檔頭）
     state.healthImport.pending = true;
     return { ok:true, added:0, imported, capped, pending:true,
-      msg:'已收到健康步數 '+imported+' 步，明天會補上，不會重複計算。' };
+      msg:'已收到健康步數 '+imported+' 步，換日後會補上，不會重複計算。' }; // T-163
   }
   state.healthImport.pending = false;
   // 補昨天（step-sync）加進今天的步數不算今天走的，對帳時扣掉；睡覺結算後用總步數差（同 step-sync）
   const hiX = state.healthImport; hiX.extra = Math.max(0, Number(hiX.extra) || 0);
   const base = (global.StepSync && global.StepSync.countedToday)
     ? global.StepSync.countedToday(state, Object.assign({}, hiX, { steps:prevHiSteps }), today)
-    : Math.max(0, (state.todaySteps || 0) - hiX.extra);
+    : Math.max(0, (state.todaySteps || 0) - hiX.extra - (state.stepCarry || 0)); // T-163 扣跨日保留池
   const target = Math.max(base, imported);
   const added = target - base;
   if (added > 0 && typeof feedSteps === 'function') feedSteps(state, added);
@@ -7522,7 +7536,9 @@ function hiOf(state, today){
 // 換日前呼叫（每次 tick 之前）：記下昨天遊戲自己算到幾步，給「補昨天」用
 function countedToday(state, hi, today){ // 今天遊戲已算的步數（睡覺結算會把 todaySteps 歸零，改用總步數差）
   // 也不會少於今天已經對帳過的健康步數（hi.steps，只在同一天有效）
-  const byToday = Math.max(0, (state.todaySteps || 0) - hi.extra,
+  // T-163 byToday 扣 stepCarry 跨日保留池，只算今天新入帳；下方 total-dayStart
+  // 差值記的是午夜總量、本來就只有今天新入帳，不再扣 carry（扣了會少算）。
+  const byToday = Math.max(0, (state.todaySteps || 0) - hi.extra - (state.stepCarry || 0),
     hi.dateKey === today ? (Number(hi.steps) || 0) : 0);
   const ds = hi.dayStart;
   if (!ds || ds.dateKey !== today || !isFinite(Number(ds.total))) return byToday;
@@ -7538,7 +7554,8 @@ function noteDayEnd(state, now){ // 每次畫面更新前呼叫：記下每天�
   if (k === state.dateKey){
     // 舊存檔第一次更新：今天還沒睡覺結算過，才能用「總步數－今日步數」推回今天開始時
     if (!(hi.dayStart && hi.dayStart.dateKey === k) && !state.sleeping && !state.sleepSettled)
-      hi.dayStart = { dateKey:k, total:Math.max(0, total - (state.todaySteps || 0)) };
+      hi.dayStart = { dateKey:k, total:Math.max(0, total
+        - Math.max(0, (state.todaySteps || 0) - (state.stepCarry || 0))) }; // T-163 扣保留池推回午夜總量
     return false;
   }
   const extra = hi.dateKey === state.dateKey ? (Number(hi.extra) || 0) : 0;
@@ -7671,7 +7688,7 @@ const STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment','stepCarry']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位；T-163 跨日保留步數
 const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
 // 解析前先掃括號深度（跳過字串內容）：超深直接拒，不讓 JSON.parse 爆堆疊。
 function jsonDepthOk(text, maxDepth){
@@ -8448,7 +8465,7 @@ const CLOUD_STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment','stepCarry']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位；T-163 跨日保留步數
 const MAX_SANITIZE_DEPTH = 32;
 // 2026-12-19 雲端同步修正：Firestore 不收「陣列裡的陣列」（如 checkin.days 8×5），
 // 整份存檔會被拒。上雲時把「陣列裡的陣列」改存成 {"0":…,"1":…,_arr:長度} 的表，
@@ -10193,7 +10210,7 @@ function renderNow(){
   syncHouseBg(night); /* T-009：安全屋主畫面背景＝精緻圖（依等級/裝飾），不再用城市場景圖 */
   $('rain-overlay').style.display=w.isRain?'block':'none';
   const src=stepSource();
-  $('steps-line').textContent='今日 '+s.todaySteps+' 步'
+  $('steps-line').textContent='可用步數 '+s.todaySteps+' 步（睡覺結算才歸零）' // T-163
     +(s.todaySteps>=8000?'・豐盛日！':s.todaySteps>=6000?'・滿足的一天':'')
     +(src?'・'+src+'計步':'・計步未開啟');
   if(Date.now()>shaoboTransientUntil&&!shaoboAnim) setShaobo(shaoboStateImg());
@@ -10265,7 +10282,7 @@ function renderNow(){
   if(s.sleeping&&started) syncSleepScene();
   if(s.sleeping){ const wg=E.canWake(s,new Date());
     setGrey($('btn-wake'),'喚醒少波',wg.ok?'':wg.reason); }
-  if(walkMode) $('walk-steps').textContent='今日 '+s.todaySteps+' 步';
+  if(walkMode) $('walk-steps').textContent='可用步數 '+s.todaySteps+' 步（睡覺結算才歸零）'; // T-163
   renderMotion();
   if(s.restJustDone){ s.restJustDone=false; track('pet_rest',{result:'completed'}); // T-124① tick完成也要送
     feedback('wake'); say(E.restDoneText(s),'happy'); }
@@ -10427,7 +10444,7 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
     '<h3 class="menu-group">你的紀錄</h3>'
    +row('一起走過的日子','第 '+s.day+' 天')
    +row('累計步數',String(s.totalSteps||0)+' 步')
-   +row('今天步數',String(s.todaySteps||0)+' 步')
+   +row('可用步數（睡覺結算才歸零）',String(s.todaySteps||0)+' 步') // T-163
    +row('最深探索','深度 '+(s.bestDepth||0))
    +row('目前所在',E.routeInfo(s).county)
    +row('少波等級','Lv'+s.level)
@@ -10790,7 +10807,7 @@ function statusPanel(){
      return '<div class="row"><div class="grow"><b>裝備</b><br><span class="note">'
        +(worn||'身上沒裝裝備')+'<br>攻擊 +'+v.atk+'・受傷 -'+v.armorPct+'%・探索 -'+v.stepDiscount+' 步/格</span></div></div>'; })()
    +'<div class="row"><div class="grow"><b>好感</b><br><span class="note">'+E.AFFECTION_STAGES[stage]+'</span></div></div>'
-   +'<div class="row"><div class="grow"><b>步數</b><br><span class="note">今日 '+s.todaySteps+' 步・總計 '+s.totalSteps+' 步</span></div></div>'
+   +'<div class="row"><div class="grow"><b>步數</b><br><span class="note">可用步數 '+s.todaySteps+' 步（睡覺結算才歸零）・總計 '+s.totalSteps+' 步</span></div></div>'
    +'<div class="row"><div class="grow"><b>南下里程</b><br><span class="note">'+E.routeInfo(s).county+'・已走 '
    +(s.mileageM/1000).toFixed(1)+' km'+(E.routeInfo(s).nextCounty?'':'・已到終點')+'</span></div></div>'
    +'<div class="row"><div class="grow"><b>天氣</b><br><span class="note">'+E.weatherInfo(s).name+'・'
