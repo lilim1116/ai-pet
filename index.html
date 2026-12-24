@@ -2216,7 +2216,7 @@ function generateDiary(s, now, rng){
 
 // ---------- 狀態 ----------
 function defaultCats(){ const o = {}; CAT_IDS.forEach(id => {
-  o[id] = { joined:false, stage:0, trust:0, hasteTier:0, satiety:70, mood:70, energy:100, petToday:0, petDayKey:'', // T-115 同日摸摸計數（掙脫門檻）
+  o[id] = { joined:false, stage:0, trust:0, hasteTier:0, satiety:70, mood:70, energy:100, energyRecFrac:0, petToday:0, petDayKey:'', // T-115 同日摸摸計數（掙脫門檻）；T-165 energyRecFrac=逐貓體力回復累積
     hp: DATA.companions.find(c=>c.id===id).max_hp }; }); return o; }
 function newState(now){
   now = now || new Date();
@@ -2726,6 +2726,14 @@ function migrate(raw, now){
       c.satiety = clamp(c.satiety == null ? (c.hasteTier >= 2 ? 100 : c.hasteTier >= 1 ? 80 : 60) : Number(c.satiety) || 0, 0, 100);
       c.mood = clamp(c.mood == null ? 70 : Number(c.mood) || 0, 0, 100); // T-056 貓心情 migrate
       c.energy = clamp(Number(c.energy) || 0, 0, 100);
+      // T-165 逐貓體力回復累積 migrate：舊檔無 energyRecFrac 時，用舊共用
+      // companionRecAcc.e（0..7 分）換算每隻起始進度（e/8）；已有欄位照值
+      // 夾回 [0,1)，壞值（NaN/字串）退回種子。tick 後 e 歸零退役不重種。
+      { const rawCat = (src.cats && typeof src.cats === 'object') ? src.cats[id] : null;
+        const seed = clamp((Number(s.companionRecAcc.e) || 0) / 8, 0, 0.875);
+        const frac = rawCat && rawCat.energyRecFrac != null
+          ? Number(rawCat.energyRecFrac) : NaN;
+        c.energyRecFrac = isFinite(frac) ? clamp(frac, 0, 0.999999) : seed; }
       c.petToday = ci(Number(c.petToday) || 0, 0, 999); // T-115
       if (typeof c.petDayKey !== 'string') c.petDayKey = '';
       c.hp = clamp(Number(c.hp) || 0, 0, cap);
@@ -2771,6 +2779,16 @@ function migrate(raw, now){
       d.minutesLeft = Math.max(0, Math.ceil((d.until - now.getTime()) / 60000));
     else if (d.minutesLeft > 0)
       d.until = now.getTime() + d.minutesLeft * 60000;
+    // T-165 出發快照欄位清理：有值夾回合法範圍；舊槽無快照不 fabricate，
+    // 結算照舊口徑（happyBonus 看結算心情、品質不打折）並在報告揭露。
+    if (d.happyBonus != null) d.happyBonus = d.happyBonus ? 1 : 0;
+    if (d.qualityScale != null) d.qualityScale = clamp(Number(d.qualityScale) || 1, 0.5, 1);
+    if (d.satietyLootPen != null) d.satietyLootPen = d.satietyLootPen ? 1 : 0;
+    for (const k of ['satietyAtStart','moodAtStart','energyAtStart'])
+      if (d[k] != null) d[k] = clamp(Number(d[k]) || 0, 0, 100);
+    for (const k of ['satietyTier','moodTier','energyTier'])
+      if (d[k] != null && typeof d[k] !== 'string') delete d[k];
+    if (d.hasteApplied != null) d.hasteApplied = !!d.hasteApplied;
   }
   reportQueue(s); // T-143 舊單份報告轉佇列
   // T-135 已看集合：無欄位（舊存檔/舊雲端）＝首次基準不誤報整包新；
@@ -3332,14 +3350,24 @@ function tickMinutes(s, minutes, now){
   if (s.companionBuffCdMin > 0) s.companionBuffCdMin -= minutes;
   for (const d of dispatchSlots(s).slice()){ d.minutesLeft -= minutes; // T-143 多槽倒數
     if (d.minutesLeft <= 0) finishDispatch(s, Math.random, d.catId); }
-  s.companionRecAcc.e += minutes; s.companionRecAcc.h += minutes;
-  const eGain = Math.floor(s.companionRecAcc.e / 8), hGain = Math.floor(s.companionRecAcc.h / 10);
-  s.companionRecAcc.e %= 8; s.companionRecAcc.h %= 10;
-  if (eGain > 0 || hGain > 0) for (const id of CAT_IDS){
-    if (isDispatched(s, id)) continue; // T-143 派遣中的貓不回復
-    const c = s.cats[id], cap = DATA.companions.find(x=>x.id===id).max_hp;
-    c.energy = Math.min(100, c.energy + eGain);
-    c.hp = Math.min(cap, c.hp + hGain);
+  // T-165 體力回復逐貓兩檔：飽食<20 或心情<=10 減半（+1/16分）；飽食>=70 且
+  // 心情>=55 加快（+1/6分）；其餘 +1/8分。逐貓 energyRecFrac 累積進度比例，
+  // 換檔不吃掉已等時間；派遣中不回復也不累積。HP 回復不動（共用 +1/10分）。
+  // companionRecAcc.e 舊共用累加器已由 migrate 換算進逐貓 frac，此處歸零退役。
+  s.companionRecAcc.e = 0; s.companionRecAcc.h += minutes;
+  const hGain = Math.floor(s.companionRecAcc.h / 10);
+  s.companionRecAcc.h %= 10;
+  for (const id of CAT_IDS){
+    if (isDispatched(s, id)) continue; // T-143/T-165 派遣中的貓不回復
+    const c = s.cats[id]; if (!c) continue;
+    const cap = DATA.companions.find(x=>x.id===id).max_hp;
+    const period = catEnergyRecPeriod(c.satiety, c.mood);
+    let frac = Number(c.energyRecFrac); if (!isFinite(frac)) frac = 0;
+    frac += minutes / period;
+    const eGain = Math.floor(frac + 1e-9); // epsilon 防 1/6 累加浮點差 1 分鐘
+    c.energyRecFrac = Math.max(0, frac - eGain);
+    if (eGain > 0) c.energy = Math.min(100, (Number(c.energy) || 0) + eGain);
+    if (hGain > 0) c.hp = Math.min(cap, c.hp + hGain);
   }
   // 貓夥伴飽食衰減（T-048，兩端同規格）：清醒 6/小時、少波睡眠中 2/小時；
   // 派遣外出照常衰減。離線時間經 tick 的 seconds 累入 minuteAcc 一併結算。
@@ -4253,8 +4281,46 @@ function reportQueue(s){ if (Array.isArray(s.dispatchReport)) return s.dispatchR
 function dispatchSlotOf(s, catId){ return dispatchSlots(s).find(d => d.catId === catId) || null; }
 function isDispatched(s, catId){ return !!dispatchSlotOf(s, catId); }
 function dispatchCostFor(s){ return dispatchSlots(s).length >= 1 ? 45 : 35; } // 第二隻起 +10
-function dispatchLootRange(comp, order){ const pen = order >= 2 ? 1 : 0; // 第二隻起件數-1
+// T-165 三貓飽食/心情/體力 A 案：飽食管門檻+件數、心情管品質（>=80 多帶1件
+// 改出發快照）、體力管時長；修正全出發快照、面板事前預覽、報告事後對帳。
+function catSatietyTier(v){ const x = Number(v) || 0;
+  return x < 20 ? 'starving' : x < 40 ? 'hungry' : 'normal'; } // <20不能派/20-39少帶1件/>=40正常
+function catMoodTier(v){ const x = v == null ? 70 : Number(v) || 0;
+  return x <= 10 ? 'down' : x < 30 ? 'low' : x >= 80 ? 'happy' : 'normal'; } // <=10不能派/11-29品質x0.5/>=80多帶1件
+function catEnergyTier(v){ return (Number(v) || 0) >= 75 ? 'fresh' : 'normal'; } // >=75時長x0.85
+function catEnergyRecPeriod(satiety, mood){ // T-165 體力回復分鐘/點（只動體力，HP照舊）
+  const sat = Number(satiety) || 0, mo = mood == null ? 70 : Number(mood) || 0;
+  if (sat < 20 || mo <= 10) return 16;
+  if (sat >= 70 && mo >= 55) return 6;
+  return 8; }
+function dispatchLootRange(comp, order, satietyPen){ // T-143 第二隻起-1；T-165 飽食20-39再-1（下限1）
+  const pen = (order >= 2 ? 1 : 0) + (satietyPen ? 1 : 0);
   return { min:Math.max(1, comp.loot_min - pen), max:Math.max(1, comp.loot_max - pen) }; }
+function dispatchPreview(st, comp, order){ // T-165 出發當下修正（catList預覽/dispatchCat快照共用同源）
+  const satiety = clamp(Number(st.satiety) || 0, 0, 100);
+  const mood = clamp(st.mood == null ? 70 : Number(st.mood) || 0, 0, 100);
+  const energy = clamp(Number(st.energy) || 0, 0, 100);
+  const satietyTier = catSatietyTier(satiety), moodTier = catMoodTier(mood);
+  const energyTier = catEnergyTier(energy);
+  const satietyLootPen = satietyTier === 'hungry' ? 1 : 0;
+  const happyBonus = moodTier === 'happy' ? 1 : 0;
+  const qualityScale = moodTier === 'low' ? 0.5 : 1;
+  const hasteTier = clamp(Math.floor(Number(st.hasteTier) || 0), 0, 2);
+  const hasteApplied = hasteTier > 0 && satiety >= 40; // T-165 餓著加速不生效也不消耗
+  const baseMinutes = hasteApplied ? (hasteTier >= 2 ? 30 : 60) : 120;
+  const minutes = energyTier === 'fresh' ? Math.round(baseMinutes * 0.85) : baseMinutes;
+  const lootR = dispatchLootRange(comp, order, satietyLootPen);
+  const notes = [];
+  if (order >= 2) notes.push('少 1 件、在地材料較少');
+  if (satietyLootPen) notes.push('有點餓，少帶 1 件');
+  if (qualityScale < 1) notes.push('心情低，好東西較少');
+  if (happyBonus) notes.push('心情好，多帶 1 件');
+  if (hasteApplied) notes.push('餵食加速生效');
+  else if (hasteTier > 0 && satietyTier === 'hungry') notes.push('餓著，加速沒生效（保留）');
+  if (energyTier === 'fresh') notes.push('精神好，快一點');
+  return { satiety, mood, energy, satietyTier, moodTier, energyTier,
+    satietyLootPen, happyBonus, qualityScale, hasteTier, hasteApplied,
+    baseMinutes, minutes, lootMin:lootR.min, lootMax:lootR.max, notes }; }
 function catDispatchedMask(s){ let m = 0;
   for (const d of dispatchSlots(s)){ const i = catIndex(d.catId); if (i >= 0) m |= (1<<i); }
   return m; }
@@ -4265,7 +4331,8 @@ function catList(s, now){
     const slot = dispatchSlotOf(s, c.id);
     const away = !!slot;
     const comp = DATA.companions.find(x=>x.id===c.id);
-    const lootR = dispatchLootRange(comp, nextOrder);
+    const prev = dispatchPreview(st, comp, nextOrder); // T-165 事前預覽（與出發快照同源）
+    const lootR = { min:prev.lootMin, max:prev.lootMax };
     return { id:c.id, index:c.index, name:c.charDef.name, joined:st.joined, stage:st.stage,
       trust:st.trust, hasteTier:st.hasteTier, satiety:Math.round(clamp(Number(st.satiety) || 0, 0, 100)),
       mood:Math.round(clamp(st.mood == null ? 70 : Number(st.mood) || 0, 0, 100)),
@@ -4278,12 +4345,19 @@ function catList(s, now){
       dispatchOrder: away ? (slot.order || 1) : nextOrder, // T-143 在外是第幾隻/現在派是第幾隻
       dispatchCost: away ? (slot.energyCost || 35) : nextCost,
       dispatchLootMin: lootR.min, dispatchLootMax: lootR.max,
+      dispatchMinutes: away ? slot.minutesLeft : prev.minutes, // T-165 預覽時長（haste/精神好已算）
+      dispatchNotes: away ? '' : prev.notes.join('；'), // T-165 修正說明（事前預覽）
+      dispatchHappyBonus: prev.happyBonus, dispatchQualityScale: prev.qualityScale,
+      satietyTier: prev.satietyTier, moodTier: prev.moodTier, energyTier: prev.energyTier,
+      hasteApplied: prev.hasteApplied, satietyLootPen: prev.satietyLootPen,
       dispatchOutCount: outCount,
       canDispatch: st.joined && !away && !s.exploring && !isResting(s) &&
+        prev.satiety >= 20 && // T-165 飽食<20不能派遣
         (st.mood == null || st.mood > 10) &&
         st.energy >= nextCost && st.hp * 2 >= comp.max_hp,
       dispatchReason: !st.joined ? '還沒入隊' : isResting(s) ? '休息中' : away ? '派遣中'
         : s.exploring ? '回家才能派遣'
+        : prev.satiety < 20 ? '太餓了，先餵牠（飽食 ' + Math.floor(prev.satiety) + '／20）' // T-165
         : (st.mood != null && st.mood <= 10) ? '心情低落，先陪牠玩或餵牠'
         : st.energy < nextCost ? '體力不足（這趟要 ' + nextCost + '）'
         : st.hp * 2 < DATA.companions.find(x=>x.id===c.id).max_hp ? 'HP 太低，先休息' : '' };
@@ -4404,7 +4478,7 @@ function catHomeLine(s, catId, rng, now){ // 在家貓台詞（條件：雨/晴�
   const pool = def.homeLines.filter(l => l.condValue === 0 || (cond & l.condValue));
   return pool.length ? pick(rng, pool).text : null;
 }
-function dispatchCat(s, catId, now){ // T-143 多貓派遣：第一隻體力-35照舊，第二隻起-45（120分/加速60/30不變）
+function dispatchCat(s, catId, now){ // T-143 多貓派遣（體力-35/第二隻起-45）；T-165 出發快照定時長/件數/品質，haste 飽食>=40才消耗
   now = now || new Date();
   const rb = restBlock(s, now); if (rb) return rb;
   const info = catList(s, now).find(c => c.id === catId);
@@ -4412,19 +4486,29 @@ function dispatchCat(s, catId, now){ // T-143 多貓派遣：第一隻體力-35�
   if (!info.canDispatch) return { ok:false, reason:info.dispatchReason };
   const c = s.cats[catId];
   const order = info.dispatchOrder, cost = info.dispatchCost;
+  const comp = DATA.companions.find(x=>x.id===catId);
+  const prev = dispatchPreview(c, comp, order); // T-165 出發快照（扣體力前判定三指標）
   c.energy -= cost;
-  let minutes = 120;
-  if (c.hasteTier > 0){ minutes = c.hasteTier >= 2 ? 30 : 60; c.hasteTier = 0; }
+  const minutes = prev.minutes;
+  if (prev.hasteApplied) c.hasteTier = 0; // T-165 飽食>=40才消耗；餓著保留不吃掉
   dispatchSlots(s).push({ catId, minutesLeft:minutes, totalMinutes:minutes,
-    until: now.getTime() + minutes * 60000, order, energyCost:cost });
+    until: now.getTime() + minutes * 60000, order, energyCost:cost,
+    satietyTier:prev.satietyTier, moodTier:prev.moodTier, energyTier:prev.energyTier,
+    happyBonus:prev.happyBonus, qualityScale:prev.qualityScale,
+    satietyLootPen:prev.satietyLootPen, hasteApplied:prev.hasteApplied,
+    satietyAtStart:Math.round(prev.satiety), moodAtStart:Math.round(prev.mood),
+    energyAtStart:Math.round(prev.energy) }); // T-165 快照存槽，結算/報告對帳
   logPush(ensureDayLog(s).cats, { name:info.name, kind:'dispatch' });
-  const lootTxt = info.dispatchLootMin + '–' + info.dispatchLootMax + ' 件';
+  const lootTxt = (prev.lootMin + prev.happyBonus) + '–' + (prev.lootMax + prev.happyBonus) + ' 件';
+  const noteTxt = prev.notes.length ? '（' + prev.notes.join('；') + '）' : '';
   const msg = order >= 2
     ? info.name + ' 也出發了（第 ' + order + ' 隻一起出門）。分頭找比較累：體力 -' + cost
-      + '（多花 10），帶回少 1 件（' + lootTxt + '），在地材料也比較難找。約 ' + minutes + ' 分鐘回來。'
-    : info.name + ' 出發探索了。體力 -' + cost + '，約 ' + minutes + ' 分鐘回來，帶回 ' + lootTxt + '。';
+      + '（多花 10），約 ' + minutes + ' 分鐘回來，帶回 ' + lootTxt + noteTxt + '。'
+    : info.name + ' 出發探索了。體力 -' + cost + '，約 ' + minutes + ' 分鐘回來，帶回 ' + lootTxt + noteTxt + '。';
   return { ok:true, msg, minutes, order, energyCost:cost,
-    lootMin:info.dispatchLootMin, lootMax:info.dispatchLootMax };
+    lootMin:prev.lootMin, lootMax:prev.lootMax, happyBonus:prev.happyBonus,
+    qualityScale:prev.qualityScale, satietyTier:prev.satietyTier,
+    moodTier:prev.moodTier, energyTier:prev.energyTier, hasteApplied:prev.hasteApplied };
 }
 function dispatchStatus(s, now){ now = now || new Date();
   const slots = dispatchSlots(s);
@@ -4443,13 +4527,18 @@ function finishDispatch(s, rng, catId){ // T-143 逐隻結算：第一隻2-4件�
   const order = slot.order || 1, energyCost = slot.energyCost || 35;
   const comp = DATA.companions.find(x=>x.id===slot.catId);
   const catSt = s.cats[slot.catId];
-  const happyBonus = catSt && catSt.mood >= 80 ? 1 : 0; // T-056 開心派遣多帶 1 件（多貓照算）
-  const lootR = dispatchLootRange(comp, order);
+  // T-165 結算只認出發快照；舊槽無快照照舊口徑（happyBonus看結算心情、品質不打折、件數不扣飽食）
+  const hasSnap = slot.happyBonus != null || slot.satietyTier != null;
+  const happyBonus = hasSnap ? (slot.happyBonus ? 1 : 0)
+    : (catSt && catSt.mood >= 80 ? 1 : 0); // T-056 開心多帶1件（T-165改出發快照）
+  const satietyLootPen = hasSnap && slot.satietyLootPen ? 1 : 0;
+  const qualityScale = hasSnap ? clamp(Number(slot.qualityScale) || 1, 0.5, 1) : 1;
+  const lootR = dispatchLootRange(comp, order, satietyLootPen);
   const total = range(rng, lootR.min, lootR.max) + happyBonus;
-  const localMatScale = order >= 2 ? 0.5 : 1; // T-143 第二隻起在地材料機率減半
+  const localMatScale = order >= 2 ? 0.5 : 1; // T-143 第二隻起在地材料減半（與品質倍率疊乘）
   const items = {};
   for (let n = 0; n < total; n++){
-    const got = rollLoot(s, 4, rng, 1.0, localMatScale);
+    const got = rollLoot(s, 4, rng, 1.0, localMatScale, qualityScale); // T-165 心情11-29特殊預擲x0.5
     if (!got.id) continue;
     bagAdd(s, got.id, got.count);
     items[got.id] = (items[got.id]||0) + got.count;
@@ -4466,6 +4555,12 @@ function finishDispatch(s, rng, catId){ // T-143 逐隻結算：第一隻2-4件�
       name:itemName(+id), count:items[id] })), startled, hurt:false, story,
     order, energyCost, lootMin:lootR.min, lootMax:lootR.max, happyBonus,
     totalRolled:total, localMatHalved:order >= 2, moodDelta,
+    satietyLootPen, qualityScale, legacySnapshot:!hasSnap, // T-165 報告對帳
+    satietyTier:slot.satietyTier || null, moodTier:slot.moodTier || null,
+    energyTier:slot.energyTier || null, hasteApplied:!!slot.hasteApplied,
+    satietyAtStart:slot.satietyAtStart != null ? slot.satietyAtStart : null,
+    moodAtStart:slot.moodAtStart != null ? slot.moodAtStart : null,
+    energyAtStart:slot.energyAtStart != null ? slot.energyAtStart : null,
     energyLeft:catSt ? Math.round(catSt.energy) : null };
   reportQueue(s).push(rep);
   return rep;
@@ -5134,10 +5229,11 @@ function resolveCatChainChoice(s, def, idx, choice, rng, eatenCatFood){
 }
 
 // ---------- 掉落（exploration.cc RollLoot / RollBiasedLoot 照搬）----------
-function rollLoot(s, depth, rng, bonus, localMatScale){ // 回 {id,count}（未入包）；T-143 localMatScale 預設1
+function rollLoot(s, depth, rng, bonus, localMatScale, qualityScale){ // 回 {id,count}（未入包）；T-143 localMatScale 預設1；T-165 qualityScale 心情低特殊預擲倍率預設1
   bonus = bonus == null ? lootBonus(s) : bonus;
+  const qScale = qualityScale == null ? 1 : clamp(Number(qualityScale) || 1, 0.5, 1); // T-165 只縮三個特殊預擲，探索不傳參照舊
   { const localMat = COUNTY_LOCAL_MATERIAL[cityIndex(s)]; // T-035 在地修繕材料來源
-    if (localMat && chance(rng, 0.18 * (localMatScale == null ? 1 : localMatScale)))
+    if (localMat && chance(rng, 0.18 * (localMatScale == null ? 1 : localMatScale) * qScale)) // T-165 18%xT-143x品質疊乘
       return { id:localMat, count:1 }; // T-143 派遣第二隻起 0.18->0.09，探索不傳參照舊
     const prevMat = (s.countyNode > 0 && !(s.visitNode >= 0)) // T-058 前縣低權重（當前縣 1/4）
       ? COUNTY_LOCAL_MATERIAL[s.countyNode - 1] : 0;
@@ -5148,7 +5244,7 @@ function rollLoot(s, depth, rng, bonus, localMatScale){ // 回 {id,count}（未�
     return { id: pick(rng, [80,81,82]), count:1 };
   { const countyItems = DATA.items.filter(d => d.county === cityIndex(s) &&
       d.id >= 83 && !(d.id >= 195 && d.id <= 202)); // T-053 縣在地物品池；T-127 屍王晶核195-202不進掉落池（只boss首殺）
-    if (countyItems.length && chance(rng, 0.12)){
+    if (countyItems.length && chance(rng, 0.12 * qScale)){ // T-165 縣物品12%x品質
       const rw = { kCommon:60, kRare:30, kUltraRare:10 };
       let tot = 0; countyItems.forEach(d => tot += rw[d.rarity] || 60);
       let x = rng() * tot;
@@ -5156,7 +5252,7 @@ function rollLoot(s, depth, rng, bonus, localMatScale){ // 回 {id,count}（未�
         if (x < 0) return { id:d.id, count:1 }; }
       return { id:countyItems[countyItems.length-1].id, count:1 }; } }
   const EX = DATA.exploration;
-  if (depth >= 4 && chance(rng, 0.08)){ // 裁定：裝備預擲8%固定1件，不吃多掉加成
+  if (depth >= 4 && chance(rng, 0.08 * qScale)){ // 裁定：裝備預擲8%固定1件，不吃多掉加成；T-165 x品質倍率
     const id = pick(rng, EX.lootPools.gear);
     return { id, count:1 };
   }
@@ -7362,6 +7458,7 @@ const PetEngine = {
   catList, feedCat, catFeedWaiting, petCat, playCat, catMoodLabel, CAT_TOY_MOOD, CAT_FAV_TOY, CAT_QQ_BELLY_MOOD, CAT_PET_ESCAPE_AT,
   catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
   dispatchSlots, reportQueue, isDispatched, dispatchCostFor, dispatchLootRange, // T-143
+  catSatietyTier, catMoodTier, catEnergyTier, catEnergyRecPeriod, dispatchPreview, finishDispatch, tickMinutes, // T-165
   rollSceneEvent, pendingEventView, resolveEventChoice, dismissPendingEvent,
   EVENT_DEFS, EVENT_FLAG_BITS, MAINLINE_CLUES, hasNamedFlag, mainlineInfo, mainlineRelayClue, // T-077+沿路補發
   startPendingEventBattle, notifyShaken, fireNodeArrivalEvent,
@@ -10883,17 +10980,29 @@ function bagPanel(){
 }
 
 /* ===== 面板：貓/市集/任務/圖鑑/地圖/車/安全屋/書信/天氣/健康 ===== */
-function dispatchReportText(rep){ // T-143 結果畫面講清件數/體力變化（舊報告缺欄位走第一隻預設）
+function dispatchReportText(rep){ // T-143 結果畫面講清件數/體力變化（舊報告缺欄位走第一隻預設）；T-165 快照對帳一行
   const order=rep.order||1, cost=rep.energyCost||35;
   const got=rep.items.reduce((a,i)=>a+i.count,0);
   let t=(rep.story||'')+'\n帶回：'+(rep.items.map(i=>i.name+' x'+i.count).join('、')||'沒有東西')
     +'（共 '+got+' 件）';
   t+='\n這趟是第 '+order+' 隻出門：體力 -'+cost+(order>=2?'（第二隻起多花 10）':'')
     +(rep.energyLeft!=null?'，回來剩 '+rep.energyLeft:'')+'。';
-  if(rep.lootMin!=null) t+='\n帶回件數 '+rep.lootMin+'–'+rep.lootMax+' 件'
-    +(order>=2?'（一起出門分頭找，少 1 件）':'')
-    +(rep.happyBonus?'，心情好多帶 1 件':'')+'。';
+  if(rep.lootMin!=null){ const why=[];
+    if(order>=2) why.push('一起出門分頭找，少 1 件');
+    if(rep.satietyLootPen) why.push('出發時有點餓，再少 1 件');
+    t+='\n帶回件數 '+rep.lootMin+'–'+rep.lootMax+' 件'
+      +(why.length?'（'+why.join('；')+'）':'')
+      +(rep.happyBonus?'，心情好多帶 1 件':'')+'。'; }
   if(rep.localMatHalved) t+='\n在地材料這趟比較難找（機率減半）。';
+  if(rep.satietyAtStart!=null){ const fx=[]; // T-165 出發快照對帳（與事前預覽一致）
+    if(rep.satietyLootPen) fx.push('有點餓少帶 1 件');
+    if(rep.qualityScale!=null&&rep.qualityScale<1) fx.push('心情低，好東西較少');
+    if(rep.happyBonus) fx.push('心情好多帶 1 件');
+    if(rep.hasteApplied) fx.push('餵食加速生效');
+    if(rep.energyTier==='fresh') fx.push('精神好，快一點');
+    t+='\n出發時飽食 '+rep.satietyAtStart+'、心情 '+rep.moodAtStart+'、體力 '+rep.energyAtStart
+      +'：'+(fx.length?fx.join('；'):'無額外修正')+'。'; }
+  else if(rep.legacySnapshot) t+='\n這趟是舊版派出的，沒有出發快照，照舊結算。'; // T-165 舊槽揭露
   t+=rep.startled?'\n牠看起來受了點驚嚇，心情 -10。':'\n牠看起來挺開心，心情 +5。';
   return t; }
 function catPanel(){
@@ -10903,6 +11012,7 @@ function catPanel(){
   openPanel('cats','貓夥伴',
     '<p class="note">可以同時派好幾隻一起出門。第一隻照舊（體力 -35、帶回 2–4 件）；'
     +'第二隻起分頭找比較累：體力 -45（多花 10）、帶回少 1 件（1–3 件）、在地材料比較難找。'
+    +'飽食不到 20 先餵牠；有點餓（20–39）少帶 1 件，心情低好東西較少，體力 75 以上回來快一點。' // T-165
     +(outN?'現在有 '+outN+' 隻在外面。':'')+'</p>'
    +(reportN?rowBtn({title:'派遣報告待領'+(reportN>1?'（'+reportN+' 份）':''),isNew:true,sub:'點領取看帶回什麼',act:'dispatch-collect',label:'領報告',
       reason:restingNow()?'休息中':''}):'')
@@ -10913,7 +11023,7 @@ function catPanel(){
      const catNew=E.isNewSeen(s,'cats',c.id); // T-135 新遇見/新入隊
      let h='<div class="row'+(catNew?' is-new':'')+'"><img class="thumb" data-cat="'+esc(c.id)+'" src="'+esc(catImg(c.id,c.joined?'idle':'sleepy',0))+'" alt="">'
        +'<div class="grow">'+(catNew?'<span class="new-tag">NEW</span>':'')+'<b>'+esc(c.name)+'</b> '+(c.joined?'（已入隊）':'（遇見過，還沒入隊）')
-       +(c.joined?'<br><span class="note">飽食 '+c.satiety+'（'+(c.satiety>=80?'吃飽了':c.satiety>=40?'還不餓':c.satiety>0?'有點餓':'餓了，快餵牠')+'）・心情 '+c.mood+'（'+c.moodLabel+'）・體力 '+c.energy+'</span>':'')
+       +(c.joined?'<br><span class="note">飽食 '+c.satiety+'（'+(c.satiety>=80?'吃飽了':c.satiety>=40?'還不餓':c.satiety>=20?'有點餓，少帶 1 件':'太餓了，先餵牠') /* T-165 */+'）・心情 '+c.mood+'（'+c.moodLabel+'）・體力 '+c.energy+'</span>':'')
        +'<br><span class="note">最愛：'+esc(c.favFoodName)
        +(c.joined&&c.away?'・派遣中，還剩 '+c.dispatchMinutesLeft+' 分鐘':'')
        +'</span></div></div>';
@@ -10936,10 +11046,11 @@ function catPanel(){
            +(t[0]===c.favToy?'・最愛':'')
            +(why?'<small>'+esc(why)+'</small>':'')+'</button>'; }).join('')+'</div>';
        h+=rowBtn({title:'派遣探索',sub:c.away?'派遣中，還剩 '+c.dispatchMinutesLeft+' 分鐘（第 '+c.dispatchOrder+' 隻、體力已扣 '+c.dispatchCost+'）'
-          :'第 '+c.dispatchOrder+' 隻出門：體力 -'+c.dispatchCost+'・約 2 小時・帶回 '
-            +c.dispatchLootMin+'–'+c.dispatchLootMax+' 件'
-            +(c.dispatchOrder>=2?'（少 1 件、在地材料較少）':''),
-         act:'cat-dispatch',arg:c.id,label:'派遣',reason:c.canDispatch?'':c.dispatchReason}); // T-143
+          :(c.satietyTier==='starving'&&c.dispatchReason.indexOf('太餓了')===0)?c.dispatchReason+'，餵飽再派' // T-165 太餓不顯示帶回預覽免誤導
+          :'第 '+c.dispatchOrder+' 隻出門：體力 -'+c.dispatchCost+'・約 '+c.dispatchMinutes+' 分鐘・帶回 '
+            +(c.dispatchLootMin+(c.dispatchHappyBonus||0))+'–'+(c.dispatchLootMax+(c.dispatchHappyBonus||0))+' 件'
+            +(c.dispatchNotes?'（'+c.dispatchNotes+'）':''), // T-165 事前預覽：時長/件數/修正一次講清
+         act:'cat-dispatch',arg:c.id,label:'派遣',reason:c.canDispatch?'':c.dispatchReason}); // T-143/T-165
      } else {
        h+=rowBtn({title:'餵貓',sub:'',
          act:'cat-feed-open',arg:c.id,label:'餵貓',reason:restingNow()?'休息中':'還沒入隊'});
