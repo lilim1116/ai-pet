@@ -57,6 +57,13 @@
   .ach.locked .icon{filter:grayscale(1) brightness(.75);opacity:.6;background:#8a857c;border-color:#7a756c;box-shadow:none}
   .next{font-size:13px;opacity:.8;margin:6px 0 0}
   .ach.wide{grid-column:1/-1}
+  .ach.fog{background:linear-gradient(160deg,#fffaf0 55%,#e6ddc8)}
+  .ach.fog .title{letter-spacing:.02em}
+  .fogline{font-size:13.5px;opacity:.78;margin:0 0 8px;line-height:1.55}
+  .ach-summary{grid-column:1/-1;background:#2e2118;color:#f3e7cf;border:2px solid #2b2118;border-radius:14px;padding:12px 14px}
+  .ach-summary b{font-size:17px}.ach-summary .big{font-size:25px;font-weight:800;color:#f0a832}
+  .ach-summary p{margin:4px 0 0;font-size:14px;line-height:1.6;opacity:.92}
+  .row.zero{opacity:.55}
   .empty-note{background:#fffaf0;border:2px dashed #b8a886;border-radius:14px;padding:14px;font-size:14.5px;line-height:1.6}
   .ach.locked .badge{background:#7a756c;border-color:#7a756c;color:#e8e2d4}
   .ach.locked .flavor{opacity:1}
@@ -597,26 +604,74 @@ var ACH_GROUPS = [
   ['台南', [['tainan_home','台南的家'],['tainan_postcards','台南明信片'],['tainan_heavy','擊退安平重錘屍'],['tainan_giant','擊退井仔腳巨屍'],['tainan_taste','牛肉湯大餐']]],
   ['旅程', [['all_homes','8縣都有家'],['all_postcards','40 張明信片'],['ending_a','若水・結局 A'],['ending_b','若水・結局 B'],['epilogue','安平重逢'],['three_cats','三貓同居'],['all_letters','信都讀完了'],['all_bosses','屍王都倒了']]]
 ];
+// T-159 趣味呈現：全服頁沒有個人抵達狀態，縣名與成就名仍不露（T-138 原則），
+// 但不再整排？？？：每縣改「第N站・霧裡的城鎮」＋該站彙總（幾件已有人做到、
+// 累計人次），逐件只露通用類型（安家／明信片／重錘／巨體／在地美食，
+// 不含地名與專名）；旅程組改「旅程里程碑」編號。還沒人做到的寫「還沒人做到」。
+var ACH_TYPE = [
+  [/_home$/, '🏠 在那裡安了家'], [/_postcards$/, '✉️ 寄出明信片'],
+  [/_heavy$/, '🔨 擊退重錘屍'], [/_giant$/, '🧟 擊退巨體屍'],
+  [/_taste$/, '🍲 吃到在地美食']
+];
+function achTypeLabel(id) {
+  for (var i = 0; i < ACH_TYPE.length; i++) if (ACH_TYPE[i][0].test(id)) return ACH_TYPE[i][1];
+  return '🌫️ 霧裡的一件事';
+}
+var FOG_LINES = [
+  '霧還沒散，名字先不說——走到的人自然會知道這是哪裡。',
+  '路牌被霧遮住了，只看得到大家在這裡留下的腳印。',
+  '這一站的故事還在霧裡，先看看有多少人已經摸到門口。',
+  '地圖上還是一片白，倖存者的紀錄倒是先到了。'
+];
 function renderAchievements() {
   var list = document.getElementById('achievements'); list.textContent = '';
   var c = findCard('achievement_rates');
   if (!shown(c) || !(Number(c.value) > 0)) {
     list.appendChild(el('p', 'empty-note',
-      '資料累積中：大家在各縣做到的事，會慢慢彙總到這裡。'));
+      '🌫️ 霧還很濃：大家在各縣做到的事，會慢慢彙總到這裡，名字等你自己走到再揭曉。'));
     return;
   }
   var counts = {};
   pairs(c.detail).forEach(function (x) { counts[x[0]] = x[1]; });
   var total = Number(c.value);
-  ACH_GROUPS.forEach(function (g) {
-    var box = el('article', 'ach wide'), body = el('div', 'body');
-    body.appendChild(el('p', 'title', g[0] === '旅程' ? g[0] : '？？？')); // T-138 v3 全服頁無個人抵達狀態，縣市分組標題一律遮罩
-    box.appendChild(el('span', 'badge', '在地'));
+  var allIds = [], doneKinds = 0, bestRate = 0;
+  ACH_GROUPS.forEach(function (g) { g[1].forEach(function (a) {
+    allIds.push(a[0]);
+    if ((counts[a[0]] || 0) > 0) doneKinds++;
+    bestRate = Math.max(bestRate, pctOf(counts[a[0]] || 0, total));
+  }); });
+  var sum = el('section', 'ach-summary');
+  var head = el('b', '', '🌫️ 霧裡的成就地圖　');
+  head.appendChild(el('span', 'big', doneKinds + ' / ' + allIds.length));
+  head.appendChild(document.createTextNode(' 件已經有人做到'));
+  sum.appendChild(head);
+  sum.appendChild(el('p', '', '全服 ' + fmt(total) + ' 位倖存者裡，最熱門的一件有 ' +
+    fmt1(bestRate) + '% 的人做到。縣名和成就名先藏在霧裡——你走到哪一站，哪一站的故事就對你揭曉。'));
+  list.appendChild(sum);
+  ACH_GROUPS.forEach(function (g, gi) {
+    var isJourney = g[0] === '旅程';
+    var done = 0, people = 0;
+    g[1].forEach(function (a) { var n = counts[a[0]] || 0; if (n > 0) done++; people += n; });
+    var box = el('article', 'ach wide fog'), body = el('div', 'body');
+    body.appendChild(el('p', 'title', isJourney ? '🧭 旅程里程碑' :
+      '🌫️ 第 ' + (gi + 1) + ' 站・霧裡的城鎮'));
+    box.appendChild(el('span', 'badge', isJourney ? '旅程' : '在地'));
+    body.appendChild(el('p', 'fogline', isJourney ?
+      '走完整趟路才會遇到的事，先看有多少人已經走到那一步。' :
+      FOG_LINES[gi % FOG_LINES.length]));
+    var st = el('p', 'stat');
+    st.appendChild(document.createTextNode(done > 0 ?
+      (isJourney ? '旅程 ' : '這一站 ') + g[1].length + ' 件事，已經有人做到 ' : '這一站還沒人留下紀錄，'));
+    st.appendChild(el('em', '', done + ' / ' + g[1].length));
+    st.appendChild(document.createTextNode(done > 0 ? ' 件・累計 ' + fmt(people) + ' 人次' : ' 件'));
+    body.appendChild(st);
+    body.appendChild(bar(pctOf(done, g[1].length), 'green'));
     var rows = el('div', 'rows');
-    g[1].forEach(function (a) {
+    g[1].forEach(function (a, ai) {
       var n = counts[a[0]] || 0, rate = pctOf(n, total);
-      var row = el('div', 'row'), left = el('div');
-      left.appendChild(el('div', 'lab', '？？？・' + fmt(n) + ' 人')); // T-138 未解鎖不露成就名（全服頁無個人狀態，一律遮罩）
+      var row = el('div', 'row' + (n > 0 ? '' : ' zero')), left = el('div');
+      left.appendChild(el('div', 'lab', (isJourney ? '里程碑 ' + (ai + 1) : achTypeLabel(a[0])) +
+        (n > 0 ? '・' + fmt(n) + ' 人做到' : '・還沒人做到')));
       left.appendChild(bar(rate, 'green'));
       row.appendChild(left);
       row.appendChild(el('div', 'pc', fmt1(rate) + '%'));
