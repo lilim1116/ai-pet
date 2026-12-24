@@ -169,6 +169,8 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 .row button{background:#f0a832;border:2px solid #2b2118;border-radius:12px;padding:9px 14px;font-size:15px;font-weight:700;flex:none;max-width:48%}
 .row button.plain{background:#fffaf0}
 .note{font-size:13.5px;opacity:.82;line-height:1.6}
+.tier-tag{display:inline-block;padding:0 7px;border-radius:8px;font-size:12px;margin-left:6px;vertical-align:1px;font-weight:700}
+.tier-common{background:#e8e2d4;color:#6b6252}.tier-fine{background:#dbeafe;color:#1d4ed8}.tier-rare{background:#fde68a;color:#92400e}
 /* T-124③ 在地成就（統計面板內）：達成亮、還沒灰；不分等級。sheet 內捲，一屏原則不變 */
 #panel[data-kind="stats"] .ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:6px 0 4px}
 #panel[data-kind="stats"] .ach{border:2px solid #e0d2b2;border-radius:12px;padding:9px 11px;background:#f3ead8;color:#8a7a63;opacity:.78}
@@ -1016,6 +1018,20 @@ T061_CONTENT.enemies.forEach(d=>{ if(!DATA.enemies.some(x=>x.index===d.index)) D
 [135,136,137,138].forEach(id=>{ if(!DATA.exploration.lootPools.tierB.includes(id)) DATA.exploration.lootPools.tierB.push(id); });
 // ---------- 資料索引 ----------
 const ITEM_DEFS = {}; DATA.items.forEach(d => { ITEM_DEFS[d.id] = d; });
+// T-164 新稀有裝備 203-207（消防/登山用品遺留，不綁縣市、不進縣在地池；
+// county -1、rarity kUltraRare。取得走 gear 掉落分層/黑市/屍王重擊再擊退，
+// 未取得前任何清單都不列名，避免爆雷。）
+[{ id:203, name:'消防斧', cat:'kEquipment', power:9, aux:0, flags:0,
+   ready_food:false, county:-1, rarity:'kUltraRare' },
+ { id:204, name:'防刺背心', cat:'kEquipment', power:8, aux:1, flags:0,
+   ready_food:false, county:-1, rarity:'kUltraRare' },
+ { id:205, name:'羽絨背心', cat:'kGear', power:14, aux:0, flags:0,
+   ready_food:false, county:-1, rarity:'kUltraRare' },
+ { id:206, name:'碳纖登山杖', cat:'kGear', power:14, aux:0, flags:0,
+   ready_food:false, county:-1, rarity:'kUltraRare' },
+ { id:207, name:'頭燈', cat:'kTool', power:0, aux:5, flags:0,
+   ready_food:false, county:-1, rarity:'kUltraRare' },
+].forEach(d => { if (!ITEM_DEFS[d.id]){ DATA.items.push(d); ITEM_DEFS[d.id] = d; } });
 // T-084 屍王晶核：每縣一顆（195-202），只能用在該縣安全屋 Lv6；不進掉落池，boss 首殺掉落。
 DATA.routeNodes.forEach((n,i)=>{ const id=195+i;
   if(!ITEM_DEFS[id]){ const d={ id, name:'屍王晶核（'+n.county+'）', cat:'kMaterial',
@@ -4049,6 +4065,12 @@ function bagList(s){
       rarity:(d && d.rarity) || 'kCommon',
       readyFood:!!(d && d.ready_food), usable, reason, hpGain:foodHpGain(+id),
       equipSlot:EQUIP_DEFS[+id] ? EQUIP_DEFS[+id].slot : '', equipped:isEquipped(s,+id), // T-161
+      tier:equipTierOf(+id), tierLabel:equipTierLabel(+id), // T-164 品階標
+      salvageItem:EQUIP_DEFS[+id] ? salvageInfo(s,+id).item : 0, // T-164 分解
+      salvageName:EQUIP_DEFS[+id] ? salvageInfo(s,+id).name : '',
+      salvageCount:EQUIP_DEFS[+id] ? salvageInfo(s,+id).count : 0,
+      canDecompose:EQUIP_DEFS[+id] ? salvageInfo(s,+id).can : false,
+      decomposeReason:EQUIP_DEFS[+id] ? salvageInfo(s,+id).reason : '',
       effect:foodEffectText(+id)+(equipCanSatiety(s,+id)?'・開罐器飽食 +'+equipCanSatiety(s,+id):''), desc:itemDescText(+id),
       useHint:itemUseHint(s,+id) }; })
     .sort((a,b)=>a.id-b.id);
@@ -4063,27 +4085,96 @@ function bagList(s){
 // 0=玩家主動卸下（之後撿到同槽不自動再穿）、id=裝備中。
 const EQUIP_SLOTS = [['weapon','武器'],['armor','防具'],['weather','外層'],
   ['warm','保暖'],['gear','用品'],['tool','工具']];
-const EQUIP_DEFS = {
-  40:{slot:'weapon',rank:3,effect:'攻擊 +3（近戰）'},
-  41:{slot:'weapon',rank:6,effect:'攻擊 +6（近戰）'},
-  42:{slot:'armor',rank:3,effect:'受傷 -15%（回合戰＋射擊咬傷＋屍潮抓傷）'},
-  43:{slot:'armor',rank:6,effect:'受傷 -30%（回合戰＋射擊咬傷＋屍潮抓傷）'},
-  92:{slot:'weather',rank:5,step:5,cond:'rain',effect:'雨天探索每格 -5 步'},
-  106:{slot:'weather',rank:6,step:6,cond:'coldFog',effect:'冷天或起霧探索每格 -6 步'},
-  137:{slot:'weather',rank:6,step:6,cond:'rain',effect:'雨天探索每格 -6 步'},
-  178:{slot:'weather',rank:8,step:8,cond:'rain',effect:'雨天探索每格 -8 步'},
-  123:{slot:'warm',rank:5,step:5,cond:'cold',effect:'冷天探索每格 -5 步'},
-  151:{slot:'warm',rank:4,step:4,cond:'cold',effect:'冷天探索每格 -4 步'},
-  143:{slot:'gear',rank:3,step:3,cond:'always',effect:'探索每格 -3 步'},
-  150:{slot:'gear',rank:5,step:5,cond:'always',effect:'探索每格 -5 步'},
-  179:{slot:'gear',rank:2,restStamina:5,effect:'小睡休息體力再 +5'},
-  192:{slot:'gear',rank:2,step:5,cond:'hot',effect:'熱天探索每格 -5 步'},
-  193:{slot:'gear',rank:1,step:4,cond:'hot',effect:'熱天探索每格 -4 步'},
-  162:{slot:'tool',rank:2,step:5,cond:'night',effect:'夜間探索每格 -5 步'},
-  163:{slot:'tool',rank:3,step:3,cond:'always',effect:'探索每格 -3 步（少走冤枉路）'},
-  164:{slot:'tool',rank:1,cookSatiety:5,effect:'料理飽食再 +5'},
-  166:{slot:'tool',rank:2,canSatiety:5,effect:'吃罐頭/軍用口糧飽食再 +5'},
+const EQUIP_DEFS = { // T-164 tier 品階＋salvage 分解材料（11金屬/12布料/13電子）
+  40:{slot:'weapon',tier:'common',salvage:11,rank:3,effect:'攻擊 +3（近戰）'},
+  41:{slot:'weapon',tier:'fine',salvage:11,rank:6,effect:'攻擊 +6（近戰）'},
+  203:{slot:'weapon',tier:'rare',salvage:11,rank:9,effect:'攻擊 +9（近戰）'},
+  42:{slot:'armor',tier:'common',salvage:12,rank:3,effect:'受傷 -15%（回合戰＋射擊咬傷＋屍潮抓傷）'},
+  43:{slot:'armor',tier:'fine',salvage:12,rank:6,effect:'受傷 -30%（回合戰＋射擊咬傷＋屍潮抓傷）'},
+  204:{slot:'armor',tier:'rare',salvage:12,rank:8,effect:'受傷 -40%（回合戰＋射擊咬傷＋屍潮抓傷）'},
+  92:{slot:'weather',tier:'common',salvage:12,rank:5,step:5,cond:'rain',effect:'雨天探索每格 -5 步'},
+  106:{slot:'weather',tier:'fine',salvage:12,rank:6,step:6,cond:'coldFog',effect:'冷天或起霧探索每格 -6 步'},
+  137:{slot:'weather',tier:'fine',salvage:12,rank:6,step:6,cond:'rain',effect:'雨天探索每格 -6 步'},
+  178:{slot:'weather',tier:'rare',salvage:12,rank:8,step:8,cond:'rain',effect:'雨天探索每格 -8 步'},
+  151:{slot:'warm',tier:'common',salvage:12,rank:4,step:4,cond:'cold',effect:'冷天探索每格 -4 步'},
+  123:{slot:'warm',tier:'fine',salvage:12,rank:5,step:5,cond:'cold',effect:'冷天探索每格 -5 步'},
+  205:{slot:'warm',tier:'rare',salvage:12,rank:8,step:8,cond:'cold',effect:'冷天探索每格 -8 步'},
+  143:{slot:'gear',tier:'common',salvage:12,rank:3,step:3,cond:'always',effect:'探索每格 -3 步'},
+  193:{slot:'gear',tier:'common',salvage:12,rank:1,step:4,cond:'hot',effect:'熱天探索每格 -4 步'},
+  150:{slot:'gear',tier:'fine',salvage:11,rank:5,step:5,cond:'always',effect:'探索每格 -5 步'},
+  179:{slot:'gear',tier:'fine',salvage:12,rank:2,restStamina:5,effect:'小睡休息體力再 +5'},
+  192:{slot:'gear',tier:'fine',salvage:12,rank:2,step:5,cond:'hot',effect:'熱天探索每格 -5 步'},
+  206:{slot:'gear',tier:'rare',salvage:11,rank:7,step:7,cond:'always',effect:'探索每格 -7 步'},
+  164:{slot:'tool',tier:'common',salvage:11,rank:1,cookSatiety:5,effect:'料理飽食再 +5'},
+  162:{slot:'tool',tier:'fine',salvage:13,rank:2,step:5,cond:'night',effect:'夜間探索每格 -5 步'},
+  163:{slot:'tool',tier:'fine',salvage:12,rank:3,step:3,cond:'always',effect:'探索每格 -3 步（少走冤枉路）'},
+  166:{slot:'tool',tier:'fine',salvage:11,rank:2,canSatiety:5,effect:'吃罐頭/軍用口糧飽食再 +5'},
+  207:{slot:'tool',tier:'rare',salvage:13,rank:8,step:8,cond:'night',effect:'夜間探索每格 -8 步'},
 };
+// ---------- T-164 裝備分級三階＋分解＋掉落分層 ----------
+// 品階只標在定義上，不新增存檔欄位（背包仍 id->數量，舊存檔免遷移）。
+// 步數折扣總上限 10/格、cellCost 下限 20、護甲上限 40% 皆沿用 T-161 既有夾值。
+const EQUIP_TIERS = { common:{label:'普通',salvageCount:1},
+  fine:{label:'精良',salvageCount:2}, rare:{label:'稀有',salvageCount:4} };
+function equipTierOf(id){ const d = EQUIP_DEFS[id];
+  return d && EQUIP_TIERS[d.tier] ? d.tier : ''; }
+function equipTierLabel(id){ const t = equipTierOf(id);
+  return t ? EQUIP_TIERS[t].label : ''; }
+function equipValueOf(id){ const d = EQUIP_DEFS[id]; if (!d) return 0;
+  if (d.slot === 'weapon') return ITEM_DEFS[id] ? ITEM_DEFS[id].power : 0;
+  if (d.slot === 'armor') return (ITEM_DEFS[id] ? ITEM_DEFS[id].power : 0) * 5;
+  return d.step || d.restStamina || d.cookSatiety || d.canSatiety || 0; }
+function equipDiffText(s, id){ // 換裝差值：與現裝同槽比較（沒現裝回空字串）
+  const d = EQUIP_DEFS[id]; if (!d) return '';
+  const cur = equippedId(s, d.slot);
+  if (!cur || cur === id) return '';
+  const diff = equipValueOf(id) - equipValueOf(cur);
+  const unit = d.slot === 'weapon' ? '攻擊' : d.slot === 'armor' ? '減傷%'
+    : d.step ? '步/格' : '效果';
+  return '換上後'+unit+' '+(diff > 0 ? '+' : '')+diff
+    +'（現裝 '+itemName(cur)+'）'; }
+function salvageInfo(s, id){ const d = EQUIP_DEFS[id]; if (!d) return null;
+  const count = EQUIP_TIERS[d.tier].salvageCount;
+  let reason = '';
+  if (bagCount(s,id) <= 0) reason = '背包裡沒有';
+  else if (isEquipped(s,id) && bagCount(s,id) <= 1)
+    reason = '裝備中，先卸下再分解';
+  else reason = equipBlockReason(s); // 休息/睡覺/戰鬥/射擊/待決比照換裝
+  return { item:d.salvage, name:itemName(d.salvage), count,
+    can:!reason, reason }; }
+function decomposeItem(s, itemId){ // 分解 1 件換材料；裝備中那件不動
+  const d = EQUIP_DEFS[itemId];
+  if (!d) return { ok:false, reason:'這件不是裝備，不能分解' };
+  const info = salvageInfo(s, itemId);
+  if (!info.can) return { ok:false, reason:info.reason };
+  bagRemove(s, itemId, 1); // 同步扣 carried 帳（探索撿到的那件分解不留假帳）
+  bagAdd(s, info.item, info.count);
+  questOnLoot(s, info.item, info.count); checkQuestClaims(s);
+  return { ok:true, item:itemId, gotItem:info.item, gotCount:info.count,
+    msg:'分解了'+itemName(itemId)+'，換到'+info.name+' x'+info.count+'。' }; }
+function unownedRareEquip(s){ // 稀有全 6 件中未擁有的（黑市/屍王不給重複無用件）
+  return [178,203,204,205,206,207].filter(id => bagCount(s,id) <= 0); }
+function gearTierPools(s, depth){ // gear 預擲內分層（總預擲率維持 8% 不膨脹）
+  // 縣進度門檻用已抵達縣 countyNode（回訪舊縣不倒退）：精良苗栗(2)起、
+  // 稀有雲林(5)起；未達門檻的份額往下併（稀有->精良->普通），總量不變。
+  // 裝飾混池現況：gear 池原為武器/防具 4 件＋裝飾 4 件（44/53/54/55）等機率；
+  // 本批裝飾併入普通池（普通池 6 件），精良池武器/防具精良件、
+  // 稀有池新稀有 5 件（178 已有 tierB 來源，不重複入池）。
+  const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
+  const fine = node >= 2, rare = node >= 5;
+  const w = depth >= 8 ? { common:40, fine:45, rare:15 }
+                       : { common:70, fine:30, rare:0 };
+  if (!rare){ w.fine += w.rare; w.rare = 0; }
+  if (!fine){ w.common += w.fine; w.fine = 0; }
+  return { weights:w, fineUnlocked:fine, rareUnlocked:rare,
+    pools:{ common:[40,42,44,53,54,55], fine:[41,43],
+      rare:[203,204,205,206,207] } }; }
+function rollGearDrop(s, depth, rng){
+  const { weights, pools } = gearTierPools(s, depth);
+  const x = rng() * 100;
+  const tier = x < weights.common ? 'common'
+    : x < weights.common + weights.fine ? 'fine' : 'rare';
+  return pick(rng, pools[tier]); }
 function equipDefOf(id){ return EQUIP_DEFS[id] || null; }
 function equipSlotLabel(slot){ const f=EQUIP_SLOTS.find(x=>x[0]===slot); return f?f[1]:slot; }
 function ensureEquipment(s, srcRaw){
@@ -4171,6 +4262,7 @@ function equipmentView(s){
   const slots = EQUIP_SLOTS.map(([slot,label])=>{
     const id = equippedId(s, slot), d = id && EQUIP_DEFS[id];
     return { slot, label, itemId:id || 0, name:id ? itemName(id) : '',
+      tier:id ? equipTierOf(id) : '', tierLabel:id ? equipTierLabel(id) : '',
       effect:d ? d.effect : '',
       active:!!d && (!d.step || equipCondMet(s, d.cond)),
       canUnequip:!!id && !block,
@@ -4180,6 +4272,8 @@ function equipmentView(s){
     .sort((a,b)=>a-b)
     .map(id=>{ const d = EQUIP_DEFS[id], eq = isEquipped(s,id);
       return { id, name:itemName(id), count:bagCount(s,id), slot:d.slot,
+        tier:equipTierOf(id), tierLabel:equipTierLabel(id),
+        diff:eq ? '' : equipDiffText(s,id), salvage:salvageInfo(s,id),
         slotLabel:equipSlotLabel(d.slot), effect:d.effect, equipped:eq,
         active:eq && (!d.step || equipCondMet(s, d.cond)),
         canEquip:!eq && !block, reason:eq ? '裝備中' : block }; });
@@ -5258,8 +5352,7 @@ function rollLoot(s, depth, rng, bonus, localMatScale, qualityScale){ // 回 {id
       return { id:countyItems[countyItems.length-1].id, count:1 }; } }
   const EX = DATA.exploration;
   if (depth >= 4 && chance(rng, 0.08 * qScale)){ // 裁定：裝備預擲8%固定1件，不吃多掉加成；T-165 x品質倍率
-    const id = pick(rng, EX.lootPools.gear);
-    return { id, count:1 };
+    return { id:rollGearDrop(s, depth, rng), count:1 }; // T-164 預擲內品階分層
   }
   const r = rng(); let pool;
   if (depth >= 8) pool = r < 0.25 ? EX.lootPools.tierC : r < 0.55 ? EX.lootPools.tierB : EX.lootPools.tierA;
@@ -6304,7 +6397,11 @@ function resolveBattleWin(s, rng){
         const id = crystalId(b.bossCounty); grantLoot(s, id, 1);
         crystal = { id, name:itemName(id), count:1 }; } }
     else if (b.bossKind === 'heavy'){ // 重擊型再擊退：電子零件或乾電池
-      const id = chance(rng, 0.5) ? 13 : 14; grantLoot(s, id, 1);
+      const rarePool = b.bossCounty >= 5 ? unownedRareEquip(s) : []; // T-164
+      const id = (rarePool.length && chance(rng, 0.10))
+        ? pick(rng, rarePool) // T-164 小機率稀有裝備（不重複給已有的）
+        : (chance(rng, 0.5) ? 13 : 14);
+      grantLoot(s, id, 1);
       bossRepeatDrop = { id, name:itemName(id), count:1 }; }
     delete bs.giantHp[k]; delete bs.bossHp[k]; } // T-136 打倒清除剩血紀錄
   // T-136 v2：重擊型打贏是擊退（牠逃走、還會再來），不計擊殺數；巨體才計擊殺。
@@ -6497,6 +6594,35 @@ function transactStall(s, stallId, gameSuccess, rng){
       + (granted > 0 ? '得到 '+itemName(st.get_item || 16)+' x'+granted : '沒中獎，沒有拿到東西') };
 }
 
+// ---------- T-164 市集五金材料行賣精良裝備 ----------
+// 五金材料行在桃園（stall node_req 0）；付罐頭 x3 買精良武器/防具，
+// 可重複買（重複件可分解換材料，不新增貨幣、不動攤位小遊戲）。
+const HARDWARE_GEAR = [41, 43]; // 鐵管/防暴背心（精良）
+function hardwareGearList(s){
+  const node = cityIndex(s);
+  return HARDWARE_GEAR.map(id => {
+    let reason = '';
+    if (node !== 0) reason = '在五金材料行才買得到';
+    else if (isResting(s)) reason = '休息中';
+    else if (bagCount(s,1) < 3)
+      reason = '需要 罐頭 x3（有 '+bagCount(s,1)+'）';
+    return { id, name:itemName(id), tier:equipTierOf(id),
+      tierLabel:equipTierLabel(id), effect:EQUIP_DEFS[id].effect,
+      costItem:1, costName:itemName(1), costCount:3,
+      available:!reason, reason }; }); }
+function transactHardwareGear(s, itemId){
+  const rb = restBlock(s); if (rb) return rb;
+  const g = hardwareGearList(s).find(x => x.id === itemId);
+  if (!g) return { ok:false, reason:'五金行沒賣這件' };
+  if (!g.available) return { ok:false, reason:g.reason };
+  bagRemove(s, 1, 3);
+  if (s.exploring) grantLoot(s, itemId, 1);
+  else { bagAdd(s, itemId, 1); ensureEquipment(s);
+    questOnLoot(s, itemId, 1); checkQuestClaims(s); }
+  logPush(ensureDayLog(s).games, { name:'五金材料行', success:true });
+  return { ok:true, item:itemId, itemName:g.name,
+    msg:'付了罐頭 x3，買到'+g.name+'。老闆說：路上小心，別硬碰硬。' }; }
+
 // ---------- T-153 黑市仲介＋潛變再生（Leo 12/24 定案） ----------
 // 潛變再生：2+floor((等級-1)/5)，上限 6/小時（Lv6/11/16/21 各升 1）。
 function regenPerHour(s){
@@ -6519,10 +6645,10 @@ function ensureBlackMarket(s){
   bm.day = Math.max(0, Math.floor(Number(bm.day) || 0));
   bm.count = clamp(Math.floor(Number(bm.count) || 0), 0, 3);
   if (!isPlainObj(bm.by)) bm.by = {};
-  for (const k of ['bandage','vitamin','local','furniture','can'])
+  for (const k of ['bandage','vitamin','local','furniture','can','gear']) // T-164
     bm.by[k] = clamp(Math.floor(Number(bm.by[k]) || 0), 0, 2);
   if (bm.day !== s.day){ bm.day = s.day; bm.count = 0;
-    bm.by = { bandage:0, vitamin:0, local:0, furniture:0, can:0 }; }
+    bm.by = { bandage:0, vitamin:0, local:0, furniture:0, can:0, gear:0 }; } // T-164
   return bm; }
 const BLACK_MARKET_FURNITURE = [50,51,52,53,54,55]; // 六槽通用家具（床/工作台/儲藏/燈/植物/牆面）
 function blackMarketMissingSlot(s){
@@ -6547,6 +6673,8 @@ function blackMarketTrades(s){
     { id:'furniture', cost:[[13,8],[11,4]],
       getItem:slot >= 0 ? BLACK_MARKET_FURNITURE[slot] : 0, getCount:1, limit:1,
       slot, sub:slot >= 0 ? '補你缺的'+SLOT_NAMES[slot]+'槽家具' : '家具都齊了' },
+    { id:'gear', cost:[[13,10],[11,6]], getItem:0, getCount:1, limit:1, // T-164
+      sub:'沒拿過的稀有裝備隨機一件，不會重複給已有的' },
     { id:'can', cost:[[31,5]], getItem:1, getCount:1, limit:1,
       sub:'零錢留著也沒用，換一罐吃的' },
   ]; }
@@ -6562,36 +6690,48 @@ function blackMarketList(s){
     if (!sch.present) reason = '黑市仲介不在。過幾天再來看看。';
     else if (isResting(s)) reason = '休息中';
     else if (bm.count >= 3) reason = '今天換夠了。仲介收攤了，下次再來。';
+    else if (t.id === 'gear' && clamp(Math.floor(Number(s.countyNode) || 0),0,7) < 5)
+      reason = '仲介說：這種好東西，往南一點才有。'; // T-164 稀有雲林後
+    else if (t.id === 'gear' && !unownedRareEquip(s).length)
+      reason = '稀有裝備都齊了，仲介沒得賣。'; // T-164 防重複刷無用件
     else if (t.id === 'furniture' && t.slot < 0) reason = '家具都齊了，仲介沒得賣。';
     else if (t.group === 'med' && medUsed >= 1) reason = '藥品這趟換過了，下次再來。';
     else if (used >= t.limit) reason = '這件這趟換過了，下次再來。';
     else if (missing.length) reason = '材料不足：還差 '
       + missing.map(c => c.name+' '+(c.count-c.have)).join('、');
     return { id:t.id, cost, getItem:t.getItem,
-      getName:t.getItem ? itemName(t.getItem) : '缺的家具',
+      getName:t.id === 'gear' ? '稀有裝備' // T-164 不揭示未取得稀有名稱
+        : t.getItem ? itemName(t.getItem) : '缺的家具',
       getCount:t.getCount, limit:t.limit, used, sub:t.sub,
       slot:(t.slot == null ? -1 : t.slot),
       available:!reason, reason,
       title:cost.map(c => c.name+' x'+c.count).join('＋')+' → '
-        +(t.getItem ? itemName(t.getItem) : '缺的家具')+' x'+t.getCount }; });
+        +(t.id === 'gear' ? '稀有裝備' // T-164
+          : t.getItem ? itemName(t.getItem) : '缺的家具')+' x'+t.getCount }; });
   return { present:sch.present, nextDay:sch.nextDay, used:bm.count,
     left:Math.max(0, 3 - bm.count), trades }; }
-function transactBlackMarket(s, tradeId){
+function transactBlackMarket(s, tradeId, rng){ // T-164 rng 供稀有裝備抽選
+  rng = rng || Math.random;
   const rb = restBlock(s); if (rb) return rb;
   const info = blackMarketList(s);
   const t = info.trades.find(x => x.id === tradeId);
   if (!t) return { ok:false, reason:'沒有這個交換' };
   if (!t.available) return { ok:false, reason:t.reason };
+  let getItem = t.getItem, getName = t.getName;
+  if (tradeId === 'gear'){ // T-164 交易當下從未擁有稀有中抽一件
+    const pool = unownedRareEquip(s);
+    if (!pool.length) return { ok:false, reason:'稀有裝備都齊了，仲介沒得賣。' };
+    getItem = pick(rng, pool); getName = itemName(getItem); }
   t.cost.forEach(c => bagRemove(s, c.item, c.count));
-  if (s.exploring) grantLoot(s, t.getItem, t.getCount);
-  else { bagAdd(s, t.getItem, t.getCount);
-    questOnLoot(s, t.getItem, t.getCount); checkQuestClaims(s); }
+  if (s.exploring) grantLoot(s, getItem, t.getCount);
+  else { bagAdd(s, getItem, t.getCount); ensureEquipment(s);
+    questOnLoot(s, getItem, t.getCount); checkQuestClaims(s); }
   const bm = ensureBlackMarket(s);
   bm.count++; bm.by[tradeId] = (bm.by[tradeId] || 0) + 1;
   logPush(ensureDayLog(s).games, { name:'黑市仲介', success:true });
-  return { ok:true, tradeId, item:t.getItem, itemName:t.getName,
+  return { ok:true, tradeId, item:getItem, itemName:getName,
     count:t.getCount, used:bm.count, left:Math.max(0, 3 - bm.count),
-    msg:'換到了 '+t.getName+' x'+t.getCount+'。這趟還能換 '
+    msg:'換到了 '+getName+' x'+t.getCount+'。這趟還能換 '
       +Math.max(0, 3 - bm.count)+' 筆。' }; }
 
 function tavernIntel(s, rng){ // 酒館情報：在地權重5、通用1
@@ -7554,6 +7694,8 @@ const PetEngine = {
   placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice, ruoshuiView, ruoshuiDueEvent, MAIL_POSTCARD_COUNTIES, ensureCountyStats, ensureMailState, mailPostcardView, mailPostcardPayload, setMailConsent, markMailPostcard, noteMailPostcardAttempt, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, armorPct, mitigate, DIFFICULTY, COUNTY_FLOOR,
   EQUIP_SLOTS, EQUIP_DEFS, ensureEquipment, equippedId, isEquipped, equipItem, unequipSlot, equipmentView, equipStepDiscount, // T-161
+  EQUIP_TIERS, equipTierOf, equipTierLabel, equipDiffText, salvageInfo, decomposeItem, unownedRareEquip, gearTierPools, rollGearDrop, // T-164
+  hardwareGearList, transactHardwareGear, // T-164
   difficultyOf, setDifficulty, enemyLevelFor, countyRouteProgress, BOSS_NAMES, bossKey, crystalId, bossState, bossLandmarkView, bossStatusView, startGiantBoss, bossSavedHp, shootDamageFor, maybeBossPending,
   recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
   foodEffectText, itemDescText, recipeStaminaGain, recipeEffectText, foodHpGain, recipeHpGain,
@@ -10066,7 +10208,8 @@ function restingNow(){ return E.isResting(s); } // 休息閘：休息中只剩�
 function restLeftText(){ return '剩'+Math.max(1,E.restLeftMin(s))+'分鐘'; }
 function rowBtn(o){ // o:{img,title,sub,act,arg,reason,label,plain,isNew} T-135 isNew=NEW小標＋暖黃底
   return '<div class="row'+(o.isNew?' is-new':'')+'">'+(o.img?'<img class="thumb'+(o.imgClass?' '+esc(o.imgClass):'')+'" src="'+esc(o.img)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'')
-   +'<div class="grow">'+(o.isNew?'<span class="new-tag">NEW</span>':'')+'<b>'+esc(o.title)+'</b>'+(o.sub?'<br><span class="note">'+esc(o.sub)+'</span>':'')+'</div>'
+   +'<div class="grow">'+(o.isNew?'<span class="new-tag">NEW</span>':'')+'<b>'+esc(o.title)+'</b>'
+   +(o.tier?'<span class="tier-tag tier-'+esc(o.tier)+'">'+esc(o.tierLabel||'')+'</span>':'')+(o.sub?'<br><span class="note">'+esc(o.sub)+'</span>':'')+'</div>'
    +'<button data-act="'+esc(o.act)+'" data-arg="'+esc(o.arg==null?'':o.arg)+'"'
    +(o.reason?' class="grey" aria-disabled="true" data-reason="'+esc(o.reason)+'"':(o.plain?' class="plain"':''))
    +'>'+esc(o.label||'選擇')+(o.reason?'<small>'+esc(o.reason)+'</small>':'')+'</button></div>'; }
@@ -11047,12 +11190,14 @@ function equipPanel(){ // T-161 裝備頁：看得出裝了什麼、效果多少
     '<p class="note">攻擊 +'+v.atk+'・受傷 -'+v.armorPct+'%・探索步數折扣 -'+v.stepDiscount+' 步/格（上限 10）。卸下後留在背包，不會消失；探索中可換，休息/睡覺/戰鬥中不能換。</p>'
    +'<h3 style="margin:10px 0 4px">身上裝備</h3>'
    +v.slots.map(sl=>rowBtn({img:sl.itemId?itemImg(sl.itemId):'',title:sl.label+'：'+(sl.name||'（空）'),
+      tier:sl.tier,tierLabel:sl.tierLabel,
       sub:sl.itemId?(sl.effect+(sl.active?'':'（現在條件不符，未生效）')):'還沒裝這格',
       act:'unequip-slot',arg:sl.slot,label:'卸下',reason:sl.canUnequip?'':sl.reason})).join('')
    +'<h3 style="margin:14px 0 4px">背包裡可裝備</h3>'
    +(v.items.length?v.items.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
+      tier:i.tier,tierLabel:i.tierLabel,
       isNew:E.isNewSeen(s,'bag',i.id),
-      sub:i.slotLabel+'・'+i.effect+(i.equipped?(i.active?'・裝備中':'・裝備中（條件不符未生效）'):'・未裝備'),
+      sub:i.slotLabel+'・'+i.effect+(i.equipped?(i.active?'・裝備中':'・裝備中（條件不符未生效）'):'・未裝備'+(i.diff?'・'+i.diff:'')),
       act:'equip-item',arg:i.id,label:i.equipped?'裝備中':'裝備',reason:i.canEquip?'':i.reason})).join('')
      :'<p class="note">還沒有裝備，出門探索有機會找到。</p>'));
   markSeenAfter('bag',v.items.map(i=>i.id)); }
@@ -11075,11 +11220,17 @@ function bagPanel(){
       const uh=i.useHint;
       const isEquip=!!i.equipSlot; // T-161
       return rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count+(i.equipped?'（裝備中）':''),
+        tier:i.tier,tierLabel:i.tierLabel,
         isNew:E.isNewSeen(s,'bag',i.id),
         sub:(CAT_LABEL[i.cat]||'物品')+(i.desc?'・'+i.desc:''),
         act:isDecor?'decor-place':isEquip?'open-equip':(!i.usable&&uh&&uh.panel?'open-'+uh.panel:'bag-use'),arg:i.id,
         label:isDecor?'放安全屋':isEquip?'去裝備':(!i.usable&&uh&&uh.label?uh.label:(i.cat==='food'?'餵食':'使用')),
-        reason:restingNow()?'休息中':isDecor?(s.exploring?'回家才能放裝飾':''):isEquip?'':(i.usable||(uh&&uh.panel)?'':i.reason)});}).join('')
+        reason:restingNow()?'休息中':isDecor?(s.exploring?'回家才能放裝飾':''):isEquip?'':(i.usable||(uh&&uh.panel)?'':i.reason)})
+       +(isEquip?rowBtn({title:'分解 '+i.name, // T-164 背包分解列
+          sub:'拆掉 1 件，換 '+i.salvageName+' x'+i.salvageCount
+            +(i.equipped&&i.count>1?'（拆備用的，身上那件不動）':''),
+          act:'decompose-item',arg:i.id,label:'分解',
+          reason:i.canDecompose?'':i.decomposeReason}):'');}).join('')
      :'<p class="note">這一類是空的。</p>'));
   markSeenAfter('bag',items.map(i=>i.id)); // T-135 只標這次實際看到的（分類外不消）
 }
@@ -11204,6 +11355,12 @@ function marketPanel(){
      act:'tavern-open',label:'進酒館',reason:tavernGateReason()})
    +rowBtn({img:A('assets/spots/tavern.png'),title:'聽老闆情報',sub:'不用倒酒也能聽，喝過了照樣能聽',
      act:'tavern-intel',label:'聽情報',reason:restingNow()?'休息中':s.sleeping?'睡著了':!s.exploring?'酒館在探索路上，出門探索時再進':''})
+   +(node===0?'<h3 style="margin:14px 0 4px">五金材料行・裝備</h3>' // T-164
+      +E.hardwareGearList(s).map(g=>rowBtn({img:itemImg(g.id),title:g.name,
+        tier:g.tier,tierLabel:g.tierLabel,
+        sub:g.effect+'・付罐頭 x3，老闆說能防身就別省',
+        act:'hardware-gear',arg:g.id,label:'買',
+        reason:restingNow()?'休息中':(g.available?'':g.reason)})).join(''):'')
    +sorted.map(st=>st.nodeReq>node // 爆雷：未解鎖攤位不揭示名稱/商品/價格
      ?rowBtn({title:'？？？',sub:'還沒走到那一帶的攤位',
         act:'stall-open',arg:st.id,label:'未抵達',reason:'還沒走到那一帶'})
@@ -13475,6 +13632,10 @@ document.addEventListener('click',e=>{
       if(done(r,'pickup')) say(r.msg,'happy'); refreshPanel(); render(); break; }
     case 'decor-remove': { const r=E.removeDecor(s,+arg);
       done(r,'tap'); refreshPanel(); render(); break; }
+    case 'decompose-item': { const r=E.decomposeItem(s,+arg); // T-164
+      if(done(r,'pickup')){ save(); toast(r.msg); } refreshPanel(); render(); break; }
+    case 'hardware-gear': { const r=E.transactHardwareGear(s,+arg); // T-164
+      if(done(r,'pickup')){ save(); toast(r.msg); } refreshPanel(); render(); break; }
     case 'equip-item': { const r=E.equipItem(s,+arg); // T-161
       if(done(r,'pickup')){ save(); toast(r.msg); } refreshPanel(); render(); break; }
     case 'unequip-slot': { const r=E.unequipSlot(s,arg); // T-161
