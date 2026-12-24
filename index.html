@@ -2252,6 +2252,7 @@ function newState(now){
     lastEventId:-1, catGapCells:0, catJoinedPending:-1, npcFledMask:0, npcFledPending:-1,
     dispatch:[], dispatchReport:[], // T-143 多貓派遣：dispatch=派遣中清單、dispatchReport=待領報告佇列
     stallFreeDay:0, stallFreeUsed:{}, tavernWinDay:0,
+    blackMarket:{ day:0, count:0, by:{} }, // T-153 黑市仲介每訪交易紀錄
     homeCountedEventId:-1, homeCountedDay:0,
     quests:[], questDay:0,
     today:{ steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 },
@@ -2756,6 +2757,7 @@ function migrate(raw, now){
       }
     }
     if (s.weather.type === 4){ s.weather.typhoonSeen = true; s.weather.lastTyphoonDay = s.day; }
+    ensureBlackMarket(s); // T-153 舊檔補黑市紀錄、壞值夾回
     if (!s.baseSeed) s.baseSeed = base.baseSeed; // 舊檔種子0補隨機（任務不再全玩家相同）
     s.baseSeed = s.baseSeed >>> 0;
   }
@@ -3336,9 +3338,9 @@ function tick(s, now){
       applyRate(f,'clean',2,seconds,true), 0, 100);
     questOnCareTick(s, Math.floor(seconds), s.satiety >= 40 && s.mood >= 40);
     checkQuestClaims(s);
-    // 潛變體質再生 +2 HP/小時
-    if (SHAOBO.regen_per_hour > 0 && s.hp > 0 && s.hp < maxHp(s))
-      s.hp = Math.min(maxHp(s), s.hp + applyRate(f,'hpRegen',SHAOBO.regen_per_hour,seconds,false));
+    // 潛變體質再生（T-153：2+floor((等級-1)/5) 上限6/小時，Lv6/11/16/21升）
+    if (s.hp > 0 && s.hp < maxHp(s))
+      s.hp = Math.min(maxHp(s), s.hp + applyRate(f,'hpRegen',regenPerHour(s),seconds,false));
     // 分鐘級：增益到期、陪伴冷卻、派遣倒數、同伴回復
     s.minuteAcc += seconds;
     if (s.minuteAcc >= 60){ const minutes = Math.floor(s.minuteAcc / 60);
@@ -3435,7 +3437,9 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
   const rb = restBlock(s); if (rb) return rb;
   const d = ITEM_DEFS[itemId];
   if (!d) return { ok:false, reason:'沒有這個物品' };
-  if (s.exploring) return { ok:false, reason:'回家才能用（戰鬥中用「用藥／吃東西」）' }; // T-136
+  if (s.battle) return { ok:false, reason:'戰鬥中用「用藥／吃東西」' }; // T-153
+  if (s.exploring && d.cat !== 'kMedical' && d.cat !== 'kMedicine')
+    return { ok:false, reason:'路上只能用藥。吃的喝的，回家再說。' }; // T-153 Leo定案
   if (bagCount(s,itemId) <= 0) return { ok:false, reason:'背包裡沒有' };
   if (d.cat === 'kCatFood') return { ok:false, reason:'貓食，少波不吃' };
   if (d.cat === 'kFood'){
@@ -4030,6 +4034,7 @@ function bagList(s){
     else if (d.cat === 'kCatFood'){ usable = false; reason = '貓食，餵貓用'; }
     else if (d.cat === 'kCatToy'){ usable = false; reason = '貓玩具，陪貓玩用'; }
     else if (d.cat === 'kFood' && !d.ready_food){ usable = false; reason = '生食材，要先料理'; }
+    else if (d.cat === 'kFood' && s.exploring){ usable = false; reason = '路上只能用藥，吃的喝的回家再說'; } // T-153
     else if ((d.cat === 'kMedical' || d.cat === 'kMedicine') && s.hp >= maxHp(s) && !s.injured){ usable = false; reason = '沒傷沒病，不用藥'; }
     else if (EQUIP_DEFS[+id]){ usable = false; reason = isEquipped(s,+id) ? '裝備中' : '未裝備'; } // T-161
     else if (d.cat === 'kDecor'){ usable = false; reason = '裝飾品，放安全屋用'; }
@@ -6491,6 +6496,104 @@ function transactStall(s, stallId, gameSuccess, rng){
     msg: (free ? '' : '付出 '+itemName(st.pay_item)+' x'+st.pay_count+'，')
       + (granted > 0 ? '得到 '+itemName(st.get_item || 16)+' x'+granted : '沒中獎，沒有拿到東西') };
 }
+
+// ---------- T-153 黑市仲介＋潛變再生（Leo 12/24 定案） ----------
+// 潛變再生：2+floor((等級-1)/5)，上限 6/小時（Lv6/11/16/21 各升 1）。
+function regenPerHour(s){
+  const lv = Math.max(1, Math.floor(Number(s && s.level) || 1));
+  return Math.min(6, 2 + Math.floor((lv - 1) / 5)); }
+// 黑市排程：全域（不分縣市，跳縣不重置、不多刷），每 2-4 天擺攤一天。
+// 以存檔 baseSeed 決定間隔序列，同一天不管在哪一縣都同一結果。
+function blackMarketGap(seed, n){
+  let x = ((seed >>> 0) ^ Math.imul(n + 1, 2654435761)) >>> 0;
+  x ^= x >> 13; x = Math.imul(x, 1274126177) >>> 0; x ^= x >> 16;
+  return 2 + (x % 3); }
+function blackMarketSchedule(s){
+  const day = Math.max(1, Math.floor(Number(s.day) || 1));
+  let d = 1, n = 0;
+  while (d < day && n < 100000){ d += blackMarketGap(s.baseSeed || 1, n); n++; }
+  return { present:d === day, today:day, nextDay:d }; }
+function ensureBlackMarket(s){
+  if (!isPlainObj(s.blackMarket)) s.blackMarket = { day:0, count:0, by:{} };
+  const bm = s.blackMarket;
+  bm.day = Math.max(0, Math.floor(Number(bm.day) || 0));
+  bm.count = clamp(Math.floor(Number(bm.count) || 0), 0, 3);
+  if (!isPlainObj(bm.by)) bm.by = {};
+  for (const k of ['bandage','vitamin','local','furniture','can'])
+    bm.by[k] = clamp(Math.floor(Number(bm.by[k]) || 0), 0, 2);
+  if (bm.day !== s.day){ bm.day = s.day; bm.count = 0;
+    bm.by = { bandage:0, vitamin:0, local:0, furniture:0, can:0 }; }
+  return bm; }
+const BLACK_MARKET_FURNITURE = [50,51,52,53,54,55]; // 六槽通用家具（床/工作台/儲藏/燈/植物/牆面）
+function blackMarketMissingSlot(s){
+  ensureHouseState(s);
+  const owned = new Set();
+  s.house.decor.forEach(id => { if (id) { const d = ITEM_DEFS[id];
+    if (d && d.cat === 'kDecor') owned.add(d.aux); } });
+  for (const id of Object.keys(s.bag)){ const d = ITEM_DEFS[id];
+    if (d && d.cat === 'kDecor' && s.bag[id] > 0) owned.add(d.aux); }
+  for (let slot = 0; slot < 6; slot++) if (!owned.has(slot)) return slot;
+  return -1; }
+function blackMarketTrades(s){
+  const localId = COUNTY_LOCAL_MATERIAL[cityIndex(s)];
+  const slot = blackMarketMissingSlot(s);
+  return [
+    { id:'bandage', cost:[[13,3]], getItem:20, getCount:1, limit:1, group:'med',
+      sub:'血量 +30，受傷也一起處理' },
+    { id:'vitamin', cost:[[13,4]], getItem:22, getCount:1, limit:1, group:'med',
+      sub:'血量 +35' },
+    { id:'local', cost:[[13,2],[14,2]], getItem:localId, getCount:3, limit:2,
+      sub:'整修安全屋用，當地才找得到的材料' },
+    { id:'furniture', cost:[[13,8],[11,4]],
+      getItem:slot >= 0 ? BLACK_MARKET_FURNITURE[slot] : 0, getCount:1, limit:1,
+      slot, sub:slot >= 0 ? '補你缺的'+SLOT_NAMES[slot]+'槽家具' : '家具都齊了' },
+    { id:'can', cost:[[31,5]], getItem:1, getCount:1, limit:1,
+      sub:'零錢留著也沒用，換一罐吃的' },
+  ]; }
+function blackMarketList(s){
+  const sch = blackMarketSchedule(s), bm = ensureBlackMarket(s);
+  const medUsed = bm.by.bandage + bm.by.vitamin;
+  const trades = blackMarketTrades(s).map(t => {
+    const cost = t.cost.map(([item,count]) => ({ item, name:itemName(item),
+      count, have:bagCount(s,item) }));
+    const missing = cost.filter(c => c.have < c.count);
+    const used = bm.by[t.id] || 0;
+    let reason = '';
+    if (!sch.present) reason = '黑市仲介不在。過幾天再來看看。';
+    else if (isResting(s)) reason = '休息中';
+    else if (bm.count >= 3) reason = '今天換夠了。仲介收攤了，下次再來。';
+    else if (t.id === 'furniture' && t.slot < 0) reason = '家具都齊了，仲介沒得賣。';
+    else if (t.group === 'med' && medUsed >= 1) reason = '藥品這趟換過了，下次再來。';
+    else if (used >= t.limit) reason = '這件這趟換過了，下次再來。';
+    else if (missing.length) reason = '材料不足：還差 '
+      + missing.map(c => c.name+' '+(c.count-c.have)).join('、');
+    return { id:t.id, cost, getItem:t.getItem,
+      getName:t.getItem ? itemName(t.getItem) : '缺的家具',
+      getCount:t.getCount, limit:t.limit, used, sub:t.sub,
+      slot:(t.slot == null ? -1 : t.slot),
+      available:!reason, reason,
+      title:cost.map(c => c.name+' x'+c.count).join('＋')+' → '
+        +(t.getItem ? itemName(t.getItem) : '缺的家具')+' x'+t.getCount }; });
+  return { present:sch.present, nextDay:sch.nextDay, used:bm.count,
+    left:Math.max(0, 3 - bm.count), trades }; }
+function transactBlackMarket(s, tradeId){
+  const rb = restBlock(s); if (rb) return rb;
+  const info = blackMarketList(s);
+  const t = info.trades.find(x => x.id === tradeId);
+  if (!t) return { ok:false, reason:'沒有這個交換' };
+  if (!t.available) return { ok:false, reason:t.reason };
+  t.cost.forEach(c => bagRemove(s, c.item, c.count));
+  if (s.exploring) grantLoot(s, t.getItem, t.getCount);
+  else { bagAdd(s, t.getItem, t.getCount);
+    questOnLoot(s, t.getItem, t.getCount); checkQuestClaims(s); }
+  const bm = ensureBlackMarket(s);
+  bm.count++; bm.by[tradeId] = (bm.by[tradeId] || 0) + 1;
+  logPush(ensureDayLog(s).games, { name:'黑市仲介', success:true });
+  return { ok:true, tradeId, item:t.getItem, itemName:t.getName,
+    count:t.getCount, used:bm.count, left:Math.max(0, 3 - bm.count),
+    msg:'換到了 '+t.getName+' x'+t.getCount+'。這趟還能換 '
+      +Math.max(0, 3 - bm.count)+' 筆。' }; }
+
 function tavernIntel(s, rng){ // 酒館情報：在地權重5、通用1
   rng = rng || Math.random;
   const node = cityIndex(s);
@@ -7472,6 +7575,7 @@ const PetEngine = {
   startBattle, battleStepAttack, battleAttack, battleAbility, battleUseItem,
   battleFlee, startPendingEliteBattle, resolveHordeOffer, resolveBattleLose, resolveBattleWin,
   stallList, transactStall, tavernIntel, settleTavernPour,
+  regenPerHour, blackMarketList, transactBlackMarket, blackMarketSchedule, // T-153
   carInfo, buyCarColor, setCarColor, toggleCarDeco, startDrive, endDrive,
   weatherInfo, setRealWeather, applyOpenMeteo, openMeteoUrl, clearRealWeather,
   weatherFor, temperatureFor, weatherFromWmo, tempBandFromMeanTemp,
@@ -7778,7 +7882,7 @@ const STATE_FIELDS = [
   'pendingEventId','pendingEventScene','pendingEventBattle','pendingStall','pendingHuman',
   'pendingElite','difficulty','boss','pendingHorde','pendingHordeOffer','battle','battleReturnExploring',
   'lastEventId','catGapCells','catJoinedPending','npcFledMask','npcFledPending','dispatch',
-  'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','homeCountedEventId',
+  'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','blackMarket','homeCountedEventId',
   'homeCountedDay','quests','questDay','today','foundMask','foundBits','codexPity','car','drive','nodeArrivalPending','houseUnlockPending',
   'routeScaleV','countyNode','routeGatePending','routeGateSnooze','autoDepart','autoDepartAsked','visitNode','routeStarterMask',
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
@@ -8555,7 +8659,7 @@ const CLOUD_STATE_FIELDS = [
   'pendingEventId','pendingEventScene','pendingEventBattle','pendingStall','pendingHuman',
   'pendingElite','difficulty','boss','pendingHorde','pendingHordeOffer','battle','battleReturnExploring',
   'lastEventId','catGapCells','catJoinedPending','npcFledMask','npcFledPending','dispatch',
-  'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','homeCountedEventId',
+  'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','blackMarket','homeCountedEventId',
   'homeCountedDay','quests','questDay','today','foundMask','foundBits','codexPity','car','drive','nodeArrivalPending','houseUnlockPending',
   'routeScaleV','countyNode','routeGatePending','routeGateSnooze','autoDepart','autoDepartAsked','visitNode','routeStarterMask',
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
@@ -10899,7 +11003,8 @@ function statusPanel(){
    +line('心情',s.mood,100,'green')+'<p class="stat-note">'+esc(E.moodNote(s))+'</p>'
    +line('清潔度',s.house.cleanliness,100,'green')+'<p class="stat-note">'+esc(E.cleanNote(s))+'</p>'
    +line('體力',s.stamina,E.maxStamina(s),'green')+line('血量',s.hp,E.maxHp(s),'')
-   +'<div class="row"><div class="grow"><b>等級 Lv'+s.level+'</b></div></div>'
+   +'<div class="row"><div class="grow"><b>等級 Lv'+s.level+'</b><br><span class="note">潛變體質：每小時回復 '
+     +E.regenPerHour(s)+' 點血量。等級越高，回復越快。</span></div></div>' // T-153
    +(()=>{ const v=E.equipmentView(s); const worn=v.slots.filter(x=>x.itemId).map(x=>x.label+' '+x.name).join('・'); // T-161
      return '<div class="row"><div class="grow"><b>裝備</b><br><span class="note">'
        +(worn||'身上沒裝裝備')+'<br>攻擊 +'+v.atk+'・受傷 -'+v.armorPct+'%・探索 -'+v.stepDiscount+' 步/格</span></div></div>'; })()
@@ -11089,6 +11194,12 @@ function marketPanel(){
   const sorted=stalls.slice().sort((a,b)=>a.nodeReq-b.nodeReq||a.id-b.id); /* T-140 提案6縣市序 */
   openPanel('market','市集',
     '<p class="note">付費攤：失敗也成交，成功多拿 1 個，可重複玩。免費攤每天一次。玩完才扣，取消不扣。</p>'
+   +(()=>{ const bm=E.blackMarketList(s); // T-153 黑市仲介每2-4天擺攤一天、每訪限3筆
+     if(!bm.present) return rowBtn({title:'黑市仲介',sub:'今天不在。過幾天再來看看（下次約 Day '+bm.nextDay+'）。',
+       act:'black-market',arg:'',label:'不在',reason:'黑市仲介不在。過幾天再來看看。'});
+     return '<p class="note">黑市仲介今天在。拿用不到的材料，換藥、在地材料或家具。這趟還能換 '+bm.left+' 筆。</p>'
+       +bm.trades.map(t=>rowBtn({title:t.title,sub:t.sub,act:'black-market',arg:t.id,
+         label:'交換',reason:restingNow()?'休息中':(t.available?'':t.reason)})).join(''); })()
    +rowBtn({img:A('assets/spots/tavern.png'),title:'酒館',sub:'倒酒成功：狀態全滿（每天一次，探索中限定）',
      act:'tavern-open',label:'進酒館',reason:tavernGateReason()})
    +rowBtn({img:A('assets/spots/tavern.png'),title:'聽老闆情報',sub:'不用倒酒也能聽，喝過了照樣能聽',
@@ -13238,7 +13349,7 @@ document.addEventListener('click',e=>{
   if(restingNow()&&['open-feed','open-cook','menu-heal','menu-out','open-cats',
       'open-market','open-car','open-house','feed-item','bag-use','cook',
       'decor-place','decor-remove','house-clean','house-upgrade','house-repair','house-renovate','cat-feed-open',
-      'cat-feed','cat-pet','cat-play','cat-dispatch','dispatch-collect','stall-open',
+      'cat-feed','cat-pet','cat-play','cat-dispatch','dispatch-collect','stall-open','black-market', // T-153
       'equip-item','unequip-slot', // T-161 休息中不能換裝備
       'tavern-open','tavern-intel','play-open','sleep','event-choice',
       'human-exchange','human-detour','human-special','human-fight',
@@ -13261,6 +13372,9 @@ document.addEventListener('click',e=>{
     case 'menu-out': closePanel(); $('btn-out').click(); break;
     case 'open-cats': feedback('tap',btn); catPanel(); break;
     case 'open-market': feedback('tap',btn); stopGame(); marketPanel(); break;
+    case 'black-market': { const r=E.transactBlackMarket(s,arg); // T-153
+      if(done(r,'pickup')){ save(); toast(r.msg); }
+      refreshPanel(); render(); break; }
     case 'open-quests': feedback('tap',btn); questPanel(); break;
     case 'open-codex': feedback('tap',btn); codexPanel(); break;
     case 'open-stats': feedback('tap',btn); statsPanel(); break;
@@ -13342,6 +13456,7 @@ document.addEventListener('click',e=>{
       render(); break; }
     case 'bag-use': { const r=E.useItem(s,+arg);
       if(done(r,'eat')){ save(); /* T-136 補給即存檔不白費 */ const d=E.ITEM_DEFS[+arg];
+        if(s.exploring){ toast(r.msg); narrate(r.msg); refreshPanel(); renderExplore(); render(); break; } // T-153 路上用藥留在探索
         closePanel(); showView('home');
         if(d&&(d.cat==='kMedical'||d.cat==='kMedicine')) queueHomeAnim('heal',{msg:r.msg}); // T-109
         else queueHomeAnim('eat',{img:itemImg(+arg),msg:r.msg,
