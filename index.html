@@ -3631,6 +3631,7 @@ function tick(s, now){
     } else if (s.healthImport.dateKey < s.dateKey) s.healthImport.pending = false;
   }
   s.hourOfDay = now.getHours();
+  blackMarketNoteActive(s, now); // T-168 記開遊戲時段供黑市抽窗（作息母體）
   // 小睡結算（睡滿 3 分鐘才回復）
   if (s.restUntil && now.getTime() >= s.restUntil){
     s.restUntil = 0;
@@ -6955,17 +6956,12 @@ function transactHardwareGear(s, itemId){
 function regenPerHour(s){
   const lv = Math.max(1, Math.floor(Number(s && s.level) || 1));
   return Math.min(6, 2 + Math.floor((lv - 1) / 5)); }
-// 黑市排程：全域（不分縣市，跳縣不重置、不多刷），每 2-4 天擺攤一天。
-// 以存檔 baseSeed 決定間隔序列，同一天不管在哪一縣都同一結果。
-function blackMarketGap(seed, n){
-  let x = ((seed >>> 0) ^ Math.imul(n + 1, 2654435761)) >>> 0;
-  x ^= x >> 13; x = Math.imul(x, 1274126177) >>> 0; x ^= x >> 16;
-  return 2 + (x % 3); }
-function blackMarketSchedule(s){
-  const day = Math.max(1, Math.floor(Number(s.day) || 1));
-  let d = 1, n = 0;
-  while (d < day && n < 100000){ d += blackMarketGap(s.baseSeed || 1, n); n++; }
-  return { present:d === day, today:day, nextDay:d }; }
+// T-168 黑市商人出現規則（Leo 12/25，取代 T-153 每2-4天擺攤一天）：
+// 每天隨機出現兩小時，不預告確切時段、逛市集才發現；抽籤母體跟玩家
+// 最近幾天實際開遊戲時段走（保證有機會撞到、不知道哪兩小時）；
+// 連續兩天沒遇上，第三天拉長四小時＋模糊提示（只講上午/下午/晚上）。
+// 全域不分縣市（跳縣不重置）；窗以真實日期為單位、種子決定防重開重抽；
+// 每窗交換上限 3 筆照 T-153 不變（睡覺結算同日不重置上限防雙刷）。
 function ensureBlackMarket(s){
   if (!isPlainObj(s.blackMarket)) s.blackMarket = { day:0, count:0, by:{} };
   const bm = s.blackMarket;
@@ -6974,9 +6970,70 @@ function ensureBlackMarket(s){
   if (!isPlainObj(bm.by)) bm.by = {};
   for (const k of ['bandage','vitamin','local','furniture','can','gear']) // T-164
     bm.by[k] = clamp(Math.floor(Number(bm.by[k]) || 0), 0, 2);
-  if (bm.day !== s.day){ bm.day = s.day; bm.count = 0;
-    bm.by = { bandage:0, vitamin:0, local:0, furniture:0, can:0, gear:0 }; } // T-164
+  if (typeof bm.winDate !== 'string') bm.winDate = ''; // T-168 今日窗日期
+  bm.winStart = clamp(Math.floor(Number(bm.winStart)), -1, 23);
+  if (!isFinite(bm.winStart)) bm.winStart = -1;
+  bm.winDur = bm.winDur === 4 ? 4 : 2; // T-168 兩小時、連沒遇第三天四小時
+  bm.seen = !!bm.seen; // T-168 今天有沒有在市集遇上
+  bm.miss = clamp(Math.floor(Number(bm.miss) || 0), 0, 9); // T-168 連沒遇天數
+  bm.met = Math.max(0, Math.floor(Number(bm.met) || 0)); // T-168 累計遇上次數（台詞用）
+  if (!isPlainObj(bm.hist)) bm.hist = {}; // T-168 近7天開遊戲小時 {dateKey:[hour]}
   return bm; }
+function blackMarketNoteActive(s, now){ // T-168 tick 呼叫：記今天開過遊戲的小时
+  now = now || new Date();
+  const bm = ensureBlackMarket(s), k = dateKey(now), h = now.getHours();
+  const arr = Array.isArray(bm.hist[k]) ? bm.hist[k] : (bm.hist[k] = []);
+  if (!arr.includes(h)){ arr.push(h); arr.sort((a, b) => a - b); }
+  const cutoff = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
+  for (const d of Object.keys(bm.hist)) if (d < cutoff) delete bm.hist[d]; }
+function blackMarketHash(seed, str){ // T-168 確定性抽籤：同日重開不重抽
+  let x = (seed >>> 0) || 1;
+  for (let i = 0; i < str.length; i++){
+    x ^= str.charCodeAt(i) + i * 31; x = Math.imul(x, 2654435761) >>> 0;
+    x ^= x >> 13; }
+  x = Math.imul(x, 1274126177) >>> 0; x ^= x >> 16;
+  return x >>> 0; }
+function blackMarketDraw(s, bm, todayKey){ // T-168 換日抽新窗
+  if (bm.winDate && bm.winDate < todayKey){ // 結算連沒遇天數（含沒開遊戲的日子）
+    const gap = Math.max(1, Math.round(
+      (Date.parse(todayKey) - Date.parse(bm.winDate)) / 86400000));
+    bm.miss = clamp(bm.seen ? gap - 1 : bm.miss + gap, 0, 9); }
+  // 舊存檔遷移：今天已在舊排程換過的筆數保留，不因改版多給額度
+  const preserve = !bm.winDate && bm.day === s.day && bm.count > 0;
+  if (!preserve){ bm.count = 0;
+    bm.by = { bandage:0, vitamin:0, local:0, furniture:0, can:0, gear:0 }; }
+  bm.day = s.day; bm.winDate = todayKey; bm.seen = false;
+  bm.winDur = bm.miss >= 2 ? 4 : 2; // 連兩天沒遇：第三天拉長四小時
+  // 抽籤母體：近7天（不含今天，避免一開遊戲就撞上）開遊戲時段加權，
+  // 本時段權重3、前後一小時各1（有機會撞到、但猜不準確切兩小時）
+  const weights = {};
+  const addW = (start, w) => { const st = clamp(start, 0, 24 - bm.winDur);
+    weights[st] = (weights[st] || 0) + w; };
+  for (const d of Object.keys(bm.hist)){
+    if (d >= todayKey || !Array.isArray(bm.hist[d])) continue;
+    for (const h of bm.hist[d]){
+      const hh = clamp(Math.floor(Number(h) || 0), 0, 23);
+      addW(hh, 3); addW(hh - 1, 1); addW(hh + 1, 1); } }
+  if (!Object.keys(weights).length) // 無作息紀錄（新檔）：9:00-20:00 內隨機兩小時
+    for (let st = 9; st + bm.winDur <= 20; st++) weights[st] = 1;
+  const starts = Object.keys(weights).map(Number).sort((a, b) => a - b);
+  const total = starts.reduce((a, st) => a + weights[st], 0);
+  let r = blackMarketHash(s.baseSeed || 1, 'bm|' + todayKey) % total;
+  bm.winStart = starts[starts.length - 1];
+  for (const st of starts){ if (r < weights[st]){ bm.winStart = st; break; }
+    r -= weights[st]; } }
+function blackMarketSchedule(s, now){ // T-168 now 可注入供測試；UI 不顯示 start
+  now = now || new Date();
+  const bm = ensureBlackMarket(s), k = dateKey(now);
+  if (bm.winDate !== k && bm.winDate < k) blackMarketDraw(s, bm, k);
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const present = bm.winStart >= 0
+    && mins >= bm.winStart * 60 && mins < (bm.winStart + bm.winDur) * 60;
+  const hint = bm.miss >= 2 // 模糊提示只講時段帶、不講確切小時
+    ? '聽說今天' + (bm.winStart < 12 ? '上午' : bm.winStart < 18 ? '下午' : '晚上')
+      + '有人在市集角落出沒。' : '';
+  return { present, today:s.day, nextDay:0, start:bm.winStart, dur:bm.winDur,
+    miss:bm.miss, hint, seen:bm.seen, met:bm.met }; }
 const BLACK_MARKET_FURNITURE = [50,51,52,53,54,55]; // 六槽通用家具（床/工作台/儲藏/燈/植物/牆面）
 function blackMarketMissingSlot(s){
   ensureHouseState(s);
@@ -7005,8 +7062,9 @@ function blackMarketTrades(s){
     { id:'can', cost:[[31,5]], getItem:1, getCount:1, limit:1,
       sub:'零錢留著也沒用，換一罐吃的' },
   ]; }
-function blackMarketList(s){
-  const sch = blackMarketSchedule(s), bm = ensureBlackMarket(s);
+function blackMarketList(s, now){ // T-168 now 可注入供測試
+  const sch = blackMarketSchedule(s, now), bm = ensureBlackMarket(s);
+  if (sch.present && !bm.seen){ bm.seen = true; bm.met++; } // 逛市集遇上才算
   const medUsed = bm.by.bandage + bm.by.vitamin;
   const trades = blackMarketTrades(s).map(t => {
     const cost = t.cost.map(([item,count]) => ({ item, name:itemName(item),
@@ -7014,9 +7072,9 @@ function blackMarketList(s){
     const missing = cost.filter(c => c.have < c.count);
     const used = bm.by[t.id] || 0;
     let reason = '';
-    if (!sch.present) reason = '黑市仲介不在。過幾天再來看看。';
+    if (!sch.present) reason = '人不在。逛逛別的攤，晚點再繞回來。'; // T-168 不預告時段
     else if (isResting(s)) reason = '休息中';
-    else if (bm.count >= 3) reason = '今天換夠了。仲介收攤了，下次再來。';
+    else if (bm.count >= 3) reason = '今天換夠了。他收起布包：「再換下去，要被盯上了。」';
     else if (t.id === 'gear' && clamp(Math.floor(Number(s.countyNode) || 0),0,7) < 5)
       reason = '仲介說：這種好東西，往南一點才有。'; // T-164 稀有雲林後
     else if (t.id === 'gear' && !unownedRareEquip(s).length)
@@ -7035,12 +7093,13 @@ function blackMarketList(s){
       title:cost.map(c => c.name+' x'+c.count).join('＋')+' → '
         +(t.id === 'gear' ? '稀有裝備' // T-164
           : t.getItem ? itemName(t.getItem) : '缺的家具')+' x'+t.getCount }; });
-  return { present:sch.present, nextDay:sch.nextDay, used:bm.count,
-    left:Math.max(0, 3 - bm.count), trades }; }
-function transactBlackMarket(s, tradeId, rng){ // T-164 rng 供稀有裝備抽選
+  return { present:sch.present, nextDay:0, used:bm.count,
+    left:Math.max(0, 3 - bm.count), trades,
+    hint:sch.hint, miss:sch.miss, dur:sch.dur, met:bm.met }; } // T-168
+function transactBlackMarket(s, tradeId, rng, now){ // T-164 rng 稀有抽選；T-168 now 供測試
   rng = rng || Math.random;
   const rb = restBlock(s); if (rb) return rb;
-  const info = blackMarketList(s);
+  const info = blackMarketList(s, now);
   const t = info.trades.find(x => x.id === tradeId);
   if (!t) return { ok:false, reason:'沒有這個交換' };
   if (!t.available) return { ok:false, reason:t.reason };
@@ -7056,10 +7115,18 @@ function transactBlackMarket(s, tradeId, rng){ // T-164 rng 供稀有裝備抽�
   const bm = ensureBlackMarket(s);
   bm.count++; bm.by[tradeId] = (bm.by[tradeId] || 0) + 1;
   logPush(ensureDayLog(s).games, { name:'黑市仲介', success:true });
+  const react = { bandage:'他把繃帶推過來：「傷口先處理，別拖。」', // T-168 商人反應
+    vitamin:'他搖了搖藥瓶：「末日裡，這比錢管用。」',
+    local:'他掂了掂材料：「在地貨，不問來路。」',
+    furniture:'他拍拍布包：「缺的那件，給你留著了。」',
+    gear:'他壓低聲音：「好東西，別在外面亮出來。」',
+    can:'他把罐頭塞給你：「零錢換吃的，划算。」' }[tradeId] || '';
+  const left = Math.max(0, 3 - bm.count);
   return { ok:true, tradeId, item:getItem, itemName:getName,
-    count:t.getCount, used:bm.count, left:Math.max(0, 3 - bm.count),
-    msg:'換到了 '+getName+' x'+t.getCount+'。這趟還能換 '
-      +Math.max(0, 3 - bm.count)+' 筆。' }; }
+    count:t.getCount, used:bm.count, left,
+    msg:'換到了 '+getName+' x'+t.getCount+'。'+react
+      +(left ? '這趟還能換 '+left+' 筆。'
+             : '他收起布包：「今天就到這，別跟人說見過我。」') }; }
 
 function tavernIntel(s, rng){ // 酒館情報：在地權重5、通用1
   rng = rng || Math.random;
@@ -8071,7 +8138,7 @@ const PetEngine = {
   startBattle, battleStepAttack, battleAttack, battleAbility, battleUseItem,
   battleFlee, startPendingEliteBattle, resolveHordeOffer, resolveBattleLose, resolveBattleWin,
   stallList, transactStall, tavernIntel, settleTavernPour,
-  regenPerHour, blackMarketList, transactBlackMarket, blackMarketSchedule, // T-153
+  regenPerHour, blackMarketList, transactBlackMarket, blackMarketSchedule, blackMarketNoteActive, // T-153/T-168
   carInfo, buyCarColor, setCarColor, toggleCarDeco, startDrive, endDrive,
   weatherInfo, setRealWeather, applyOpenMeteo, openMeteoUrl, clearRealWeather,
   weatherFor, temperatureFor, weatherFromWmo, tempBandFromMeanTemp,
@@ -10604,7 +10671,7 @@ function closePanel(){ $('panel').classList.remove('open'); panelKind=''; pumpHo
 $('panel-close').onclick=()=>{ feedback('tap'); closePanel(); };
 let catFeedCatId=''; // T-141 餵食子層目前的貓（刷新/定時器重繪子層用）
 function refreshPanel(){ const k=panelKind; if(!k) return;
-  const builders={feed:feedPanel,bag:bagPanel,equip:equipPanel,cook:cookPanel,cats:catPanel,'cat-feed':()=>catFeedPanel(catFeedCatId),'battle-item':battleItemPanel,market:marketPanel, // T-161
+  const builders={feed:feedPanel,bag:bagPanel,equip:equipPanel,cook:cookPanel,cats:catPanel,'cat-feed':()=>catFeedPanel(catFeedCatId),'battle-item':battleItemPanel,market:marketPanel,blackmarket:blackMarketPanel, // T-161/T-168
     quests:questPanel,codex:codexPanel,map:mapPanel,car:carPanel,house:housePanel,
     letters:lettersPanel,diary:diaryPanel,checkin:checkinPanel,ruoshui:ruoshuiPanel,status:statusPanel,menu:menuPanel,weather:weatherPanel,health:healthPanel,saves:savesPanel,settings:settingsPanel};
   if(builders[k]) builders[k](); }
@@ -11715,12 +11782,15 @@ function marketPanel(){
   const sorted=stalls.slice().sort((a,b)=>a.nodeReq-b.nodeReq||a.id-b.id); /* T-140 提案6縣市序 */
   openPanel('market','市集',
     '<p class="note">付費攤：失敗也成交，成功多拿 1 個，可重複玩。免費攤每天一次。玩完才扣，取消不扣。</p>'
-   +(()=>{ const bm=E.blackMarketList(s); // T-153 黑市仲介每2-4天擺攤一天、每訪限3筆
-     if(!bm.present) return rowBtn({title:'黑市仲介',sub:'今天不在。過幾天再來看看（下次約 Day '+bm.nextDay+'）。',
-       act:'black-market',arg:'',label:'不在',reason:'黑市仲介不在。過幾天再來看看。'});
-     return '<p class="note">黑市仲介今天在。拿用不到的材料，換藥、在地材料或家具。這趟還能換 '+bm.left+' 筆。</p>'
-       +bm.trades.map(t=>rowBtn({title:t.title,sub:t.sub,act:'black-market',arg:t.id,
-         label:'交換',reason:restingNow()?'休息中':(t.available?'':t.reason)})).join(''); })()
+   +(()=>{ const bm=E.blackMarketList(s); // T-168 市集只見入口，點進商人才見交換
+     if(!bm.present) return rowBtn({img:A('assets/spots/stall.png'),title:'市集角落',
+       sub:'空攤位，布棚還在，地上有新踩的腳印。'+(bm.hint?' '+bm.hint:''),
+       act:'black-market-open',arg:'',label:'空著',
+       reason:'人不在。逛逛別的攤，晚點再繞回來。'});
+     return rowBtn({img:A('assets/spots/stall.png'),title:'角落的黑市商人',
+       sub:'斗篷下的人把布包往前推了推：「看貨，別聲張。」',
+       act:'black-market-open',arg:'',label:'進攤位',
+       reason:restingNow()?'休息中':''}); })()
    +rowBtn({img:A('assets/spots/tavern.png'),title:'酒館',sub:'倒酒成功：狀態全滿（每天一次，探索中限定）',
      act:'tavern-open',label:'進酒館',reason:tavernGateReason()})
    +rowBtn({img:A('assets/spots/tavern.png'),title:'聽老闆情報',sub:'不用倒酒也能聽，喝過了照樣能聽',
@@ -11744,6 +11814,24 @@ function marketPanel(){
       reason:restingNow()?'休息中':st.nodeReq<node?('在'+st.county+'，到當地才逛得到')
         :(st.available?'':st.reason)})).join(''));
   markSeenAfter('market',stalls.filter(st=>st.nodeReq<=node).map(st=>st.id)); // T-135 只標實際看到的攤位
+}
+function blackMarketPanel(){ // T-168 點進商人才見交換選項
+  const bm=E.blackMarketList(s);
+  if(!bm.present){ openPanel('blackmarket','市集角落',
+      '<img class="spot-img" style="display:block;margin:4px auto" src="'+esc(A('assets/spots/market.png'))+'" alt="">'
+     +'<p class="note">攤位空著，布棚下只剩一張摺凳和新踩的腳印。人不在，晚點再繞回來看看。</p>'
+     +(bm.hint?'<p class="note">'+esc(bm.hint)+'</p>':'')
+     +'<button class="plain-wide" data-act="open-market">回市集</button>'); return; }
+  const opening=bm.left<=0?'他把布包拉鍊拉上：「今天就到這。再換下去，我這攤子要被盯上了。」'
+    :bm.met<=1?'斗篷下的人抬起頭：「新面孔。規矩先講：貨看好再換，換了不退，別問來路。」'
+    :'他認出你，布包往前推了推：「又見面了。今天帶了什麼好東西？」';
+  openPanel('blackmarket','黑市商人',
+    '<img class="spot-img" style="display:block;margin:4px auto" src="'+esc(A('assets/spots/market.png'))+'" alt="">'
+   +'<p class="note">'+esc(opening)+'</p>'
+   +'<p class="note">拿用不到的材料，換藥、在地材料或家具。這趟還能換 '+bm.left+' 筆。</p>'
+   +bm.trades.map(t=>rowBtn({title:t.title,sub:t.sub,act:'black-market',arg:t.id,
+      label:'交換',reason:restingNow()?'休息中':(t.available?'':t.reason)})).join('')
+   +'<button class="plain-wide" data-act="open-market">回市集</button>');
 }
 function questPanel(){
   const q=E.questList(s);
@@ -13966,7 +14054,7 @@ document.addEventListener('click',e=>{
   if(restingNow()&&['open-feed','open-cook','menu-heal','menu-out','open-cats',
       'open-market','open-car','open-house','feed-item','bag-use','cook',
       'decor-place','decor-remove','house-clean','house-upgrade','house-repair','house-renovate','cat-feed-open',
-      'cat-feed','cat-pet','cat-play','cat-dispatch','dispatch-collect','stall-open','black-market', // T-153
+      'cat-feed','cat-pet','cat-play','cat-dispatch','dispatch-collect','stall-open','black-market','black-market-open', // T-153/T-168
       'equip-item','unequip-slot', // T-161 休息中不能換裝備
       'tavern-open','tavern-intel','play-open','sleep','event-choice',
       'human-exchange','human-detour','human-special','human-fight',
@@ -13989,6 +14077,7 @@ document.addEventListener('click',e=>{
     case 'menu-out': closePanel(); $('btn-out').click(); break;
     case 'open-cats': feedback('tap',btn); catPanel(); break;
     case 'open-market': feedback('tap',btn); stopGame(); marketPanel(); break;
+    case 'black-market-open': feedback('tap',btn); blackMarketPanel(); break; // T-168
     case 'black-market': { const r=E.transactBlackMarket(s,arg); // T-153
       if(done(r,'pickup')){ save(); toast(r.msg); }
       refreshPanel(); render(); break; }
