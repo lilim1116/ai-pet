@@ -226,6 +226,9 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 #panel[data-kind="saves"] textarea{font-size:16px;height:72px}
 #panel[data-kind="saves"] button.grey small{display:block}
 .diary-body{font-size:17px;line-height:1.9;min-height:220px;padding:6px 2px}
+/* T-170 日記本質感：橫線紙面（只墊底紋，不改字級/分頁） */
+.diary-body{background:repeating-linear-gradient(180deg,transparent 0 31px,rgba(120,90,40,.16) 31px 32px);
+  border:1px solid rgba(120,90,40,.28);border-radius:10px;padding:10px 14px}
 .diary-body p{margin:0 0 14px}
 .diary-nav{display:flex;gap:9px;margin-top:10px}
 .diary-nav button{flex:1;background:#fffaf0;border:2px solid #2b2118;border-radius:14px;padding:12px 4px;font-size:15.5px;font-weight:700}
@@ -1869,25 +1872,52 @@ function logLoot(s, id, count){
     L.lootOrder.push(id);
   L.loot[id] = (L.loot[id] || 0) + count; L.lootCount += count;
 }
+// T-170 日記去重鍵：同角色＋同天＋同全文＝同一篇（id 不同也算複製，
+// 雲端/本地衝突各生成一次、舊版隨機 id 灌爆都靠這把清）；不同天或
+// 不同內容不併、不遺失。保留較新者，同時間留較長、再同留 id 較小者
+// （合併順序無關、重複合併冪等）。
+function diaryContentKey(e){
+  return (e.characterId || 'shaobo') + '|' + (e.day || 0) + '|' +
+    String(e.body || '').replace(/\s+/g, ' ').trim();
+}
+function diaryBetter(a, b){
+  if (!a) return b; if (!b) return a;
+  if ((b.createdAt || 0) !== (a.createdAt || 0))
+    return (b.createdAt || 0) > (a.createdAt || 0) ? b : a;
+  if (String(b.body || '').length !== String(a.body || '').length)
+    return String(b.body || '').length > String(a.body || '').length ? b : a;
+  return String(b.id) < String(a.id) ? b : a;
+}
+function dedupeDiaries(list){
+  const byId = new Map();
+  for (const e of list) byId.set(e.id, diaryBetter(byId.get(e.id), e));
+  const byContent = new Map();
+  for (const e of byId.values()){
+    const k = diaryContentKey(e);
+    byContent.set(k, diaryBetter(byContent.get(k), e));
+  }
+  return Array.from(byContent.values())
+    .sort((a,b) => (a.day - b.day) || (a.createdAt - b.createdAt) ||
+      (String(a.id) < String(b.id) ? -1 : 1))
+    .slice(-DIARY_LIMIT);
+}
 function sanitizeDiaries(raw){
   if (!Array.isArray(raw)) return [];
-  const seen = new Set(), out = [];
+  const out = [];
   for (const e of raw){
     if (!e || typeof e !== 'object') continue;
     const body = typeof e.body === 'string' ? e.body : '';
     if (!body) continue;
-    const entry = {
+    out.push({
       id: String(e.id || ('legacy-' + (e.day || 0) + '-' + (e.createdAt || 0) + '-' + out.length)).slice(0, 128),
       characterId: String(e.characterId || 'shaobo').slice(0, 32),
       day: Math.max(1, Math.floor(Number(e.day) || 1)),
       dateKey: typeof e.dateKey === 'string' ? e.dateKey.slice(0, 16) : '',
       title: typeof e.title === 'string' && e.title ? e.title.slice(0, 200) : '那一天',
-      body: body.slice(0, 20000), createdAt: Math.max(0, Number(e.createdAt) || 0) };
-    if (seen.has(entry.id)) continue;
-    seen.add(entry.id); out.push(entry);
+      body: body.slice(0, 20000), createdAt: Math.max(0, Number(e.createdAt) || 0) });
   }
-  out.sort((a,b) => (a.day - b.day) || (a.createdAt - b.createdAt));
-  return out.slice(-DIARY_LIMIT);
+  // 先去重再截上限：舊存檔灌爆的複製篇不擠掉真正不同的舊篇
+  return dedupeDiaries(out);
 }
 function sanitizeDayLog(raw, s){
   const base = defaultDayLog(s.day, s.dateKey);
@@ -1931,16 +1961,9 @@ function diaryEntry(s, id){
 }
 // 雲端衝突選邊不遺失日記：兩邊聯集（同 id 留較新/較長），上限 60 篇。
 function mergeDiaries(a, b){
-  const byId = new Map();
-  for (const e of sanitizeDiaries([].concat(a || [], b || []))){
-    const prev = byId.get(e.id);
-    if (!prev || e.createdAt > prev.createdAt ||
-        (e.createdAt === prev.createdAt && e.body.length > prev.body.length))
-      byId.set(e.id, e);
-  }
-  return Array.from(byId.values())
-    .sort((x,y) => (x.day - y.day) || (x.createdAt - y.createdAt))
-    .slice(-DIARY_LIMIT);
+  // T-170：同 id 或同日同全文都只留一篇（見 dedupeDiaries），
+  // 不同日/不同內容全保留；合併冪等、順序無關。
+  return dedupeDiaries(sanitizeDiaries([].concat(a || [], b || [])));
 }
 
 // 句式池與組裝邏輯照實機正典 game-core/diary.cc（6.17.81）移植：
@@ -1952,38 +1975,98 @@ const DIARY_OPENING_GENERIC = [
   '寫一下好了。反正睡不著。', '今天……嗯。從哪裡寫起。',
   '手有點酸。字難看就難看吧，沒人看。', '本來不想寫的。算了，寫兩句。',
   '燈還亮著。趁還記得，記一下。', '沒什麼大事。就是想寫。',
-  '窗外很安靜。安靜到有點不習慣。', '今天過得比想像中快。回過神就晚上了。'];
+  '窗外很安靜。安靜到有點不習慣。', '今天過得比想像中快。回過神就晚上了。',
+  '本子快寫完了。下一本去哪找，還沒想。', '剛洗完手，水還是涼的。寫吧。',
+  '你好像睡了。那我小聲一點寫。', '一天又過去了。數了數，還活著，及格。',
+  '鉛筆鈍了。削的時候想起以前的事，想一半就停了。',
+  '今晚的月亮還行。看了一眼，進來寫字。'];
 const DIARY_OPENING_WEATHER = {
   0: ['今天出太陽。好久不見的，曬得人有點懶。', '晴天。衣服終於能乾了，這件事值得寫。',
-      '太陽很大。影子縮得很短，像沒跟上我。', '天氣好得不像末日。……就今天而已吧。'],
+      '太陽很大。影子縮得很短，像沒跟上我。', '天氣好得不像末日。……就今天而已吧。',
+      '曬了一天，脖子後面熱熱的。像以前夏天騎車那樣。',
+      '陽光照進屋裡，灰塵在光裡飄。看了很久，沒幹嘛。',
+      '晴。把被子拿出去曬，晚上應該好睡一點。'],
   1: ['陰天。天一直是灰的，心情也差不多。', '雲很厚。太陽大概請假了。',
-      '陰陰的。沒下雨，算客氣了。', '天灰灰的。適合放空，不適合想事情。'],
+      '陰陰的。沒下雨，算客氣了。', '天灰灰的。適合放空，不適合想事情。',
+      '整天沒什麼光。照片拍出來大概都像黃昏。',
+      '雲壓得很低。遠處的山只剩一個輪廓。',
+      '陰天適合睡覺。我沒睡，寫字。'],
   2: ['雨下整天。鞋子到現在還沒乾，放在門邊，滴了一小灘。',
       '梅雨。屋裡有股潮味，聞久了也習慣了。', '雨沒停過。聽著聽著，人就睏了。',
-      '又下雨。牆角那塊濕痕好像又大了一點。'],
+      '又下雨。牆角那塊濕痕好像又大了一點。',
+      '雨打在鐵皮屋頂上，吵得像有人在樓上跑。習慣了，居然有點安心。',
+      '騎樓下躲了一陣雨。看水沿著屋簷一串一串掉，發呆了很久。',
+      '濕氣重，書頁都軟了。字寫下去，紙有點透。'],
   3: ['下午打雷。聲音大得像有人在天上搬家具。', '雷陣雨來得急，走得也急。地上全是水窪。',
-      '雷聲一下一下的。貓都躲起來了，我沒有。', '暴雨下過一陣。窗戶被打得劈啪響。'],
+      '雷聲一下一下的。貓都躲起來了，我沒有。', '暴雨下過一陣。窗戶被打得劈啪響。',
+      '雷打得很近，燈閃了一下。心跳也跟著閃了一下。',
+      '雨停之後空氣很乾淨。聞起來像剛洗過的街道。',
+      '水溝滿了，漂著一片葉子，轉圈圈。看了半天。'],
   4: ['颱風。風大到門都在抖，今天哪裡都去不了。', '外面像有人在拆房子。我們在屋裡，算安全。',
-      '颱風天。把能收的都收進來了，剩下的聽天由命。', '風聲整天沒停。耳朵有點累。'],
+      '颱風天。把能收的都收進來了，剩下的聽天由命。', '風聲整天沒停。耳朵有點累。',
+      '招牌在外面晃，聲音一下一下的。希望它撐得住，我也撐得住。',
+      '停電邊緣的一天。蠟燭先備好了，沒用上，算賺到。',
+      '風把雨吹得斜的。窗邊濕了一圈，擦了又濕。'],
   5: ['起霧了。遠一點的東西全看不見，像世界被擦掉一半。',
       '霧很濃。走路都要看著腳下，怕踩到什麼。', '白茫茫的。聲音倒是傳得遠，怪怪的。',
-      '霧天。燈光暈成一團，看著有點冷清。'],
+      '霧天。燈光暈成一團，看著有點冷清。',
+      '霧裡的街道只剩輪廓。熟悉的路，走起來像第一次。',
+      '頭髮被霧打濕了。摸起來涼涼的，像清晨。',
+      '霧散得很慢。我也不急，慢慢來。'],
 };
 const DIARY_CLOSING = {
   injured: ['傷口還在。明天應該會好一點。大概。', '就這樣吧。帶著傷也要睡，睡了才會好。',
-            '你別擔心。我比看起來耐用。', '先睡。明天醒來再看看傷口。'],
+            '你別擔心。我比看起來耐用。', '先睡。明天醒來再看看傷口。',
+            '藥味還在手上。聞著聞著就睏了，睡。',
+            '今天先寫到這。手抬起來有點痛，不寫了。'],
   warm: ['……有你在，日子好像沒那麼難熬。就這樣，睡了。',
          '寫到這裡，突然想說謝謝。算了，當我沒寫。',
-         '你也早點睡。明天見——這句話以前很少說。', '今天這樣，夠了。有你陪著，夠了。'],
+         '你也早點睡。明天見——這句話以前很少說。', '今天這樣，夠了。有你陪著，夠了。',
+         '你今天笑了很多次。我數了，沒告訴你。睡了。',
+         '明天還要一起出門的話，我先把包包放門邊。晚安。'],
   moodGood: ['心情還不錯。難得。睡了。', '今天這樣，夠了。睡了，你也早點睡。',
-             '還行的一天。明天再說。', '嘴角好像有點翹。被發現就不好了，睡覺。'],
+             '還行的一天。明天再說。', '嘴角好像有點翹。被發現就不好了，睡覺。',
+             '今天的風很舒服。記下來，怕忘記舒服是什麼感覺。',
+             '難得輕鬆。趁心情好，趕快睡，別想太多。'],
   moodLow: ['就這樣吧。明天會不會好一點，我也不知道。', '累了。什麼都不想想，睡。',
-            '今天先到這裡。再寫下去要變抱怨了。', '明天再說。真的，明天再說。'],
+            '今天先到這裡。再寫下去要變抱怨了。', '明天再說。真的，明天再說。',
+            '頭有點重。燈關了，什麼都明天再說。',
+            '不想寫了。不是沒事，是事太多，挑不出來。'],
   plain: ['明天再說。', '睡了。', '就記到這裡。手酸。',
           '今天這樣。晚安——這句是寫給誰的，我也不知道。',
           '剩下的明天想。想不起來就算了。', '燈關了。明天見。',
-          '寫完了。沒什麼結論，人生也沒有。', '先這樣。睡醒再說。'],
+          '寫完了。沒什麼結論，人生也沒有。', '先這樣。睡醒再說。',
+          '本子合上。明天還在的話，再寫。',
+          '夜深了。外面偶爾有聲音，聽久了也就不怕了。',
+          '今天就這樣。不好不壞，也是一種好。',
+          '睡前喝了水。喉嚨舒服一點了。晚安。'],
 };
+// T-170 台灣日常氛圍句（寫字當下的周遭，不對應事件追蹤、不假造發生過的事）
+const DIARY_AMBIENT = [
+  '樓下超商的招牌還亮著一半。以前半夜肚子餓，穿拖鞋就下去了。',
+  '巷口早餐店的鐵門拉下來很久了。招牌上的蛋餅，看起來還是很好吃。',
+  '機車停在騎樓下，座墊積了一層灰。鑰匙不知道在誰口袋裡。',
+  '紅綠燈還在換。沒車，沒人，它還是很認真。',
+  '廟口的燈籠破了一個。風吹過去，搖得很慢。',
+  '鄰居陽台還掛著衣服，早就乾透了，顏色曬得很淡。',
+  '水塔在屋頂上，傍晚的時候影子拉得很長。',
+  '公車站牌倒了一半，時刻表還在。上面寫的班次，一班都不會來了。',
+  '夜市的攤車還在原地，帆布塌了一角。以前那攤鹽酥雞要排隊。',
+  '學校圍牆邊的榕樹還在。鬚根垂下來，像在等誰。',
+  '檳榔攤的霓虹燈滅了。以前整條路就它最亮。',
+  '鐵捲門被風吹得輕輕響。整條街，好像只有它還醒著。',
+  '路邊的變電箱貼著褪色的廣告。搬家、通水管，電話都打不通了。',
+  '田邊的水圳還在流。聲音很小，要蹲下來才聽得到。',
+  '老房子的磁磚牆缺了幾塊，露出裡面的紅磚。',
+  '遠處有狗叫，叫兩聲就停了。不知道是餓還是做夢。',
+  '窗台上停過一隻鳥，留了根羽毛。我沒丟，夾在本子裡。',
+  '街道的標線磨得差不多了。以前過馬路要看車，現在看心情。',
+  '巷子裡的洗衣店招牌還寫著「快速洗」。快不起來了。',
+  '屋頂的太陽能板蒙了灰。太陽還是照樣曬，沒人管它。',
+  '騎樓的柱子上貼著里長的公告，紙邊捲起來了。',
+  '河堤邊的草長得很高，風一吹整片倒向同一邊。',
+  '以前這時候，樓下會有垃圾車的音樂。現在安靜得很徹底。',
+  '便利商店門口的傘架還插著一把傘。主人大概不會回來拿了。'];
 function diaryFill(tpl, ctx){
   return tpl.replace(/\{(\w+)\}/g, (m,k) => ctx[k] != null ? ctx[k] : m);
 }
@@ -1992,6 +2075,12 @@ function diaryFill(tpl, ctx){
 function generateDiary(s, now, rng){
   const L = ensureDayLog(s);
   if (L.diaryWrittenFor === s.day) return null; // 同一天不重寫
+  // T-170：衝突合併後今天那篇可能已從另一台併進來（dayLog 旗標不在
+  // 這邊）——同日已有少波日記就不再生成第二篇，防合併後越寫越多。
+  if (Array.isArray(s.diaries) &&
+      s.diaries.some(e => e && e.characterId === 'shaobo' && e.day === s.day)){
+    L.diaryWrittenFor = s.day; return null;
+  }
   const city = ROUTE[cityIndex(s)][0];
   const wType = clamp(Math.floor(s.weather.type) || 0, 0, 5);
   const rain = wType === 2 || wType === 3 || wType === 4;
@@ -2015,201 +2104,353 @@ function generateDiary(s, now, rng){
     return { range:n => n <= 1 ? 0 : next() % n,
              chance:pct => (next() % 100) < pct }; };
   const diaryPick = (r, pool) => pool[r.range(pool.length)];
-  const R = diaryRng(seed ^ Math.imul(s.day, 2654435761));
+  // T-170：seed 已含 day，這裡再 xor 一次 day 會抵銷、開頭/結尾天天
+  // 同一個；改固定鹽，開頭/結尾/段數/順序隨天數變化。
+  const R = diaryRng(seed ^ 0x51AB3);
   const sub = salt => diaryRng(seed ^ salt);
+  const catPlay = L.cats.filter(c => c.kind === 'play');
+  const catPet = L.cats.filter(c => c.kind === 'pet');
+  const lastGame = L.games.length ? L.games[L.games.length - 1] : null;
+  const enemyName = L.enemies.length
+    ? String(L.enemies[L.enemies.length - 1]).replace(/（(擊退|擊殺)）$/, '') : '';
   const ctx = { city, cat: catAny ? catAny.name : '貓',
     item: lootIds.length ? itemName(lootIds[0]) : '一些東西',
     item2: lootIds.length > 1 ? itemName(lootIds[1]) : '',
     food: L.fed.length ? L.fed[L.fed.length - 1].name : '東西',
     dish: L.cooked.length ? L.cooked[L.cooked.length - 1] : '那一鍋',
-    game: L.games.length ? L.games[L.games.length - 1].name : '' };
+    game: lastGame ? lastGame.name : '',
+    stall: lastGame ? lastGame.name : '攤子',
+    spot: L.spots.length ? L.spots[L.spots.length - 1] : '那個地方',
+    human: L.humans.length ? L.humans[L.humans.length - 1].name : '那個人',
+    enemy: enemyName || '那隻' };
   const paras = []; // {weight, text}
   const add = (weight, pool, r, c) => paras.push({ weight,
     text: diaryFill(diaryPick(r || R, pool), Object.assign({}, ctx, c || {})) });
   const tail = (pool, r) => { paras[paras.length - 1].text += diaryPick(r, pool); };
 
-  // 出門與物資（正典三分支）
+  // 出門與物資（正典三分支，T-170 擴池）
   if (L.wentOut > 0 && L.lootCount > 0){
     const r = sub(0xE101);
     add(5, ['出門前本來想說算了。後來還是去了——櫃子裡剩的東西，我自己看了都心虛。翻到{item}，帶回來了。',
             '去廢墟那邊繞了一圈。找到{item}。運氣不算差。',
             '出門找東西。{item}，藏得還挺深，差點錯過。',
             '今天有出去。帶回{item}。包包有點重，心裡比較踏實。',
-            '翻東西翻到手髒。{item}到手，這樣就夠了，不貪心。'], r);
+            '翻東西翻到手髒。{item}到手，這樣就夠了，不貪心。',
+            '蹲在櫃子前翻到{item}。蹲太久，站起來的時候眼前黑了一下。',
+            '出去一趟，{item}入袋。回來的路上一直摸包包，確認還在。',
+            '找東西找到一半天色暗了。{item}抱在懷裡趕回來，像抱著什麼寶貝。'], r);
     if (lootIds.length > 1 && r.chance(65))
       paras[paras.length - 1].text += '還有' + ctx.item2 + '。先收好，之後用得上。';
-    else if (r.chance(40))
+    else if (r.chance(45))
       tail(['回來的路上一直看後面。習慣了。', '沒走太遠。夠了就回來，這是規矩。',
-            '路上很安靜。安靜有時候比吵更讓人緊張。'], r);
+            '路上很安靜。安靜有時候比吵更讓人緊張。',
+            '鞋底全是土，在門口跺了很久才進屋。',
+            '回來先洗手。洗了兩遍，指甲縫還是黑的。'], r);
   } else if (L.wentOut > 0){
     add(4, ['出門繞了一圈，沒什麼收穫。空手回來，鞋底倒是帶了不少泥。',
             '出去找東西。被翻過的地方就是被翻過，什麼都不剩。',
             '走了一趟，兩手空空。……也不是全無，至少確認那邊不用再去了。',
-            '出門了。回來時包包跟出門時一樣輕。這種日子也有。'], sub(0xE102));
+            '出門了。回來時包包跟出門時一樣輕。這種日子也有。',
+            '翻了半天，只翻到灰。咳了幾聲，回家。',
+            '今天運氣不在我這邊。櫃子全是空的，連老鼠都搬走了吧。',
+            '空手回來。你沒說什麼，還倒了水給我。……謝了。'], sub(0xE102));
   } else if (!rain){
     add(2, ['沒出門。在家待著，也沒什麼不好。', '今天沒出去。門口站了一下，又回來了。',
-            '整天在家。外面那個世界，先放它一天假。', '沒出門。理由……不想。理由夠了。'],
-      sub(0xE103));
+            '整天在家。外面那個世界，先放它一天假。', '沒出門。理由……不想。理由夠了。',
+            '在家修東西，修好一件，弄壞半件。算平手。',
+            '門窗都檢查了一遍。沒事，純粹手癢。',
+            '今天的活動範圍就是這間屋子。貓看起來比我還悶。'], sub(0xE103));
   }
-  // 戰鬥（正典）
+  // 戰鬥（正典，T-170 擴池＋敵人名字/多場）
   if (L.battlesLost > 0 || L.down){
     add(9, ['碰上了，沒打贏。怎麼回來的有點記不清，醒來已經在家了。這種事不要再來一次。',
             '今天輸了。輸得很難看。……活著回來就好，這句話我說給自己聽的。',
-            '打不過。跑也跑不掉的那種。現在還能寫字，算命大。'], sub(0xB201));
+            '打不過。跑也跑不掉的那種。現在還能寫字，算命大。',
+            '倒下的時候想的是：本子還沒寫完。醒來第一件事，居然是找本子。',
+            '輸了。躺在地上看天，天很藍，藍得有點過分。後來是你把我弄回來的吧。',
+            '今天差點就交代了。寫下來提醒自己：下次先跑，面子不值錢。'], sub(0xB201));
   } else if (L.battlesWon > 0){
     const r = sub(0xB202);
     add(9, ['回程在巷口碰上。躲不掉的那種。打完手有點抖，不是怕，是累的。……大概。',
             '今天動了手。贏了。贏了也不覺得高興，就是累。',
             '有一場。對方先靠過來的，我沒得選。結束之後站了很久才走。',
             '打贏了。衣服又破一個洞。這件還能穿多久，我也不知道。',
-            '碰上喪屍。處理掉了。寫下來是提醒自己：下次繞路。'], r);
-    if (r.chance(45))
+            '碰上喪屍。處理掉了。寫下來是提醒自己：下次繞路。',
+            '轉角撞上{enemy}。距離太近，沒得躲。打完坐在路邊喘了很久。',
+            '{enemy}。名字寫下來，免得下次又忘記牠有多難纏。贏了，手臂現在還在痠。',
+            '打的時候腦子很空，只剩下手在動。結束才發現，背全濕了。'], r);
+    if (L.battlesWon >= 2 && r.chance(70))
+      tail(['而且不只一場。今天的運氣，全花在活下來上了。',
+            '後來又來一隻。一天兩場，夠了，真的夠了。',
+            '第二場打得更慢。不是怕，是沒力了。'], r);
+    else if (r.chance(45))
       tail(['你別那個表情，我有處理。', '這種事，習慣了也不代表喜歡。',
-            '手洗了三遍。味道還在。'], r);
+            '手洗了三遍。味道還在。', '回來路上一直回頭。確認沒跟上來，才敢放慢腳步。'], r);
   }
   if (s.injured && L.battlesWon === 0 && L.battlesLost === 0 && !L.down)
     add(5, ['身上還帶著傷。不嚴重，就是提醒我走路看路。',
-            '傷口還沒好。動作慢一點就是了。'], sub(0xB203));
+            '傷口還沒好。動作慢一點就是了。',
+            '傷口結痂了，有點癢。忍住沒抓，我很克制。',
+            '今天換了紗布。舊的那塊，丟之前看了一眼。恢復得還行。',
+            '帶傷的一天，什麼都慢半拍。你也沒催我。'], sub(0xB203));
   if (L.medicine > 0)
     add(4, ['用了藥。你遞過來的時候，我沒說謝。……謝了。',
             '包紮好了。手法比以前熟練，這算好事嗎。',
-            '吃了藥，有點睏。藥效吧，應該是。'], sub(0xB204));
-  // 吃食（正典：料理優先於餵食）
+            '吃了藥，有點睏。藥效吧，應該是。',
+            '藥苦得要命。以前會配飲料，現在配水，還是一樣苦。',
+            '你盯著我把藥吃完，像怕我偷偷吐掉。……被你看穿過一次，認了。',
+            '傷口處理過了，涼涼的。晚上應該能睡個好覺。'], sub(0xB204));
+  // 吃食（正典：料理優先於餵食，T-170 擴池＋最愛食物）
   if (L.cooked.length){
     const r = sub(0xC301);
     add(5, ['煮了{dish}。熱的東西吃下去，人會比較像人。',
             '今天下廚，{dish}。味道普通，但我吃完了。',
             '{dish}煮好了。香氣飄出去的時候，我有點緊張，又有點得意。',
-            '煮{dish}。火候差一點，還是吃光了。浪費不好。'], r);
-    if (r.chance(40))
+            '煮{dish}。火候差一點，還是吃光了。浪費不好。',
+            '{dish}。切菜的時候想起以前的廚房，想一半就專心切了，怕切到手。',
+            '鍋子冒煙的那一刻，整間屋子都是味道。貓都醒了。',
+            '煮{dish}，多煮了一點。明天熱來吃，省一頓功夫。'], r);
+    if (r.chance(45))
       tail(['你說好吃。我就當真了。', '下次鹽少放一點。記下來，免得又忘。',
-            '鍋子洗了。廚房小，洗起來也快。'], r);
+            '鍋子洗了。廚房小，洗起來也快。',
+            '吃完坐在原地發呆。吃飽的人，煩惱都變小了。'], r);
   } else if (L.fed.length){
-    add(3, ['{food}吃了一半，剩下的封好放回去。味道就那樣。以前會嫌，現在不會了。',
-            '吃了{food}。不餓了，就這樣。',
-            '你給的{food}，我吃完了。沒說什麼，心裡有數。',
-            '{food}。邊吃邊想以前的事，想一半就停了。吃飯專心點。'], sub(0xC302));
+    const favFood = L.fed.some(f => f.fav);
+    add(3, favFood
+      ? ['{food}。是我喜歡的那個。你記得，我沒說破。吃得很慢，捨不得一下吃完。',
+         '今天有{food}。咬第一口的時候，心情直接好了一半。',
+         '你給的{food}，正中下懷。……我是不是太好收買了。']
+      : ['{food}吃了一半，剩下的封好放回去。味道就那樣。以前會嫌，現在不會了。',
+         '吃了{food}。不餓了，就這樣。',
+         '你給的{food}，我吃完了。沒說什麼，心裡有數。',
+         '{food}。邊吃邊想以前的事，想一半就停了。吃飯專心點。',
+         '啃{food}啃到一半，貓在旁邊看。分了她一小口，公平。',
+         '今天的{food}有點涼。涼的也吃，胃很配合。'], sub(0xC302));
   }
-  // 貓（正典：回來＞派遣＞餵食，取一；入隊為網頁補充段落）
+  // 貓（正典：回來＞派遣＞餵食，取一；入隊為網頁補充段落，T-170 擴池）
   if (catJoin)
     add(10, ['{cat}跟我回家了。……家裡多了一隻貓。寫下來還是覺得不真實。',
              '今天{cat}決定留下來。牠睡在角落，呼吸很輕。我看了很久。',
-             '多了一個同伴。{cat}。以後出門前，要記得留門縫了。'],
+             '多了一個同伴。{cat}。以後出門前，要記得留門縫了。',
+             '{cat}進門的時候先巡了一圈，跳上櫃子，像在驗收。行吧，這裡也是妳的了。',
+             '家裡多了一隻{cat}。碗要多一個，位置要多一個，心也要多一個。麻煩。……不討厭。'],
       sub(0xCA04), { cat: catJoin.name });
   else if (catReturn > 0)
     add(7, ['{cat}回來了。帶了東西回來，神氣得像打贏了一樣。摸了摸她的頭，她沒躲。',
             '{cat}從外面回來，毛有點亂。先給她水，再看她帶了什麼。',
-            '等了一陣，{cat}回來了。門一開她就鑽進來，好像外面沒什麼大不了。'], sub(0xCA01));
+            '等了一陣，{cat}回來了。門一開她就鑽進來，好像外面沒什麼大不了。',
+            '{cat}回來了，嘴裡叼著東西，尾巴翹得很高。行，妳最厲害。',
+            '聽到抓門聲就知道是{cat}。開門，她先蹭了我的腳，才進屋。',
+            '{cat}帶回來的東西擺在地上，像在等我誇她。誇了，她假裝沒聽到。'], sub(0xCA01));
   else if (catDispatch > 0)
     add(6, ['派{cat}出去了。她走的時候頭也不回。……早點回來。',
             '{cat}出門找東西了。屋裡少了一隻貓，安靜得有點過頭。',
-            '讓{cat}出去繞繞。她比我靈活，這點我認了。'], sub(0xCA02));
+            '讓{cat}出去繞繞。她比我靈活，這點我認了。',
+            '{cat}出門前回頭看了一眼。就一眼，然後鑽進巷子不見了。',
+            '派{cat}出去之後，我一直看窗外。看什麼，我也不知道。',
+            '{cat}不在，碗空著。習慣真可怕，才多久就習慣了。'], sub(0xCA02));
   else if (catFeed > 0)
     add(6, ['{cat}今天很黏。吃東西的時候就蹲在旁邊看，好像那份是她的一樣。分了她一點，吃完就跑，一點義氣都沒有。算了，貓嘛。',
             '餵了{cat}，她吃得很認真，尾巴一直晃。看著看著，心情好了一點。',
             '{cat}吃飽就睡，睡在我腳邊。腳麻了也不敢動。……我到底在幹嘛。',
-            '給{cat}吃的。她先聞了聞才吃，挑剔。跟誰學的。'], sub(0xCA03));
-  // 互動（正典：玩耍/摸摸/陪伴取最突出的一件）
+            '給{cat}吃的。她先聞了聞才吃，挑剔。跟誰學的。',
+            '餵{cat}的時候她把頭埋進碗裡，吃得呼嚕呼嚕。聽著聽著我也餓了。',
+            '{cat}吃完舔了舔嘴，跳上我的腿。重。……沒趕她下去。',
+            '今天{cat}的食慾很好，碗舔得乾乾淨淨。好現象，記下來。'], sub(0xCA03));
+  // 互動（正典：玩耍/摸摸/陪伴取最突出的一件，T-170 擴池）
   if (L.plays > 0 && L.plays >= L.pets)
     add(5, ['你陪我玩了一會兒。我漏接的次數，我們就不要算了。笑那麼大聲，隔壁喪屍都聽見了。',
             '玩耍的時候時間過得快。快到我有點捨不得。……沒說出口。',
             '今天有玩。二十八歲的人了，還玩得這麼認真。算了，沒人看見。',
-            '你笑起來的樣子，我記住了。寫下來怕忘。'], sub(0xD401));
+            '你笑起來的樣子，我記住了。寫下來怕忘。',
+            '玩到一半你耍賴。我讓你了，下次不讓。……大概還是會讓。',
+            '輸給你的那一局，我記著。不是記仇，是記著今天很開心。',
+            '玩累了坐著喘氣，肩膀靠在一起。沒人說話，也沒人躲開。'], sub(0xD401));
   else if (L.pets > 0)
     add(5, ['你摸我頭的時候，我本來想躲的。沒躲。……就這樣吧，沒什麼好寫的。',
             '被摸了摸。傭兵的尊嚴呢。算了，舒服比較重要。',
             '你的手很暖。這句話我不會當面說。',
-            '摸摸這種事，以前覺得小孩子氣。現在……嗯。'], sub(0xD402));
+            '摸摸這種事，以前覺得小孩子氣。現在……嗯。',
+            '你摸了很久。我假裝在看別的地方，其實哪裡都沒看。',
+            '頭被摸的時候，傷口好像都不痛了。錯覺。……好錯覺。',
+            '今天被摸了好幾次。再這樣下去，我要變貓了。'], sub(0xD402));
   else if (L.talks > 0)
     add(4, ['今天跟你說了不少話。我話不多，你知道的。能說這麼多，算例外。',
             '聊了一陣。聊什麼忘了，記得感覺不錯。這樣就夠了。',
-            '你說話的時候我有在聽。沒回應不代表沒聽。'], sub(0xD403));
-  // 小遊戲（正典）
+            '你說話的時候我有在聽。沒回應不代表沒聽。',
+            '你講以前的事，講到一半笑出來。我跟著笑，雖然不太懂笑點。',
+            '聊到天黑。話題換了好幾個，沒有一個是重要的。重要的都在旁邊。',
+            '你問我怕不怕。我說還好。……其實有一點，你別傳出去。'], sub(0xD403));
+  // 市集/攤位（T-170：用 games 記的攤位名組裝；黑市/酒館/五金分開寫）
   if (L.games.length){
     const won = L.games.some(g => g.success);
-    add(4, won ? ['攤位那個小遊戲，我贏了。手氣不錯，老闆臉有點僵。',
-                  '玩小遊戲贏了東西。靠手藝吃飯的感覺，還不賴。',
-                  '今天手很穩。贏回來的東西，先收好。']
-               : ['小遊戲輸了。差一點點。差一點點最氣人。',
-                  '攤位玩了一下，沒贏。老闆笑得很客氣，我更氣了。',
-                  '手氣不好。算了，就當散步。'], sub(0xE501));
+    const gname = lastGame ? lastGame.name : '';
+    if (gname === '黑市仲介')
+      add(6, ['今天見了那個不問來路的人。東西換到了，話沒多說。這種交易，寫下來就好，別寫太細。',
+              '布包那個人又出現了。換完他就走，像沒來過。我也當沒見過。',
+              '跟仲介換了東西。他壓低聲音的樣子，害我也跟著小聲。'], sub(0xE502));
+    else if (gname === '酒館倒酒')
+      add(5, won ? ['酒館那杯倒得漂亮，老闆點了點頭。喝完胃是暖的，人也是。',
+                    '在酒館坐了一會兒。酒沒灑，面子保住了。']
+                 : ['酒灑了。老闆笑笑沒說話，我更不好意思。',
+                    '倒酒手抖，灑了一點。……就一點，別記太清楚。'], sub(0xE503));
+    else if (gname === '五金材料行')
+      add(5, ['去五金行買了東西。老闆說路上小心，別硬碰硬。我點頭，記住了。',
+              '五金行的鐵味很重，聞久了居然有點安心。東西買到了，回家。'], sub(0xE504));
+    else
+      add(4, won ? ['{stall}那個小遊戲，我贏了。手氣不錯，老闆臉有點僵。',
+                    '在{stall}贏了東西。靠手藝吃飯的感覺，還不賴。',
+                    '今天手很穩，{stall}那攤被我贏了一把。東西先收好。',
+                    '{stall}的老闆說我運氣好。運氣這種東西，有就用，別省。',
+                    '贏了。走出{stall}的時候，腳步都輕了一點。']
+                 : ['{stall}的小遊戲輸了。差一點點。差一點點最氣人。',
+                    '{stall}玩了一下，沒贏。老闆笑得很客氣，我更氣了。',
+                    '手氣不好，{stall}那攤今天不旺我。算了，就當散步。',
+                    '輸了，但老闆多聊了兩句。消息比獎品有用，有時候。',
+                    '在{stall}站了很久，還是沒贏。回家路上一直想那一手。'], sub(0xE501));
   }
-  // 事件（含蓄提，不寫標題；正典）
+  // 事件（含蓄提，不寫標題；正典，T-170 擴池）
   if (L.events.length)
     add(6, ['路上那件事，我還在想。就不寫了，寫了也想不通。',
             '今天遇到一件怪事。……算了，過去了。',
             '有件事卡在心裡。明天再想，今晚先放著。',
-            '遇到的人和事，越來越難用好壞分了。末日教的。'], sub(0xF601));
-  // 休息（正典；貓句只在有貓互動的日子）
+            '遇到的人和事，越來越難用好壞分了。末日教的。',
+            '今天那個選擇，我選了。對不對，以後才知道。先寫下來，免得假裝沒選過。',
+            '有些事當下沒感覺，晚上寫字才慢慢浮上來。就是今天這種。',
+            '路上停下來想了很久。想通了沒有？沒有。但腳步輕了一點。'], sub(0xF601));
+  // 休息（正典；貓句只在有貓互動的日子，T-170 擴池）
   if (L.rests > 0){
     const r = sub(0xA701);
     const pool = ['下午睡了一小下，醒來天還亮著，有點不習慣。',
       '小睡了一下。夢到以前的事，醒來忘了大半。忘了也好。',
       '休息的時候什麼都不想。腦子放空，原來這麼舒服。',
-      '睡了個午覺。貓在旁邊，呼吸聲很規律，催眠。'];
-    let idx = r.range(4);
+      '睡了個午覺。貓在旁邊，呼吸聲很規律，催眠。',
+      '靠著牆瞇了一會兒，醒來脖子很痠。休息品質，普通。',
+      '你讓我休息，自己在旁邊忙。……謝了，我有睡著，真的。'];
+    let idx = r.range(pool.length);
     if (idx === 3 && !catToday) idx = 0;
     paras.push({ weight:2, text:pool[idx] });
   }
-  // 步數帶（正典 8000 / <1500 且沒出門）
+  // 步數帶（正典 8000 / <1500 且沒出門，T-170 加中段）
   if (L.steps >= 8000)
     add(1, ['今天走了很多路。腳底板在抗議，我假裝沒聽見。',
-            '腿有點軟。走太多路的一天，睡得應該很好。'], sub(0x5701));
+            '腿有點軟。走太多路的一天，睡得應該很好。',
+            '走到襪子都磨薄了。明天換一雙，還有得換就好。'], sub(0x5701));
   else if (L.steps > 0 && L.steps < 1500 && L.wentOut === 0)
     add(1, ['今天沒走多少路。身體想偷懶，就讓它偷一天。',
-            '幾乎沒動。身體沉沉的，像沒睡飽。'], sub(0x5702));
-  // 縣市（正典 38%）
+            '幾乎沒動。身體沉沉的，像沒睡飽。',
+            '一整天沒走幾步。貓走的都比我多。'], sub(0x5702));
+  else if (L.steps >= 4000 && R.chance(40))
+    add(1, ['今天走的路剛剛好。不多不少，腳還聽話。',
+            '走了不少，鞋帶鬆了兩次。蹲下來綁的時候，看了很久的街道。'], sub(0x5706));
+  // 縣市（正典 38%；只寫已抵達的現地，不提未抵達縣名）
   if (R.chance(38))
     add(1, ['還在{city}一帶。往南的路還長，慢慢走。',
             '{city}這邊，待久了有點熟。熟到知道哪條巷子風大。',
-            '離台南還遠。先把今天過完。'], sub(0x5703));
-  // ---- 網頁補充事實（正典 day log 未含，同權重制）----
+            '在{city}的日子，街道慢慢有了名字。不只是路，是去過的地方。',
+            '{city}的傍晚很好看。以前沒注意過，現在會停下來看。'], sub(0x5703));
+  // ---- 網頁補充事實（正典 day log 未含，同權重制；T-170 擴池＋新來源）----
   if (L.letters > 0)
     add(7, ['今天撿到一封信。別人的字，別人的日子。看完之後安靜了很久。',
             '又找到一封以前的信。寫信的人大概沒想到，會被我讀到。',
-            '信收好了。有些話，隔了這麼久還是很重。'], sub(0xF602));
+            '信收好了。有些話，隔了這麼久還是很重。',
+            '信裡寫到一頓飯，寫得很仔細。看得我也餓了，也想家了。',
+            '讀信的時候你沒吵我。讀完，我把信摺好，放回原處再拿出來。最後收著了。',
+            '別人的信，別人的牽掛。我們能做的，就是好好讀完。'], sub(0xF602));
   if (L.arrivedCity)
     add(9, ['走到{city}了。路牌出現的時候，站著看了很久。',
             '抵達{city}。離出發的地方，又遠了一點。',
-            '{city}。新的地方，新的街道。心裡有點空，也有一點期待。'],
+            '{city}。新的地方，新的街道。心裡有點空，也有一點期待。',
+            '進{city}的時候天快黑了。先找今晚睡的地方，明天再認識這裡。',
+            '到{city}了。腳很痠，心很滿。離想去的地方，又近了一步。'],
       sub(0x5704), { city:L.arrivedCity });
   if (L.shooting.length)
     add(8, ['今天開了槍。耳朵到現在還有點嗡嗡的。',
             '射擊的時候手很穩。結束之後，才發現肩膀全是汗。',
-            '子彈一顆一顆數著用。還好，夠了。'], sub(0xB205));
+            '子彈一顆一顆數著用。還好，夠了。',
+            '槍聲在街道裡傳很遠。打完立刻離開，不敢停留。',
+            '扣扳機之前吸了一口氣。……這種事，永遠習慣不了，也不該習慣。'], sub(0xB205));
   if (L.hordeDodged > 0 || L.hordeEscaped > 0)
     add(8, ['屍潮的動靜很嚇人。今天能全身而退，運氣占了一半。',
             '聽到那種聲音，腳自己就跑起來了。',
-            '今天差點被圍住。現在寫字，手還是有點不穩。'], sub(0xB206));
+            '今天差點被圍住。現在寫字，手還是有點不穩。',
+            '躲在騎樓柱子後面，大氣不敢出。等聲音過去，腿都麻了。',
+            '跑的時候包包一直撞背。東西沒掉，人也沒事，夠了。'], sub(0xB206));
   if (L.humans.length)
     add(7, ['今天遇到了人。活生生的人。說了幾句話，現在還在想對方的表情。',
             '路上碰到人，交換了點東西。這種時候，世界好像還沒完全停下來。',
-            '遇到人總是讓我緊張。比遇到喪屍還緊張。'], sub(0xF603));
+            '遇到人總是讓我緊張。比遇到喪屍還緊張。',
+            '遇到{human}。聊了幾句，互相打量。末日裡的禮貌，就是保持距離。',
+            '{human}的聲音有點啞，像很久沒跟人說話。我也是。',
+            '跟{human}分開的時候，互相點了點頭。祝好運，沒說出口，但都懂。'], sub(0xF603));
   if (L.fled > 0 && L.battlesWon === 0 && L.battlesLost === 0)
     add(6, ['今天跑了。跑得很快，頭也沒回。活著比面子重要。',
-            '遇到狀況，先撤了。不丟臉。'], sub(0xB207));
+            '遇到狀況，先撤了。不丟臉。',
+            '跑到肺快炸了才停。回頭看，沒跟上來。坐路邊笑了，笑自己。',
+            '撤退也是一種本事。今天這本事用得很好。'], sub(0xB207));
   if (L.codex.length)
     add(4, ['今天撿到一個小東西，{item}。沒什麼用，可是捨不得丟。',
-            '發現了{item}。以前的人留下的痕跡，握在手裡有點涼。'],
+            '發現了{item}。以前的人留下的痕跡，握在手裡有點涼。',
+            '{item}。擦乾淨放進包裡。不是寶貝，是證據——證明這裡以前有人好好生活過。'],
       sub(0xF604), { item:L.codex[L.codex.length - 1] });
   if (L.recipes.length)
     add(4, ['學會了一道新的料理。改天煮來試試，失敗了也沒人笑。',
-            '找到食譜了。字跡有點糊，慢慢看還是看得懂。'], sub(0xC303));
+            '找到食譜了。字跡有點糊，慢慢看還是看得懂。',
+            '新食譜，材料不難找。改天煮給你吃，先說好，不好吃也要吃完。'], sub(0xC303));
   if (L.cleans > 0)
     add(2, ['把屋子整理了一下。灰塵很多，心情倒是亮了一點。',
-            '打掃完，地板看起來順眼多了。'], sub(0xA702));
+            '打掃完，地板看起來順眼多了。',
+            '掃出一堆灰，倒掉的時候打了三個噴嚏。屋子乾淨了，我也清醒了。',
+            '擦窗戶的時候，外面的街道看起來都清楚了一點。'], sub(0xA702));
   if (L.levelUps > 0)
     add(5, ['感覺自己比以前能撐了。不是錯覺，身體知道。',
-            '今天好像又往前了一步。慢慢來，不急。'], sub(0x5705));
-
-  // 取捨與順序（正典：豐富度/專注日/簡短日 + 權重抖動挑段 + 洗牌）
+            '今天好像又往前了一步。慢慢來，不急。',
+            '以前扛不動的，現在扛得動了。寫下來，怕自己忘記有在變強。'], sub(0x5705));
+  // T-170 新段落：搜查/貓玩耍摸摸/答應的事/回家次數/飽餓/屋況/氛圍
+  if (L.searches >= 4)
+    add(3, ['今天在{spot}一帶翻了很久。手套都磨破了，東西倒是沒白翻。',
+            '翻找是體力活。蹲下、站起、再蹲下，膝蓋在抗議。',
+            '在{spot}翻到最後，連角落都沒放過。仔細，是活下去的本事。'], sub(0xE601));
+  else if (L.emptySearches >= 2)
+    add(3, ['翻了好幾處都是空的。以前的人搬得很乾淨，連一點渣都不留。',
+            '空櫃子看多了，心情也空空的。回家喝水，調整一下。'], sub(0xE602));
+  if (catPlay.length)
+    add(5, ['陪{cat}玩了一會兒。她撲來撲去，精力用不完。我看著看著就笑了。',
+            '{cat}玩瘋了，尾巴炸開。玩完倒在我旁邊，秒睡。貓的開關真簡單。',
+            '逗{cat}逗到她翻肚子。信任這種東西，貓給得很乾脆。'],
+      sub(0xCA05), { cat:catPlay[catPlay.length - 1].name });
+  else if (catPet.length && catFeed === 0 && !catJoin)
+    add(4, ['摸了摸{cat}，她呼嚕呼嚕的。手停下來，她還用頭頂我的手。',
+            '{cat}今天給摸，還蹭了兩下。難得，記下來當證據。'],
+      sub(0xCA06), { cat:catPet[catPet.length - 1].name });
+  if (L.questsDone > 0)
+    add(4, ['答應人家的事，今天做完了。鬆一口氣，像卸下一個包。',
+            '欠的那件事結清了。末日裡還能守約，感覺不錯。',
+            '把答應的事辦完，回來的路上腳步很輕。'], sub(0xF605));
+  if (L.homeReturns >= 2)
+    add(2, ['今天進進出出好幾趟。門開了又關，關了又開，像以前趕著上班的日子。',
+            '回來又出去，出去又回來。鑰匙……現在不用鑰匙了，習慣還在。'], sub(0xE603));
+  if (s.satiety < 35 && !L.cooked.length && !L.fed.length)
+    add(3, ['肚子餓得有點空。喝水墊著，明天先找吃的，寫在第一行。',
+            '餓的時候脾氣會變差。我有忍住，沒對你發火。……應該沒有。'], sub(0xC304));
+  if (s.house && s.house.cleanliness <= 35 && !L.cleans)
+    add(2, ['屋子有點亂，灰也厚。明天打掃，今天先假裝沒看見。',
+            '角落堆了東西，越堆越高。貓倒是很喜歡，鑽進去睡。'], sub(0xA703));
+  if ((L.fed.length || L.medicine > 0) && (L.pets > 0 || L.plays > 0 || L.talks > 0))
+    add(4, ['你今天管得有點多。吃的、藥、還陪我說話。……不討厭，真的。',
+            '被照顧的一天。以前總覺得欠人情，現在學著接受了。'], sub(0xD404));
+  if (R.chance(55))
+    add(1, DIARY_AMBIENT, sub(0xA801));
+  // 取捨與順序（正典：豐富度/專注日/簡短日 + 權重抖動挑段 + 洗牌；
+  // T-170：豐富日寫長一點、當日最重的事保證入篇）
   let richness = 0;
   paras.forEach(p => { richness += p.weight >= 5 ? 2 : p.weight >= 3 ? 1 : 0; });
   const modeRoll = R.range(100);
   let want;
-  if (modeRoll < 16 && paras.length >= 3) want = 2;
-  else if (modeRoll < 30) want = 2;
-  else if (richness >= 10) want = 5;
+  if (modeRoll < 14 && paras.length >= 3) want = 2;
+  else if (modeRoll < 26) want = 3;
+  else if (richness >= 12) want = 6;
+  else if (richness >= 9) want = 5;
   else if (richness >= 7) want = 4;
   else if (richness >= 4) want = 3;
   else want = 2;
@@ -2222,6 +2463,13 @@ function generateDiary(s, now, rng){
       if (sj > si) [order[i], order[j]] = [order[j], order[i]];
     }
   const chosen = order.slice(0, want);
+  // 保證入篇：權重最高那段（戰鬥/入隊/抵達等當日大事）不被抖動擠掉
+  if (paras.length && chosen.length){
+    let top = 0;
+    paras.forEach((p,i) => { if (p.weight > paras[top].weight) top = i; });
+    if (paras[top].weight >= 7 && !chosen.includes(top))
+      chosen[chosen.length - 1] = top;
+  }
   for (let i = chosen.length - 1; i > 0; i--){
     const j = R.range(i + 1);
     [chosen[i], chosen[j]] = [chosen[j], chosen[i]];
@@ -2241,27 +2489,36 @@ function generateDiary(s, now, rng){
   else if (s.mood >= 70 && R.chance(50)) closing = diaryPick(R, DIARY_CLOSING.moodGood);
   else if (s.mood < 35 && R.chance(50)) closing = diaryPick(R, DIARY_CLOSING.moodLow);
   else closing = diaryPick(R, DIARY_CLOSING.plain);
-  const body = [opening].concat(chosen.map(i => paras[i].text), [closing])
+  let body = [opening].concat(chosen.map(i => paras[i].text), [closing])
     .join('\n\n');
-  // 標題小標（正典 DiaryEntryTitle 優先序；列表顯示「第 N 天・小標」）
+  // T-170 第一人稱保底：整篇都沒出現「我」時補一句自述（日記是他寫的）
+  if (!body.includes('我'))
+    body += '\n\n' + diaryPick(R, ['補一句：我還在。這樣就好。',
+      '寫到這裡才發現，今天的我話很少。沒關係，我都記得。',
+      '我很好。至少今天是。']);
+  // 標題小標（正典 DiaryEntryTitle 優先序；列表顯示「第 N 天・小標」，
+  // T-170 擴池＋市集/派遣/搜查）
   const tr = diaryRng(seed ^ 0x71A6);
   let title;
-  if (L.battlesLost > 0 || L.down) title = diaryPick(tr, ['不太順的一天','挨了打','難看的一天']);
-  else if (L.battlesWon > 0) title = diaryPick(tr, ['動了手','巷口那場','手還在抖']);
+  if (L.battlesLost > 0 || L.down) title = diaryPick(tr, ['不太順的一天','挨了打','難看的一天','差點交代']);
+  else if (L.battlesWon > 0) title = diaryPick(tr, ['動了手','巷口那場','手還在抖','贏了，很累']);
+  else if (catJoin) title = diaryPick(tr, ['多了一隻貓','新同伴','她留下來了']);
+  else if (L.arrivedCity) title = diaryPick(tr, ['到了新地方','路牌','往南一步']);
   else if (wType === 4) title = '颱風天';
-  else if (wType === 2 || wType === 3) title = diaryPick(tr, ['下雨天','鞋子沒乾','聽雨']);
-  else if (catFeed > 0 || catReturn > 0 || catJoin)
-    title = diaryPick(tr, ['貓的事','被貓黏著','貓先吃']);
-  else if (L.cooked.length) title = diaryPick(tr, ['煮了東西','鍋子熱的','好好吃飯']);
+  else if (wType === 2 || wType === 3) title = diaryPick(tr, ['下雨天','鞋子沒乾','聽雨','鐵皮屋頂']);
+  else if (catReturn > 0) title = diaryPick(tr, ['她回來了','等到了','門口的聲音']);
+  else if (catDispatch > 0) title = diaryPick(tr, ['派她出門','屋裡很安靜','等她回來']);
+  else if (catFeed > 0 || catPlay.length) title = diaryPick(tr, ['貓的事','被貓黏著','貓先吃','呼嚕呼嚕']);
+  else if (L.games.length) title = diaryPick(tr, ['市集一趟','手氣','攤子邊']);
+  else if (L.cooked.length) title = diaryPick(tr, ['煮了東西','鍋子熱的','好好吃飯','香氣']);
   else if (L.wentOut > 0 && L.lootCount > 0)
-    title = diaryPick(tr, ['出門一趟','有收穫','翻廢墟']);
-  else if (L.wentOut === 0) title = diaryPick(tr, ['沒出門','在家','安靜的一天']);
-  else if (L.games.length) title = '玩了一下';
-  else title = '平平的一天';
+    title = diaryPick(tr, ['出門一趟','有收穫','翻廢墟','包包很重']);
+  else if (L.wentOut === 0) title = diaryPick(tr, ['沒出門','在家','安靜的一天','放假一天']);
+  else title = diaryPick(tr, ['平平的一天','就這樣','普通日子']);
   const entry = {
-    id: 'shaobo-' + s.day + '-' + (s.dateKey || dateKey(now)) + '-' +
-      now.getTime().toString(36) + '-' +
-      Math.floor((rng || Math.random)() * 1679616).toString(36),
+    // T-170 固定 id（角色＋天數＋日期）：同日重生成/兩台各生成都同 id，
+    // 合併自然只留一篇；舊隨機 id 的複製篇由內容去重清理。
+    id: 'shaobo-' + s.day + '-' + (s.dateKey || dateKey(now)),
     characterId: 'shaobo', day: s.day, dateKey: s.dateKey || dateKey(now),
     title, body, createdAt: now.getTime() };
   if (!Array.isArray(s.diaries)) s.diaries = [];
@@ -8984,24 +9241,39 @@ function preserveLocalBaselines(localState, pulledState){
   }
   return pulledState;
 }
-// 日記衝突不遺失：選任一邊都把兩邊日記聯集（同 id 留較新/較長，上限60）。
+// 日記衝突不遺失：選任一邊都把兩邊日記聯集（上限60）。
+// T-170 去重：同 id 或同角色＋同天＋同全文＝同一篇，只留較新/較長
+// 一篇（舊版隨機 id 讓同篇在兩台各生成一次、合併越併越多）；
+// 不同日/不同內容全保留，合併冪等、順序無關。
 // 日記是 append-only 紀錄，合併不影響其他進度欄位的選邊結果。
 const DIARY_LIMIT = 60;
 function mergeDiaryLists(a, b){
+  const keyOf = e => (e.characterId || 'shaobo') + '|' + (e.day || 0) + '|' +
+    String(e.body || '').replace(/\s+/g, ' ').trim();
+  const better = (x, y) => {
+    if (!x) return y; if (!y) return x;
+    if ((y.createdAt || 0) !== (x.createdAt || 0))
+      return (y.createdAt || 0) > (x.createdAt || 0) ? y : x;
+    if (String(y.body || '').length !== String(x.body || '').length)
+      return String(y.body || '').length > String(x.body || '').length ? y : x;
+    return String(y.id) < String(x.id) ? y : x;
+  };
   const byId = new Map();
   for (const e of [].concat(a || [], b || [])){
     if (!e || typeof e !== 'object' || typeof e.body !== 'string' || !e.body) continue;
     const id = String(e.id || ('legacy-' + (e.day || 0) + '-' + (e.createdAt || 0)));
     const entry = Object.assign({}, e, { id });
-    const prev = byId.get(id);
-    if (!prev || (entry.createdAt || 0) > (prev.createdAt || 0) ||
-        ((entry.createdAt || 0) === (prev.createdAt || 0) &&
-         entry.body.length > prev.body.length))
-      byId.set(id, entry);
+    byId.set(id, better(byId.get(id), entry));
   }
-  return Array.from(byId.values())
+  const byContent = new Map();
+  for (const e of byId.values()){
+    const k = keyOf(e);
+    byContent.set(k, better(byContent.get(k), e));
+  }
+  return Array.from(byContent.values())
     .sort((x,y) => ((x.day || 0) - (y.day || 0)) ||
-      ((x.createdAt || 0) - (y.createdAt || 0)))
+      ((x.createdAt || 0) - (y.createdAt || 0)) ||
+      (String(x.id) < String(y.id) ? -1 : 1))
     .slice(-DIARY_LIMIT);
 }
 function mergeDiariesInto(target, other){
