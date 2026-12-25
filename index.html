@@ -2976,10 +2976,29 @@ function lootBonus(s){ // CurrentLootBonus（拾荒者技能少波無=1；心情
   DATA.exploration.lootPools.tierA.push(id); });
 function isMedicineDef(d){ return !!d && (d.cat === 'kMedical' || d.cat === 'kMedicine'); }
 function bagHasMedicine(s){ for (const id in s.bag){ if (s.bag[id] > 0 && isMedicineDef(ITEM_DEFS[id])) return true; } return false; }
+function catNeed(s){ // T-167 入隊貓三指標最低值（無入隊貓回 null）
+  let sat = null, mood = null, energy = null;
+  for (const id in (s.cats || {})){ const c = s.cats[id]; if (!c || !c.joined) continue;
+    const a = clamp(Number(c.satiety) || 0, 0, 100), b = clamp(c.mood == null ? 70 : Number(c.mood) || 0, 0, 100),
+      e = clamp(Number(c.energy) || 0, 0, 100);
+    sat = sat == null ? a : Math.min(sat, a); mood = mood == null ? b : Math.min(mood, b);
+    energy = energy == null ? e : Math.min(energy, e); }
+  return sat == null ? null : { satiety:sat, mood, energy }; }
+function catFoodDropRate(s){ // T-167 貓食專屬預擲率（depth>=2）：越餓越容易撿到
+  const n = catNeed(s); if (!n) return 0; // 未入隊不預擲，前期掉落照舊
+  let r = n.satiety < 20 ? 0.18 : n.satiety < 40 ? 0.12 : n.satiety < 70 ? 0.08 : 0.04;
+  if (n.mood <= 10 || n.energy < 35) r = Math.max(r, 0.12); // 心情/體力低也補貓食（餵食回心情、飽食夠體力回復才快 T-165）
+  return r; }
+function catToyDropRate(s){ // T-167 貓玩具預擲率：心情越低越容易撿到（原固定4%）
+  const n = catNeed(s); if (!n) return 0.04;
+  return n.mood <= 10 ? 0.12 : n.mood < 30 ? 0.08 : 0.04; }
 function lootNeedWeight(s, id){ const d = ITEM_DEFS[id]; if (!d) return 1; let x = 1;
   if (d.aux >= 15) x *= s.stamina <= 25 ? 3.5 : s.stamina <= 45 ? 2 : 1; // 補體力（T-147 門檻 20/35->25/45）
   if (isMedicineDef(d)){ const hpPct = maxHp(s) > 0 ? s.hp / maxHp(s) : 1;
     x *= (hpPct <= 0.35 || s.injured) ? 3.5 : hpPct <= 0.55 ? 2 : 1; } // 藥品（T-147 門檻 25%/40%->35%/55%）
+  if (d.cat === 'kCatFood' || d.cat === 'kCatToy'){ const n = catNeed(s); // T-167 低指標大幅加權（與 T-117 相乘）
+    if (n && d.cat === 'kCatFood') x *= n.satiety < 20 ? 6 : n.satiety < 40 ? 4 : n.satiety < 70 ? 2 : 1;
+    if (n && d.cat === 'kCatToy') x *= n.mood <= 10 ? 4 : n.mood < 30 ? 2.5 : 1; }
   return x; }
 function rescueLoot(s, rng){ // 救援預擲18%（T-147 由12%放寬）：HP先擲，沒掉再擲體力；不受存量曲線稀釋，固定1件
   const hpPct = maxHp(s) > 0 ? s.hp / maxHp(s) : 1;
@@ -4463,7 +4482,7 @@ function catList(s, now){
         : st.hp * 2 < DATA.companions.find(x=>x.id===c.id).max_hp ? 'HP 太低，先休息' : '' };
   });
 }
-const CAT_FOOD_SATIETY = { 64:15, 65:30, 66:35, 67:40, 68:10, 69:10 }; // 小餅乾/魚乾/肉泥/湯罐/貓薄荷/木天蓼（T-048 兩端同表）
+const CAT_FOOD_SATIETY = { 64:25, 65:45, 66:50, 67:55, 68:20, 69:20 }; // T-167 恢復量提高：小餅乾/魚乾/肉泥/湯罐/貓薄荷/木天蓼（原15/30/35/40/10/10，最愛x1.5照舊）
 const CAT_TOY_MOOD = { 80:14, 81:10, 82:12 }; // 逗貓棒/貓抓板/鈴鐺球心情增益（T-056 兩端同表）
 const CAT_FAV_TOY = { qq:81, dora:80, mina:82 }; // QQ 貓抓板/Dora 逗貓棒/Mina 鈴鐺球，最愛 x1.5
 const CAT_QQ_BELLY_MOOD = -6; // T-115 摸 QQ 肚子她不開心：心情 -6（原 +1），反應文案本來就是翻身走開
@@ -5344,8 +5363,11 @@ function rollLoot(s, depth, rng, bonus, localMatScale, qualityScale){ // 回 {id
     if (prevMat && prevMat !== localMat && chance(rng, 0.045))
       return { id:prevMat, count:1 }; }
   { const rescue = rescueLoot(s, rng); if (rescue) return rescue; } // T-117 救援預擲（在地材料後、縣物品前）
-  if (depth >= 2 && chance(rng, 0.04)) // T-056 貓玩具掉落（兩端同表）
+  if (depth >= 2 && chance(rng, catToyDropRate(s))) // T-056 貓玩具掉落；T-167 心情低提高（4%->8%/12%）
     return { id: pick(rng, [80,81,82]), count:1 };
+  if (depth >= 2){ const cfRate = catFoodDropRate(s); // T-167 貓食專屬預擲，池內6種等機率（最愛不偏抽）
+    if (cfRate > 0 && chance(rng, cfRate * qScale))
+      return { id: pick(rng, [64,65,66,67,68,69]), count:1 }; }
   { const countyItems = DATA.items.filter(d => d.county === cityIndex(s) &&
       d.id >= 83 && !(d.id >= 195 && d.id <= 202)); // T-053 縣在地物品池；T-127 屍王晶核195-202不進掉落池（只boss首殺）
     if (countyItems.length && chance(rng, 0.12 * qScale)){ // T-165 縣物品12%x品質
@@ -7692,7 +7714,7 @@ const PetEngine = {
   maxHp, maxStamina, cityIndex, mileageNode, routeInfo, mapInfo, routeGateInfo,
   departCounty, stayCounty, setAutoDepart, visitCounty, exploreAvail, battleAvail, STEP_POOL_CAP, // T-163
   cellCost, foodStock, readyFoodStock, foodWeight, foodLootWeight,
-  foodProductionFactor, lootBonus, lootNeedWeight, rescueLoot, bagHasMedicine, pendingBlockReason, BLOCK_REASON_TEXT,
+  foodProductionFactor, lootBonus, lootNeedWeight, catNeed, catFoodDropRate, catToyDropRate, rescueLoot, // T-167 bagHasMedicine, pendingBlockReason, BLOCK_REASON_TEXT,
   addAffection, affectionStage, moodGainPct, noteConversation,
   feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES, REST_HP_DAILY_CAP, restDoneText, isResting,
   cleanHouse, dirtyLevel, wakeMoodFor, satietyNote, moodNote, cleanNote, // T-148
@@ -7705,7 +7727,7 @@ const PetEngine = {
   recipeList, cookRecipe, recipeSatiety, recipeUnlocked,
   foodEffectText, itemDescText, recipeStaminaGain, recipeEffectText, foodHpGain, recipeHpGain,
   discoverRecipeRoll, buffList, buffSum,
-  catList, feedCat, catFeedWaiting, petCat, playCat, catMoodLabel, CAT_TOY_MOOD, CAT_FAV_TOY, CAT_QQ_BELLY_MOOD, CAT_PET_ESCAPE_AT,
+  catList, feedCat, catFeedWaiting, petCat, playCat, catMoodLabel, CAT_TOY_MOOD, CAT_FOOD_SATIETY, // T-167 CAT_FAV_TOY, CAT_QQ_BELLY_MOOD, CAT_PET_ESCAPE_AT,
   catHomeLine, dispatchCat, dispatchStatus, collectDispatch,
   dispatchSlots, reportQueue, isDispatched, dispatchCostFor, dispatchLootRange, // T-143
   catSatietyTier, catMoodTier, catEnergyTier, catEnergyRecPeriod, dispatchPreview, finishDispatch, tickMinutes, // T-165
@@ -11330,9 +11352,9 @@ function catFeedPanel(catId){
     '<p class="note">'+esc(c.name)+' 飽食 '+c.satiety+'・心情 '+c.mood+'（'+esc(c.moodLabel)+'）。餵完停在這裡，可連續餵或按下面回貓夥伴。</p>'
    +(foods.length?foods.map(i=>rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count,
       isNew:E.isNewSeen(s,'bag',i.id),
-      sub:i.id===c.favFood?'最愛！':'' ,act:'cat-feed',arg:catId+':'+i.id,label:'餵牠',
+      sub:(i.id===c.favFood?'最愛！':'')+'飽食 +'+Math.round((E.CAT_FOOD_SATIETY[i.id]||25)*(i.id===c.favFood?1.5:1)) ,act:'cat-feed',arg:catId+':'+i.id,label:'餵牠', // T-167 恢復量講清
       reason:restingNow()?'休息中':''})).join('')
-     :'<p class="note">背包裡沒有貓食。</p>')
+     :'<p class="note">背包裡沒有貓食。出去探索找找，貓越餓越容易撿到貓食。</p>')
    +'<button class="plain-wide" data-act="open-cats">回貓夥伴</button>');
   markSeenAfter('bag',foods.map(i=>i.id)); // T-135重開 子面板看到的新貓食算看過
 }
