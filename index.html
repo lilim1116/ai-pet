@@ -354,6 +354,45 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 #drive-progress i.done{background:#9fd8ae}
 .game-stage{background:#f7efdb;border:2px solid #2b2118;border-radius:14px;padding:16px;margin:10px 0;text-align:center;min-height:150px;position:relative;overflow:hidden;touch-action:none}
 .game-stage .big{font-size:44px;font-weight:800;line-height:1.2}
+/* T-169 五金 3x3 拉霸：舊鐵件盤面＋木板底＋黃銅邊框 */
+.slot-stage{background:repeating-linear-gradient(0deg,#4a3826 0 34px,#42311f 34px 36px),#463521;
+  border:3px solid #8a6a34;border-radius:16px;color:#f3e7cf;
+  box-shadow:inset 0 0 0 2px #2b2118,inset 0 10px 24px rgba(0,0,0,.45),0 4px 14px rgba(43,33,24,.35)}
+.slot-board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+  width:min(300px,78vw);margin:4px auto 10px;padding:10px;border-radius:14px;
+  background:linear-gradient(160deg,#3a332c,#241f1a 60%,#2e2822);
+  border:2px solid #b08a3e;box-shadow:inset 0 2px 10px rgba(0,0,0,.7),inset 0 0 0 1px #171310}
+.slot-cell{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;
+  font-size:clamp(30px,9vw,42px);line-height:1;
+  background:radial-gradient(circle at 35% 30%,#57493a,#38302a 62%,#2a241f);
+  border:2px solid #6e5636;box-shadow:inset 0 3px 8px rgba(0,0,0,.65),inset 0 -2px 0 rgba(255,214,150,.14)}
+.slot-cell.spinning span{filter:blur(.7px) brightness(1.18);animation:slotFlip .16s ease-in-out infinite alternate}
+@keyframes slotFlip{from{transform:translateY(-3px) scale(.94)}to{transform:translateY(3px) scale(1.02)}}
+.slot-cell.landed span{animation:slotLand .38s cubic-bezier(.2,1.6,.4,1)}
+@keyframes slotLand{0%{transform:translateY(-9px) scale(1.22)}55%{transform:translateY(2px) scale(.93)}
+  78%{transform:translateY(-1px) scale(1.05)}100%{transform:none}}
+.slot-cell.win-cell{border-color:#ffd24d;background:radial-gradient(circle at 50% 42%,#8a6a2e,#5c471e 68%,#40300f);
+  box-shadow:0 0 0 2px rgba(255,210,77,.55),0 0 16px rgba(255,190,60,.75),inset 0 2px 8px rgba(0,0,0,.5);
+  animation:slotWinPulse .55s ease-in-out infinite alternate}
+@keyframes slotWinPulse{from{filter:brightness(1)}to{filter:brightness(1.28)}}
+.slot-cell.near-cell{border-color:#ffb84d;border-style:dashed;
+  box-shadow:0 0 0 2px rgba(255,184,77,.5),0 0 14px rgba(255,160,50,.65),inset 0 3px 8px rgba(0,0,0,.6);
+  animation:slotNearPulse .34s ease-in-out infinite alternate}
+@keyframes slotNearPulse{from{filter:brightness(.94)}to{filter:brightness(1.22)}}
+.slot-msg{min-height:46px;margin:2px 4px 0;font-size:15.5px;font-weight:700;line-height:1.55;color:#f3e7cf}
+.slot-reward{min-height:30px;margin:2px 4px 0;font-size:17px;font-weight:900;color:#ffd24d}
+.slot-reward.show{animation:slotRewardPop .5s cubic-bezier(.2,1.7,.4,1)}
+@keyframes slotRewardPop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.14);opacity:1}100%{transform:scale(1)}}
+.slot-stage .slot-btn{background:linear-gradient(180deg,#d9a84e,#a97c2f);border:2px solid #2b2118;
+  color:#2b2118;box-shadow:0 5px 0 #5c471e,0 8px 14px rgba(0,0,0,.4)}
+.slot-stage .slot-btn:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #5c471e}
+.slot-stage .slot-btn:disabled{opacity:.62;box-shadow:0 2px 0 #5c471e}
+.slot-stage.lose .slot-cell{filter:saturate(.55) brightness(.88)}
+.slot-stage.lose .slot-board{animation:slotLoseShake .4s ease}
+@keyframes slotLoseShake{0%,100%{transform:none}25%{transform:translateX(-4px)}55%{transform:translateX(4px)}80%{transform:translateX(-2px)}}
+@media (max-height:620px){.slot-board{width:min(216px,62vw)}.slot-msg{min-height:40px}}
+@media (prefers-reduced-motion:reduce){.slot-cell.spinning span,.slot-cell.landed span,
+  .slot-cell.win-cell,.slot-cell.near-cell,.slot-reward.show,.slot-stage.lose .slot-board{animation:none}}
 input[type=range]{width:100%;height:38px;accent-color:#e8a33d}
 .meter{height:22px;background:#e0d2b2;border:2px solid #2b2118;border-radius:8px;overflow:hidden;margin:8px 0;position:relative}
 .meter i{display:block;height:100%;background:#7a9a5b;transition:width .12s}
@@ -6984,14 +7023,41 @@ class BalanceGame{ // 五金材料行：傾斜維持（觸控拖曳可轉 tiltMd
   get success(){ return this.state === 'kSuccess'; }
   get done(){ return this.state !== 'kPlaying'; }
 }
-class SlotGame{ /* T-140 五金吃角子老虎：三格各5圖示等機率，任兩格同圖(含三連)中獎52%，三連只演出 */
-  static SYMBOLS=['🔩','⚙️','🔧','🪛','⛓️'];
+class SlotGame{ /* T-169 五金 3x3 拉霸（取代 T-140 三格版，經濟不變）：
+  九格各 6 圖示等機率；判定＝三排中至少兩排有對子，或任一整線
+  （3 橫/3 直/2 斜共 8 線）三連。全枚舉 6^9=10,077,696 盤：
+  中獎 5,227,416 盤＝51.87%（照 T-140 約 52% 體感，獎勵量不變）；
+  整線三連 20.30% 不加獎；Leo 裁 B：同時≥2 線三連（1.71%）才大演出，單線三連只高亮＋一般中獎演出。 */
+  static SYMBOLS=['🔩','⚙️','🔧','🪛','⛓️','🔨'];
+  static LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  static evaluate(cells){ // 純判定（供 UI 高亮與測試構造盤面）
+    const pairRows=[], pairCells=[], tripleLines=[], tripleCells=[];
+    for(let r=0;r<3;r++){ const a=cells[r*3],b=cells[r*3+1],c=cells[r*3+2];
+      if(a===b||a===c||b===c){ pairRows.push(r);
+        if(a===b) pairCells.push(r*3,r*3+1);
+        if(a===c) pairCells.push(r*3,r*3+2);
+        if(b===c) pairCells.push(r*3+1,r*3+2); } }
+    SlotGame.LINES.forEach((L,li)=>{
+      if(cells[L[0]]===cells[L[1]]&&cells[L[1]]===cells[L[2]]){
+        tripleLines.push(li); tripleCells.push(L[0],L[1],L[2]); } });
+    const triple=tripleLines.length>0;
+    const bigTriple=tripleLines.length>=2; // Leo B：≥2線三連才大演出
+    const win=pairRows.length>=2||triple;
+    const winCells=[...new Set([...(pairRows.length>=2?pairCells:[]),...tripleCells])];
+    return { win, triple, bigTriple, pairRows, pairCells:[...new Set(pairCells)],
+      tripleLines, tripleCells:[...new Set(tripleCells)], winCells }; }
+  static suspense(cells){ // 最後一格（右下）未落定前：有幾個圖示能救中獎
+    const outs=[];
+    for(let v=0;v<6;v++){ const c=cells.slice(); c[8]=v;
+      if(SlotGame.evaluate(c).win) outs.push(v); }
+    return { outs, outCount:outs.length,
+      guaranteed:outs.length===6, hopeless:outs.length===0,
+      nearMiss:outs.length===1 }; } // 只剩一個圖能救＝懸念慢停
   spin(rng){ rng=rng||Math.random;
-    const reels=[0,1,2].map(()=>Math.min(4,Math.floor(rng()*5)));
-    const triple=reels[0]===reels[1]&&reels[1]===reels[2];
-    const win=triple||reels[0]===reels[1]||reels[0]===reels[2]||reels[1]===reels[2];
-    this.reels=reels; this.win=win; this.triple=triple;
-    return { reels, win, triple }; }
+    const cells=Array.from({length:9},()=>Math.min(5,Math.floor(rng()*6)));
+    const r=SlotGame.evaluate(cells);
+    this.cells=cells; this.win=r.win; this.triple=r.triple; this.bigTriple=r.bigTriple;
+    return { cells, reels:cells, ...r, suspense:SlotGame.suspense(cells) }; }
   get success(){ return !!this.win; }
 }
 class TimingTapGame{ // 木材行：時機敲擊（3 中成功、最多6次）
@@ -12713,24 +12779,114 @@ function startStallGame(stallId){
     +' → '+(st.getCount?esc(st.getName)+' x'+st.getCount+'（成功 x'+(st.getCount+st.bonusCount)+'，失敗也成交）'
       :'成功'+esc(st.getName)+' x'+st.bonusCount+'，失敗沒有')+'・取消不扣</p>'; /* T-140 */
   const g=st.game;
-  if(g==='kTiltBalance'){ /* T-140 五金改吃角子老虎，舊傾斜保持停用 */
+  if(g==='kTiltBalance'){ /* T-169 五金 3x3 拉霸，舊傾斜保持停用；經濟照 T-140 */
     const game=new E.SlotGame();
+    const SYM=E.SlotGame.SYMBOLS;
+    const initCells=[0,1,2,3,4,5,0,2,4];
     gamePanel(st.name+'・吃角子老虎',head
-      +'<div class="game-stage"><div class="big" id="g-reels" style="letter-spacing:12px">🔩 ⚙️ 🔧</div>'
-      +'<p class="note" id="g-msg">拉下去！任兩格同圖就中獎，三格同圖有特別演出。沒中也拿基本量，取消不扣罐頭。</p>'
-      +'<button class="main-btn" id="g-spin">拉霸！</button></div>');
-    let iv=null;
-    $('g-spin').onclick=()=>{ $('g-spin').disabled=true; feedback('tap');
-      const r=game.spin(Math.random); let tick=0;
-      iv=setInterval(()=>{ tick++;
-        const show=r.reels.map((v,i)=> tick>=(i+1)*6 ? E.SlotGame.SYMBOLS[v]
-          : E.SlotGame.SYMBOLS[Math.floor(Math.random()*5)]);
-        $('g-reels').textContent=show.join(' '); sfx('tap');
-        if(tick>=18){ clearInterval(iv); iv=null;
-          $('g-msg').textContent=r.triple?'三格同圖！老闆都看呆了！':r.win?'中獎了！':'沒中，基本量照拿。';
-          if(r.triple){ sfx('fizz'); celebrate(true); }
-          setTimeout(()=>finishStall(stallId,r.win),r.triple?1100:700); } },90); };
-    gameCleanup=()=>{ if(iv) clearInterval(iv); };
+      +'<div class="game-stage slot-stage" id="g-slot-stage">'
+      +'<div class="slot-board" id="g-board" aria-label="九格拉霸盤面">'
+      +initCells.map(v=>'<div class="slot-cell"><span>'+SYM[v]+'</span></div>').join('')
+      +'</div>'
+      +'<p class="slot-msg" id="g-msg">兩排對子，或任一整線三連就中獎。沒中也拿基本量，取消不扣。</p>'
+      +'<div class="slot-reward" id="g-reward"></div>'
+      +'<button class="main-btn slot-btn" id="g-spin">拉霸！</button></div>');
+    const cellEls=[...document.querySelectorAll('#g-board .slot-cell')];
+    const stage=$('g-slot-stage'), board=$('g-board');
+    let raf=null, timers=[], spun=false;
+    const later=(fn,ms)=>{ timers.push(setTimeout(fn,ms)); };
+    const setCell=(i,v)=>{ cellEls[i].firstChild.textContent=SYM[v]; };
+    const rewardText=win=>{ // 用 st 算清拿到什麼幾件（照 transactStall 數量）
+      const total=st.getCount+(win?st.bonusCount:0);
+      if(!total) return '這次沒有拿到東西';
+      return '拿到 '+st.getName+' x'+total+(win
+        ? (st.getCount?'（基本 '+st.getCount+' ＋ 中獎加量 '+st.bonusCount+'）':'（中獎獎勵）')
+        : '（基本量）'); };
+    $('g-spin').onclick=()=>{ if(spun) return; spun=true;
+      const btn=$('g-spin'); btn.disabled=true; btn.textContent='轉動中…';
+      feedback('lowclick',btn); // 壓下感＋音效＋震動（照 prefs）
+      const r=game.spin(Math.random), sus=r.suspense;
+      const rm=reducedMotion();
+      // 懸念慢停：只剩一個圖能救慢最多、兩個圖能救稍慢（節奏不拖）
+      const slow=rm?0:(sus.outCount===1?900:(sus.outCount===2?420:0));
+      const stopAt=i=>rm?120+i*60:(380+i*150+(i===8?slow:0));
+      const landed=new Array(9).fill(false);
+      cellEls.forEach(c=>{ c.classList.remove('win-cell','near-cell','landed');
+        c.classList.add('spinning'); });
+      $('g-msg').textContent='鐵件嘩啦啦轉起來了…';
+      const lastFlip=new Array(9).fill(0), t0=performance.now();
+      const highlightPartial=upto=>{ // 已落定範圍內的對子排/三連線先亮
+        const doneRows=Math.floor((upto+1)/3);
+        for(let row=0;row<doneRows;row++){
+          const a=r.cells[row*3],b=r.cells[row*3+1],c=r.cells[row*3+2];
+          if(a===b){ cellEls[row*3].classList.add('win-cell'); cellEls[row*3+1].classList.add('win-cell'); }
+          if(a===c){ cellEls[row*3].classList.add('win-cell'); cellEls[row*3+2].classList.add('win-cell'); }
+          if(b===c){ cellEls[row*3+1].classList.add('win-cell'); cellEls[row*3+2].classList.add('win-cell'); } }
+        E.SlotGame.LINES.forEach(L=>{ if(Math.max(...L)<=upto
+            &&r.cells[L[0]]===r.cells[L[1]]&&r.cells[L[1]]===r.cells[L[2]])
+          L.forEach(i=>cellEls[i].classList.add('win-cell')); }); };
+      const onLand=i=>{
+        if(i<8){ highlightPartial(i);
+          const doneRows=Math.floor((i+1)/3);
+          const pairDone=r.pairRows.filter(row=>row<doneRows).length;
+          const triDone=E.SlotGame.LINES.some(L=>Math.max(...L)<=i
+            &&r.cells[L[0]]===r.cells[L[1]]&&r.cells[L[1]]===r.cells[L[2]]);
+          if(triDone) $('g-msg').textContent='整線三連！已經中了！';
+          else if(pairDone>=2) $('g-msg').textContent='兩排對子，中了！等盤面落定。';
+          else if(pairDone===1) $('g-msg').textContent='一排對子了，再一排就中！';
+          if(i===7){ // 最後一格前：懸念表現（慢停＋高亮＋文案）
+            if(sus.outCount===1||sus.outCount===2){
+              r.pairCells.filter(x=>x<8).forEach(x=>cellEls[x].classList.add('near-cell'));
+              sus.outs.forEach(w=>{ [[6,7,8],[2,5,8],[0,4,8]].forEach(L=>{
+                L.forEach(x=>{ if(x!==8&&r.cells[x]===w)
+                  cellEls[x].classList.add('near-cell'); }); }); });
+              cellEls[8].classList.add('near-cell');
+              $('g-msg').textContent=sus.outCount===1
+                ? '就差這一格！只有 '+SYM[sus.outs[0]]+' 能救…老闆都屏住呼吸了。'
+                : '最後一格，拚了！差一點就中了…';
+              feedback('heartbeat',board);
+            } else if(sus.guaranteed){
+              $('g-msg').textContent='已經中了！等最後一格落定。';
+            } else {
+              $('g-msg').textContent='最後一格…';
+            } }
+          return; }
+        // 全部落定：連線高亮＋獎勵跳出＋特效，停留後才結算（經濟不變）
+        btn.textContent='結算中…';
+        cellEls.forEach(c=>c.classList.remove('near-cell'));
+        r.winCells.forEach(x=>cellEls[x].classList.add('win-cell'));
+        stage.classList.add(r.win?'win':'lose');
+        const reward=$('g-reward');
+        reward.textContent=(r.win?'🎉 ':'')+rewardText(r.win);
+        reward.classList.add('show');
+        if(r.bigTriple){ $('g-msg').textContent='雙線三連！老闆都看呆了！';
+          sfx('fizz'); feedback('victory',board); celebrate(true); fxSparkle(board); }
+        else if(r.win){ $('g-msg').textContent=r.triple?'整線三連，中獎了！':'兩排對子，中獎了！';
+          feedback('coin',board); celebrate(false); fxSparkle(board); }
+        else { sfx('lose');
+          $('g-msg').textContent=sus.nearMiss
+            ? '就差那一格！老闆都替你嘆氣。基本量照拿，下把手氣就來了。'
+            : (r.pairRows.length===1
+              ? '差一排…老闆拍拍灰：「手氣在路上了，基本量先拿。」'
+              : '沒湊到對子。老闆把基本量推過來：「末日裡，有拿就不虧。」'); }
+        later(()=>finishStall(stallId,r.win),r.bigTriple?1900:(r.win?1500:1250));
+      };
+      const frame=now=>{ const t=now-t0; let all=true;
+        for(let i=0;i<9;i++){ if(landed[i]) continue; all=false;
+          if(t>=stopAt(i)){ landed[i]=true; setCell(i,r.cells[i]);
+            cellEls[i].classList.remove('spinning','near-cell');
+            cellEls[i].classList.add('landed');
+            sfx(i===8&&slow?'ding':'lowclick');
+            onLand(i);
+          } else { // 捲動節奏：先慢、加速、停前減速
+            const remain=stopAt(i)-t;
+            const interval=rm?90:(t<260?130:(remain>420?48:48+(420-remain)/420*130));
+            if(now-lastFlip[i]>=interval){ lastFlip[i]=now;
+              setCell(i,Math.floor(Math.random()*6)); } } }
+        if(!all) raf=requestAnimationFrame(frame); };
+      raf=requestAnimationFrame(frame); };
+    gameCleanup=()=>{ if(raf) cancelAnimationFrame(raf);
+      timers.forEach(clearTimeout); }; // 取消不扣：未結算直接停
   } else if(g==='kTimingCatch'||g==='kTimingFlip'){
     const game=new E.TimingTapGame(); let raf=null;
     gamePanel(st.name+(g==='kTimingFlip'?'・時機翻面':'・時機敲擊'),head
