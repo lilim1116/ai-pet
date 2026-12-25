@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-12-24T22:27:45.643009+00:00",
+    "generated_at": "2026-12-25T22:26:31.558314+00:00",
     "period": "開服以來累計"
   },
   "cards": [
@@ -9,154 +9,154 @@
       "visible": true,
       "value": "0",
       "unit": "步區間",
-      "detail": "0：392、1_999：293、1000_1999：78、2000_2999：65"
+      "detail": "0：397、1_999：310、1000_1999：85、2000_2999：68"
     },
     {
       "id": "top_recipes",
       "visible": true,
       "value": "6",
       "unit": "",
-      "detail": "料理 Top 3：6：71、4：38、3：34"
+      "detail": "料理 Top 3：6：74、4：41、3：35"
     },
     {
       "id": "pets_per_day",
       "visible": true,
-      "value": 78.7,
+      "value": 76.5,
       "unit": "次/天",
-      "detail": "累計摸 944 次／12 天有紀錄"
+      "detail": "累計摸 994 次／13 天有紀錄"
     },
     {
       "id": "battle_turns",
       "visible": true,
       "value": 3.0,
       "unit": "回合",
-      "detail": "1946 場戰鬥，逃跑率 17.6%"
+      "detail": "2175 場戰鬥，逃跑率 19.9%"
     },
     {
       "id": "horde_survival",
       "visible": true,
-      "value": 95.4,
+      "value": 94.3,
       "unit": "%",
-      "detail": "屍潮 65 次，存活 62 次"
+      "detail": "屍潮 70 次，存活 66 次"
     },
     {
       "id": "top_food",
       "visible": true,
       "value": "8",
       "unit": "",
-      "detail": "餵食 Top 3：8：60、9：55、3：52"
+      "detail": "餵食 Top 3：8：61、9：57、3：54"
     },
     {
       "id": "cat_dispatch",
       "visible": true,
       "value": "qq",
       "unit": "",
-      "detail": "派遣 Top 3：qq：119、dora：73、mina：38；受驚率 32.7%"
+      "detail": "派遣 Top 3：qq：132、dora：88、mina：49；受驚率 32.4%"
     },
     {
       "id": "city_reached",
       "visible": true,
       "value": "台中",
       "unit": "",
-      "detail": "桃園：12、新竹：4、苗栗：2、台中：1"
+      "detail": "桃園：12、新竹：4、苗栗：2、台中：2"
     },
     {
       "id": "ball_miss_rate",
       "visible": true,
-      "value": 1.3,
+      "value": 1.6,
       "unit": "%",
-      "detail": "丟 1344 球、接中 1326、完美 1194（角色：少波）"
+      "detail": "丟 1384 球、接中 1362、完美 1221（角色：少波）"
     },
     {
       "id": "explore_halfway_home",
       "visible": true,
       "value": "player",
       "unit": "",
-      "detail": "回家原因分布：player：351、injury：3（共 354 趟）"
+      "detail": "回家原因分布：player：393、injury：4（共 397 趟）"
     },
     {
       "id": "rare_event_rate",
       "visible": true,
-      "value": 19.0,
+      "value": 19.7,
       "unit": "%",
-      "detail": "事件 595 次，稀有 113 次"
+      "detail": "事件 633 次，稀有 125 次"
     },
     {
       "id": "shooting_accuracy",
       "visible": true,
-      "value": 76.9,
+      "value": 77.0,
       "unit": "%",
-      "detail": "命中 25499／射擊 33147"
+      "detail": "命中 26255／射擊 34109"
     },
     {
       "id": "explore_depth",
       "visible": true,
-      "value": 6.9,
+      "value": 7.4,
       "unit": "格",
-      "detail": "354 趟探索，平均移動 6.8 步"
+      "detail": "397 趟探索，平均移動 7.3 步"
     },
     {
       "id": "loot_achievement",
       "visible": true,
       "value": "100_299",
       "unit": "件區間",
-      "detail": "累計件數分布：100_299：24、300_999：22、1000_plus：14、10_49：9"
+      "detail": "累計件數分布：100_299：25、300_999：23、1000_plus：17、10_49：9"
     },
     {
       "id": "letters_unlocked",
       "visible": true,
-      "value": 10.7,
+      "value": 11.4,
       "unit": "封",
-      "detail": "平均解鎖（88 次結算回報，總封數回報均值 48.6）"
+      "detail": "平均解鎖（93 次結算回報，總封數回報均值 49.2）"
     },
     {
       "id": "diary_count",
       "visible": true,
-      "value": 4.7,
+      "value": 4.9,
       "unit": "篇",
-      "detail": "平均篇數（88 次結算回報，角色：少波）"
+      "detail": "平均篇數（93 次結算回報，角色：少波）"
     },
     {
       "id": "sleep_duration",
       "visible": true,
-      "value": "8_9h",
+      "value": "12h_plus",
       "unit": "",
-      "detail": "睡眠時長分布：8_9h：23、12h_plus：22、10_11h：10、7_8h：10"
+      "detail": "睡眠時長分布：12h_plus：24、8_9h：23、10_11h：12、7_8h：11"
     },
     {
       "id": "rest_interrupted",
       "visible": true,
-      "value": 3.4,
+      "value": 3.6,
       "unit": "%",
-      "detail": "開始休息 905 次、被打斷 31 次、完成 200 次"
+      "detail": "開始休息 949 次、被打斷 34 次、完成 238 次"
     },
     {
       "id": "choice_luck",
       "visible": true,
-      "value": 33.8,
+      "value": 33.2,
       "unit": "%",
-      "detail": "success：201、neutral：392、fail：1；共 594 次選擇"
+      "detail": "success：209、neutral：419、fail：1；共 629 次選擇"
     },
     {
       "id": "ammo_out",
       "visible": true,
       "value": 0.1,
       "unit": "%",
-      "detail": "win：1639、out_of_ammo：2、retreat：0；共 1641 場"
+      "detail": "win：1681、out_of_ammo：2、retreat：0；共 1683 場"
     },
     {
       "id": "cat_collector",
       "visible": true,
       "value": 3,
       "unit": "種",
-      "detail": "qq：10、dora：9、mina：7"
+      "detail": "qq：10、dora：9、mina：8"
     },
     {
       "id": "bedtime_hour",
       "visible": true,
-      "value": 51.1,
+      "value": 50.5,
       "unit": "%",
-      "detail": "23：41、0：22、1：14、2：4、3：4；共 88 次"
+      "detail": "23：44、0：23、1：15、2：4、3：4；共 93 次"
     },
     {
       "id": "county_taoyuan",
@@ -217,9 +217,9 @@
     {
       "id": "achievement_rates",
       "visible": true,
-      "value": 81,
+      "value": 82,
       "unit": "人",
-      "detail": "taoyuan_home：3、taoyuan_postcards：2、taoyuan_heavy：4、taoyuan_giant：3、taoyuan_taste：5、hsinchu_home：1、hsinchu_heavy：1、hsinchu_giant：2、hsinchu_taste：2、miaoli_home：2、miaoli_postcards：2、miaoli_heavy：1、miaoli_giant：2、three_cats：4"
+      "detail": "taoyuan_home：3、taoyuan_postcards：2、taoyuan_heavy：4、taoyuan_giant：3、taoyuan_taste：6、hsinchu_home：1、hsinchu_heavy：1、hsinchu_giant：2、hsinchu_taste：2、miaoli_home：2、miaoli_postcards：2、miaoli_heavy：1、miaoli_giant：2、taichung_heavy：1、taichung_taste：1、three_cats：5"
     }
   ]
 }
