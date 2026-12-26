@@ -870,7 +870,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 <div id="route-gate-card" role="dialog" aria-label="可以出發了">
   <b>路牌就在前面——可以出發了</b>
-  <div class="note" id="route-gate-note">下一站還沒揭曉。停留探索里程不會消失。</div>
+  <div class="note" id="route-gate-note">已到邊界。按出發抵達下一縣，抵達後回到停留；先停留里程不會消失。</div> <!-- T-176 -->
   <div class="rg-btns">
     <button class="main-btn" id="rg-depart">出發</button>
     <button id="rg-stay">先停留</button>
@@ -2577,6 +2577,7 @@ function newState(now){
     nodeArrivalPending:-1, houseUnlockPending:-1, levelUpPending:0,
     routeScaleV:2, countyNode:0, routeGatePending:-1, routeGateSnooze:'',
     autoDepart:false, autoDepartAsked:false, visitNode:-1, routeStarterMask:0, /* T-058 軟門檻 */
+    routeMode:'stay', cluePityCells:0, cluePityCounty:0, /* T-176 停留/前往＋線索 pity 計數 */
     shakenUntil:0, reactionCooldownUntil:0,
     sleepSettled:false, pendingSummary:null, bedtimeEventId:-1,
     sleepStartedAt:0, wakeAt:0, // 入睡時刻/可喚醒時刻（隔天07:00，存檔雲端繼承）
@@ -2821,6 +2822,14 @@ function migrate(raw, now){
       ? s.visitNode : -1;
     s.routeGatePending = (s.countyNode < 7 && s.mileageM >= ROUTE[s.countyNode+1][1])
       ? s.countyNode + 1 : -1;
+    // T-176 舊檔遷移不懲罰：無 routeMode 時，縣內中段里程視為前往中續算、
+    // 已存信用（里程已過邊界）保留停留待出發不沒收、剛抵達停留等按前往；
+    // autoDepart 開著視為已決定前往。已抵達縣不退、進行中里程全保留。
+    if (src.routeMode === 'travel' || src.routeMode === 'stay') s.routeMode = src.routeMode;
+    else s.routeMode = (s.autoDepart || (s.mileageM > ROUTE[s.countyNode][1]
+      && (s.countyNode >= 7 || s.mileageM < ROUTE[s.countyNode+1][1]))) ? 'travel' : 'stay';
+    s.cluePityCells = Math.min(99, Math.max(0, Math.floor(finNum(s.cluePityCells) || 0)));
+    s.cluePityCounty = clamp(Math.floor(finNum(s.cluePityCounty) || 0), 0, 7);
   }
   { // T-082 安全屋每縣Lv1-6＋打卡 migrate（只在舊檔第一次打開時補齊，之後冪等）
     const curNode = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
@@ -3158,6 +3167,13 @@ function mileageNode(s){ let i = 0; ROUTE.forEach((r,j)=>{ if (s.mileageM >= r[1
 function cityIndex(s){ // T-058 已確認抵達縣（回訪時為回訪縣），不因里程默默切縣
   if (Number.isInteger(s.visitNode) && s.visitNode >= 0 && s.visitNode <= 7) return s.visitNode;
   return clamp(Math.floor(Number(s.countyNode) || 0), 0, 7); }
+function routeModeOf(s){ return s.routeMode === 'travel' ? 'travel' : 'stay'; } // T-176
+function routeCapM(s){ // T-176 前往里程封頂：下一縣邊界；台南為抵達後25km打卡路段
+  const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
+  if (node < 7) return ROUTE[node+1][1];
+  const c = ensureCheckinState(s);
+  if (c.tainanBaseM == null) c.tainanBaseM = Math.max(0, Math.floor(Number(s.mileageM) || 0));
+  return c.tainanBaseM + 25000; }
 function routeGateInfo(s){ const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
   const next = DATA.routeNodes[node+1];
   const seg = next ? next.at_meters - DATA.routeNodes[node].at_meters : 0;
@@ -3169,9 +3185,14 @@ function routeGateInfo(s){ const node = clamp(Math.floor(Number(s.countyNode) ||
     creditM: next ? Math.max(0, s.mileageM - next.at_meters) : 0,
     hint: gate ? 'gate' : progressPct >= 95 ? 'near95' : progressPct >= 80 ? 'near80' : '',
     snoozed: !!(s.routeGateSnooze && s.routeGateSnooze === s.dateKey),
-    autoDepart: !!s.autoDepart, visitNode: (s.visitNode == null ? -1 : s.visitNode) }; }
+    autoDepart: !!s.autoDepart, visitNode: (s.visitNode == null ? -1 : s.visitNode),
+    routeMode: routeModeOf(s), // T-176 停留/前往
+    traveling: routeModeOf(s) === 'travel' && !(s.visitNode >= 0),
+    frozen: s.visitNode >= 0 }; } // T-176 回訪中里程凍結
 function arriveCounty(s, node){ // T-058 抵達結算（depart/autoDepart 共用）
   s.countyNode = node; s.visitNode = -1; s.routeGateSnooze = '';
+  s.routeMode = (s.autoDepart && node < 7) ? 'travel' : 'stay'; // T-176 抵達停留；自動出發續前往
+  s.cluePityCells = 0; s.cluePityCounty = node; // T-176 線索 pity 換縣歸零
   ensureMainlineState(s); // T-077 記入縣日（主線保底計日）
   if (!s.events.mainline.enteredDay[node]) s.events.mainline.enteredDay[node] = s.day;
   countyStatTouch(s, node); // T-132 每縣 firstDay/lastDay
@@ -3198,27 +3219,72 @@ function departCounty(s, rng){ const gi = routeGateInfo(s);
   const node = gi.node + 1, starter = arriveCounty(s, node);
   syncCheckins(s); // T-082 里程信用已跨門檻時抵達即給打卡
   return { ok:true, node, county:ROUTE[node][0], starter,
-    gatePending:s.routeGatePending }; }
-function stayCounty(s){ s.routeGateSnooze = s.dateKey || ''; s.autoDepartAsked = true;
-  return { ok:true, snooze:s.routeGateSnooze }; }
+    gatePending:s.routeGatePending, routeMode:routeModeOf(s) }; } // T-176
+function routeStatus(s){ // T-176 白話狀態：現在停留還是前往中、怎麼開始前往（不洩下一縣名）
+  const gi = routeGateInfo(s), mode = routeModeOf(s), visiting = gi.visitNode >= 0;
+  const metersToGate = gi.nextNode >= 0 ? Math.max(0, ROUTE[gi.nextNode][1] - s.mileageM)
+    : Math.max(0, routeCapM(s) - s.mileageM);
+  let label, text;
+  if (visiting){ label = '回訪中・里程凍結';
+    text = '正在回訪' + ROUTE[gi.visitNode][0] + '，南下里程凍結在最遠進度，'
+      + '不會倒退也不會暴衝。回目前縣後再繼續。'; }
+  else if (gi.gate){ label = '已到邊界・可以出發';
+    text = '里程已到下一縣邊界。按「出發」抵達下一縣；抵達後回到停留，'
+      + '步數照常入帳、里程不再自己累積。先停留里程也不會消失。'; }
+  else if (mode === 'travel' && gi.node >= 7){ label = '前往中・台南以南';
+    text = '正在往台南以南走，步數會累積里程（打卡路段），走滿就停。'
+      + '想停下可在地圖按「先停留」。'; }
+  else if (mode === 'travel'){ label = '前往下一縣中';
+    text = '正在前往下一縣，走路步數會累積南下里程，還差 '
+      + (metersToGate/1000).toFixed(1) + ' km 到邊界。到邊界後按「出發」抵達，'
+      + '抵達後回到停留。想停下可在地圖按「先停留」，里程保留。'; }
+  else if (gi.node >= 7){ label = '停留中・已到台南';
+    text = '停留在台南。步數照常入帳探索與戰鬥，里程不累積；'
+      + '想走完台南打卡路段，在地圖按「繼續南下探索」。'; }
+  else { label = '停留中';
+    text = '停留在' + ROUTE[gi.node][0] + '收集。步數照常入帳探索與戰鬥，'
+      + '但里程不累積。想南下時，在地圖按「前往下一縣」，之後步數才開始算里程。'; }
+  return { mode, traveling: mode === 'travel' && !visiting, frozen: visiting,
+    gate: gi.gate, node: gi.node, nextNode: gi.nextNode, metersToGate,
+    canStart: !visiting && mode !== 'travel' && !gi.gate && (gi.node < 7 || metersToGate > 0),
+    canStay: mode === 'travel' && !gi.gate,
+    label, text, autoDepart: !!s.autoDepart, visitNode: gi.visitNode }; }
+function startTravelCounty(s){ // T-176 按「前往下一縣」：之後步數才開始算里程
+  if (s.visitNode >= 0) return { ok:false, reason:'回訪中，先回目前縣再前往下一縣',
+    routeMode:routeModeOf(s) };
+  const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
+  if (node >= 7 && s.mileageM >= routeCapM(s))
+    return { ok:false, reason:'已到終點', routeMode:routeModeOf(s) };
+  s.routeMode = 'travel'; s.routeGateSnooze = ''; s.autoDepartAsked = true;
+  return { ok:true, routeMode:'travel', status:routeStatus(s) }; }
+function stopTravelCounty(s){ s.routeMode = 'stay'; // T-176 先停留：里程保留不消失
+  return { ok:true, routeMode:'stay', status:routeStatus(s) }; }
+function stayCounty(s){ s.routeMode = 'stay'; // T-176 到界先停留＝停留狀態
+  s.routeGateSnooze = s.dateKey || ''; s.autoDepartAsked = true;
+  return { ok:true, snooze:s.routeGateSnooze, routeMode:'stay' }; }
 function setAutoDepart(s, on){ s.autoDepart = !!on; s.autoDepartAsked = true;
-  return { ok:true, autoDepart:s.autoDepart }; }
+  // T-176 開＝自動決定前往（到界自動抵達並繼續，見 feedSteps）；關＝回到停留
+  if (s.autoDepart){ if (!(s.visitNode >= 0)) s.routeMode = 'travel'; }
+  else s.routeMode = 'stay';
+  return { ok:true, autoDepart:s.autoDepart, routeMode:routeModeOf(s) }; }
 function visitCounty(s, node){ node = Math.floor(Number(node));
   const cur = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
   if (!isFinite(node) || node < 0 || node > cur)
     return { ok:false, reason:'未抵達', visitNode:s.visitNode };
   s.visitNode = node === cur ? -1 : node;
-  return { ok:true, visitNode:s.visitNode, county:ROUTE[node][0] }; }
+  // T-176 回訪期間里程凍結（routeMode 不變，回最遠縣才續算）
+  return { ok:true, visitNode:s.visitNode, county:ROUTE[node][0],
+    routeMode:routeModeOf(s), frozen:s.visitNode >= 0 }; }
 function routeInfo(s){ const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
   const next = DATA.routeNodes[node+1], gi = routeGateInfo(s);
   return { node, county: DATA.routeNodes[node].county, mileageM: s.mileageM,
     metersToNext: next ? Math.max(0, next.at_meters - s.mileageM) : 0,
     nextCounty: next ? next.county : null, arrivedFinal: node >= 7,
     gatePending: gi.gatePending, creditM: gi.creditM, progressPct: gi.progressPct,
-    visitNode: gi.visitNode }; }
+    visitNode: gi.visitNode, routeMode: gi.routeMode, status: routeStatus(s) }; } // T-176
 function mapInfo(s){ const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
   return { currentNode: node, countyNode: node, visitNode: (s.visitNode == null ? -1 : s.visitNode),
-    mileageM: s.mileageM,
+    mileageM: s.mileageM, routeMode: routeModeOf(s), status: routeStatus(s), // T-176
     nodes: DATA.routeNodes.map((n,i)=>({ index:i, county:n.county, atMeters:n.at_meters,
       localFood:n.local_food, recipeId:n.recipe_id, reached: i <= node,
       current: i === node, visiting: i === s.visitNode,
@@ -3292,7 +3358,66 @@ function catFoodDropRate(s){ // T-167 貓食專屬預擲率（depth>=2）：越�
 function catToyDropRate(s){ // T-167 貓玩具預擲率：心情越低越容易撿到（原固定4%）
   const n = catNeed(s); if (!n) return 0.04;
   return n.mood <= 10 ? 0.12 : n.mood < 30 ? 0.08 : 0.04; }
+function houseMissingMaterials(s){ // T-176 目前縣下一級整修缺的材料（晶核不算，boss 才給）
+  const county = cityIndex(s), level = countyLevelOf(s, county);
+  if (level >= 6) return [];
+  const cost = COUNTY_REPAIR_COSTS[county].find(c => c.target_stage === level + 1);
+  if (!cost) return [];
+  return cost.entries
+    .filter(e => !(e.item >= 195 && e.item <= 202) && bagCount(s, e.item) < e.count)
+    .map(e => ({ item:e.item, name:itemName(e.item), need:e.count,
+      have:bagCount(s, e.item), missing:e.count - bagCount(s, e.item) })); }
+function houseMaterialNeedWeight(s, id){ // T-176 缺的那種權重 x3，齊了/Lv6 不加權
+  return houseMissingMaterials(s).some(m => m.item === id) ? 3 : 1; }
+const CLUE_PITY_START = 6, CLUE_PITY_GUARANTEE = 18; // T-176 探索格 pity 門檻
+function cluePityChance(cells){ // 第7格起 10%、每格+7%、上限85%，18格保證
+  cells = Math.max(0, Math.floor(Number(cells) || 0));
+  if (cells < CLUE_PITY_START) return 0;
+  if (cells >= CLUE_PITY_GUARANTEE) return 1;
+  return Math.min(0.85, 0.10 + (cells - CLUE_PITY_START) * 0.07); }
+function cluePityTargets(s){ // T-176 本縣未收齊清單（主線->沿途->最後兩封書信）
+  const county = cityIndex(s), sec = RUOSHUI_SECTIONS[county], out = [], seen = {};
+  const push = (id, kind) => { if (id >= 0 && !seen[id]){ seen[id] = 1;
+    out.push({ id, kind, county }); } };
+  for (const clue of MAINLINE_CLUES)
+    if (clue.county === county && mainlineClueReady(s, clue)) push(clue.eventId, 'clue');
+  if (sec) for (const id of sec.others) if (!s.events.lastFired[id]) push(id, 'other');
+  if (sec && sec.letters.length){ const set = sec.letters[0][0];
+    const missing = sec.letters.some(([st, idx]) =>
+      !((s.events.letterBits[st] || 0) & (1 << idx)));
+    // 與 T-160 同 guard：只保底最後兩封，不把整組信灌完
+    if (missing && letterCount(s, set) >= DATA.letterSetSizes[set] - 2){
+      const cand = DATA.events.find(e => e.cond.letter_set === set
+        && e.cond.node_req === county && e.layer !== 'special99');
+      if (cand) push(cand.id, 'letter'); } }
+  return out; }
+function cluePityTarget(s){ const t = cluePityTargets(s); return t.length ? t[0] : null; }
+function cluePityCandidate(s, scene, now){ // 場景符合＋eventEligible 全照舊才可定向
+  if (s.cluePityCounty !== cityIndex(s)) return null; // 換縣/回訪他縣不沿用計數
+  const sceneName = { explore:'kExplore', search:'kSearch', bedtime:'kBedtime' }[scene];
+  if (!sceneName) return null;
+  for (const t of cluePityTargets(s)){ const def = EVENT_DEFS[t.id];
+    if (def && def.scenes.includes(sceneName) && eventEligible(s, def, scene, now))
+      return t; }
+  return null; }
+function cluePitySignature(s){ const sec = RUOSHUI_SECTIONS[cityIndex(s)];
+  return MAINLINE_CLUES.map(c => hasNamedFlag(s, c.flag) ? 1 : 0).join('')
+    + '|' + (sec ? sec.others.map(id => s.events.lastFired[id] ? 1 : 0).join('') : '')
+    + '|' + (sec && sec.letters.length ? (s.events.letterBits[sec.letters[0][0]] || 0) : 0); }
+function noteCluePityAfterCell(s, sig){ // 探索一格未得線索才累計，得了歸零
+  const county = cityIndex(s);
+  if (s.cluePityCounty !== county){ s.cluePityCounty = county; s.cluePityCells = 0; return; }
+  if (cluePitySignature(s) !== sig || !cluePityTargets(s).length){
+    s.cluePityCells = 0; return; }
+  s.cluePityCells = Math.min(99, Math.max(0, Math.floor(Number(s.cluePityCells) || 0)) + 1); }
+function isRuoshuiClueEvent(s, id){ // 得線索歸零判定（主線/沿途/本縣若水書信）
+  if (MAINLINE_CLUES.some(c => c.eventId === id || c.relayEventId === id)) return true;
+  if (RUOSHUI_SECTIONS.some(sec => sec.others.includes(id))) return true;
+  const def = EVENT_DEFS[id], sec = RUOSHUI_SECTIONS[cityIndex(s)];
+  return !!(def && sec && sec.letters.length
+    && def.cond.letter_set === sec.letters[0][0]); }
 function lootNeedWeight(s, id){ const d = ITEM_DEFS[id]; if (!d) return 1; let x = 1;
+  x *= houseMaterialNeedWeight(s, id); // T-176 安全屋缺料 x3
   if (d.aux >= 15) x *= s.stamina <= 25 ? 3.5 : s.stamina <= 45 ? 2 : 1; // 補體力（T-147 門檻 20/35->25/45）
   if (isMedicineDef(d)){ const hpPct = maxHp(s) > 0 ? s.hp / maxHp(s) : 1;
     x *= (hpPct <= 0.35 || s.injured) ? 3.5 : hpPct <= 0.55 ? 2 : 1; } // 藥品（T-147 門檻 25%/40%->35%/55%）
@@ -3732,17 +3857,29 @@ function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程�
   ensureDayLog(s).steps += n;
   countyStatAdd(s, 'steps', n, before); // T-132 步數計入帳當下所在縣
   questOnSteps(s, n); checkQuestClaims(s);
-  const total = s.routeRemainder + n * 7; // T-058 里程照累積不消失
-  s.mileageM += Math.floor(total / 10); s.routeRemainder = total % 10;
-  if (s.autoDepart && !mainlineDepartureClue(s)){ // 自動出發：逐縣抵達（T-077 本縣線索未齊先停 gate 補發）
+  // T-176 里程改「決定出發才累積」：步數池/任務/dayLog/縣統計已照全額入帳（上方），
+  // 只有里程看 routeMode。停留/回訪里程與 routeRemainder 原封不動；前往中
+  // 每步 0.7m 封頂到下一縣邊界（台南封頂打卡路段），超出不囤跨縣信用。
+  const visiting = Number.isInteger(s.visitNode) && s.visitNode >= 0;
+  if (s.autoDepart && !visiting && s.countyNode < 7){
+    if (routeModeOf(s) !== 'travel') s.routeMode = 'travel'; // 自動出發＝自動決定前往
+    let guard = 0; // 舊存檔已存信用逐縣抵達不沒收（T-077 線索未齊先停 gate）
     while (s.countyNode < 7 && s.mileageM >= ROUTE[s.countyNode+1][1]
-        && !mainlineDepartureClue(s))
+        && !mainlineDepartureClue(s) && guard++ < 8)
       arriveCounty(s, s.countyNode + 1);
-    s.routeGatePending = (s.countyNode < 7 && s.mileageM >= ROUTE[s.countyNode+1][1])
-      ? s.countyNode + 1 : -1;
-  } else if (s.countyNode < 7 && s.mileageM >= ROUTE[s.countyNode+1][1]){
-    s.routeGatePending = s.countyNode + 1; // 軟門檻停靠：不切縣、不設抵達 pending
   }
+  if (routeModeOf(s) === 'travel' && !visiting){
+    const cap = routeCapM(s), total = s.routeRemainder + n * 7;
+    const want = Math.floor(total / 10);
+    const add = Math.max(0, Math.min(want, cap - s.mileageM));
+    s.mileageM += add;
+    s.routeRemainder = add < want ? 0 : total % 10; // 到界封頂，餘步不留跨縣信用
+  }
+  if (s.autoDepart && !visiting && s.countyNode < 7
+      && s.mileageM >= ROUTE[s.countyNode+1][1] && !mainlineDepartureClue(s))
+    arriveCounty(s, s.countyNode + 1); // 到界自動抵達並續前往（台南停留）
+  s.routeGatePending = (s.countyNode < 7 && s.mileageM >= ROUTE[s.countyNode+1][1])
+    ? s.countyNode + 1 : -1; // 軟門檻停靠：不切縣、不設抵達 pending
   syncCheckins(s); // T-082 走路里程觸發打卡（一次跨多段只排一行提示）
   const after = cityIndex(s);
   if (after > before){ s.nodeArrivalPending = after;
@@ -4072,7 +4209,7 @@ const CHECKIN_DEFS = [
  [['青埔高鐵站','最後一班南下的車停在這裡。我們用走的，一樣會到。'],['大溪老街','牌樓一塊都沒掉，豆干店的鐵門拉下一半。我在門口站了一下，好像還聞得到滷汁。'],['桃園忠烈祠','石燈籠還立著，狛犬也還守著門。爬完石階，我把腳步放輕。'],['小烏來天空步道','玻璃還撐著，底下七十公尺是瀑布。我站在正中間，水聲吵得很安心。'],['桃園的安全屋','在桃園的家。紅磚是撿來的，門是自己釘的。']],
  [['國定古蹟-竹塹城東門 迎曦門','傍晚的城門亮著燈。風從門洞穿過來，我站了一會兒。'],['南寮漁港','藍色圓頂還在，水面很平。風大，站穩再拍。'],['北埔老街','紅磚巷子很安靜。春聯還貼著，字沒褪。'],['六福村主題樂園','大門還開著，裡面沒人排隊。拍完就走，不玩了。'],['新竹的安全屋','在新竹的家。窗邊的光落在被子上，我把今天的路記完。風還在吹，燈沒熄。']],
  [['後龍好望角','風很大，海在下面。風車都不轉了。我站了一會，往南的路還看得見。'],['通霄神社','鳥居還紅著，石階長了青苔。沒人參拜了。我把門口的落葉掃開，走了。'],['明德水庫吊橋','橋還穩，水很靜。雲壓在山上。我扶著欄杆走完，鞋底都是濕的。'],['龍騰斷橋','橋斷了很久，磚還站著。藤爬滿橋墩。我在這裡停下來，吃完最後一口乾糧。'],['苗栗的安全屋','在苗栗的家。燈還亮著，我把今天的路記完。門鎖好，貓睡了，我也睡了。']],
- [['國家歌劇院','沒有人唱歌了，回音還很好。我唱了一句，又趕快閉嘴。'],['宮原眼科','冰淇淋櫃早就空了。我拿著空甜筒拍，假裝是芋頭口味。'],['彩虹眷村','牆上畫的人都還在笑。顏色淡了，笑容沒有。'],['高美濕地','夕陽跟以前一樣。整個世界壞掉了，這裡還沒。'],['台中的安全屋','在台中的家。榻榻米是從宿舍搬來的，躺下去有太陽的味道。']],
+ [['國家歌劇院','牆是彎的，聲音在裡面繞。我站在門口聽了一會，沒有人唱歌。'],['宮原眼科','紅磚還在，櫃子裡早就空了。我在門口站了一下，假裝還聞得到甜的。'],['彩虹眷村','牆上畫的人都還在笑。顏色淡了，笑容沒有。'],['高美濕地','夕陽跟以前一樣。整個世界壞掉了，這裡還沒。'],['台中的安全屋','在台中的家。窗外月亮出來了，屋裡很暖。我把東西擦好，門鎖上，今天就到這裡。']],
  [['八卦山天空步道','從步道上看得到大佛。祂還坐著，我也坐下來休息一下。'],['彰化孔廟','在孔廟拜了一下。不是求考試，是求今天平安。'],['鹿港龍山寺','藻井一圈一圈往上轉，看久了，外面的聲音好像都被轉走了。'],['王功燈塔','燈塔晚上不亮了。我拿手電筒對海閃了三下，沒有船回。'],['彰化的安全屋','在彰化的家。牆上抹了蚵殼灰，白得像新的。']],
  [['西螺大橋','走過西螺大橋。濁水溪在下面很混，跟名字一樣。'],['虎尾糖廠鐵橋','五分車停在橋中間。我坐上去，假裝它還會開。'],['劍湖山','摩天輪停在半空，有一格的門開著。今天不想爬上去看。'],['古坑綠色隧道','芒果樹還在結果。撿了兩顆，一顆給貓聞。'],['雲林的安全屋','在雲林的家。蔗渣板隔出一間貓房，牠很滿意。']],
  [['民雄劉家古厝','以前大家來這裡被嚇。現在外面比這裡可怕多了。'],['蘭潭','水面很平，平到我以為世界停了。'],['阿里山神木','它活了三千年，這次大概也撐得過去。站在它旁邊，我覺得我也能。'],['北回歸線標誌','跨過北回歸線了。再往南，就是台南。'],['嘉義的安全屋','在嘉義的家。檜木板一釘上去，整間屋子都香。']],
@@ -5323,6 +5460,7 @@ const EVENT_TABLE_COUNT = DATA.events.length; // 表內 id < 此值；貓鏈/受
 function fireEvent(s, def, scene, rng, directed){
   const ev = s.events;
   if (def.id < EVENT_TABLE_COUNT) ev.lastFired[def.id] = s.day;
+  if (isRuoshuiClueEvent(s, def.id)) s.cluePityCells = 0; // T-176 得線索歸零
   if (!directed){ // NoteDirectedFiring：定向不增總觸發/稀有保底計數
     ev.totalFired++;
     if (def.rarity === 'kCommon') ev.drawsSinceRare++;
@@ -5377,6 +5515,16 @@ function rollSceneEvent(s, scene, rng, now){
       s.homeCountedEventId = ruoshuiId; s.homeCountedDay = s.day; }
     if (scene === 'explore') s.events.cellsSinceEvent = 0;
     return fireDirected(s, ruoshuiId, scene, rng); }
+  // T-176 若水線索 pity：探索多次未出機率逐步提高、18格保證（場景符合才出，
+  // 前置旗標/好感/縣別走 eventEligible 全照舊；主線/T-160 保底已先查不重複）
+  if (scene === 'explore' || scene === 'search' || scene === 'bedtime'){
+    const pity = cluePityCandidate(s, scene, now);
+    const cells = Math.max(0, Math.floor(Number(s.cluePityCells) || 0));
+    if (pity && cells >= CLUE_PITY_START
+        && (cells >= CLUE_PITY_GUARANTEE || chance(rng, cluePityChance(cells)))){
+      s.cluePityCells = 0;
+      if (scene === 'explore') s.events.cellsSinceEvent = 0;
+      return fireDirected(s, pity.id, scene, rng); } }
   if (scene === 'home'){
     if (s.events.homeEventsToday >= 2) return { fired:false, reason:'homeCap' };
     if (!chance(rng, 0.35)) return { fired:false, reason:'gate' };
@@ -5657,7 +5805,9 @@ function rollLoot(s, depth, rng, bonus, localMatScale, qualityScale){ // 回 {id
   bonus = bonus == null ? lootBonus(s) : bonus;
   const qScale = qualityScale == null ? 1 : clamp(Number(qualityScale) || 1, 0.5, 1); // T-165 只縮三個特殊預擲，探索不傳參照舊
   { const localMat = COUNTY_LOCAL_MATERIAL[cityIndex(s)]; // T-035 在地修繕材料來源
-    if (localMat && chance(rng, 0.18 * (localMatScale == null ? 1 : localMatScale) * qScale)) // T-165 18%xT-143x品質疊乘
+    // T-176 安全屋缺在地材料時預擲 18%->30%（再疊 T-143/T-165 倍率）
+    const localRate = houseMaterialNeedWeight(s, localMat) > 1 ? 0.30 : 0.18;
+    if (localMat && chance(rng, localRate * (localMatScale == null ? 1 : localMatScale) * qScale)) // T-165 18%xT-143x品質疊乘
       return { id:localMat, count:1 }; // T-143 派遣第二隻起 0.18->0.09，探索不傳參照舊
     const prevMat = (s.countyNode > 0 && !(s.visitNode >= 0)) // T-058 前縣低權重（當前縣 1/4）
       ? COUNTY_LOCAL_MATERIAL[s.countyNode - 1] : 0;
@@ -5713,13 +5863,16 @@ function loot(s, rng){ // 舊 API：深度層掉落並入包（戰利品格式�
 function rollBiasedLoot(s, bias, rng){ // 回 {id,count}（未入包）
   const EX = DATA.exploration, f = foodProductionFactor(s);
   const wpick = pool => { // T-043 v2：特殊材料權重下調（13 x0.5、14 x0.7）
-    let total = 0; const ws = pool.map(id => { const x = id === 13 ? 0.5 : id === 14 ? 0.7 : 1;
+    let total = 0; const ws = pool.map(id => { const x = (id === 13 ? 0.5 : id === 14 ? 0.7 : 1)
+      * houseMaterialNeedWeight(s, id); // T-176 缺料 x3
       total += x; return x; });
     let x = rng() * total;
     for (let i = 0; i < pool.length; i++){ x -= ws[i]; if (x < 0) return pool[i]; }
     return pool[pool.length - 1]; };
   const material = () => { const localMat = COUNTY_LOCAL_MATERIAL[cityIndex(s)];
-    if (localMat && chance(rng, 0.3)) return { id:localMat, count:1 };
+    // T-176 缺在地材料時 30%->45%
+    if (localMat && chance(rng, houseMaterialNeedWeight(s, localMat) > 1 ? 0.45 : 0.3))
+      return { id:localMat, count:1 };
     const prevMat = (s.countyNode > 0 && !(s.visitNode >= 0)) // T-058 前縣低權重（0.3 的 1/4）
       ? COUNTY_LOCAL_MATERIAL[s.countyNode - 1] : 0;
     if (prevMat && prevMat !== localMat && chance(rng, 0.075))
@@ -5879,15 +6032,20 @@ function advance(s, rng){ // AdvanceExploreOneCell：前進鈕只補差額、恰
   return advanceCell(s, rng, cost);
 }
 function advanceCell(s, rng, cost){ // 已付清一格成本後推進（深度+1 再擲格）
+  if (s.cluePityCounty !== cityIndex(s)){ s.cluePityCounty = cityIndex(s); s.cluePityCells = 0; } // T-176
+  const _pitySig = cluePitySignature(s); // T-176 本格前線索狀態
   s.depth++; { const L = ensureDayLog(s); L.cells++;
     L.maxDepth = Math.max(L.maxDepth, s.depth); } ensureSpots(s, rng); // 換格生成新搜查點（格鍵制） s.bestDepth = Math.max(s.bestDepth, s.depth);
   const cell = rollCell(s, rng);
   // 貓連鎖/探索事件吃掉格子內容（MaybeExploreEvent 順序照正本）
   const catEvent = tryCatChainEncounter(s, rng);
-  if (catEvent) return { ok:true, kind:'event', depth:s.depth, cost, event:catEvent, cellEaten:cell.kind };
+  if (catEvent){ noteCluePityAfterCell(s, _pitySig); // T-176
+    return { ok:true, kind:'event', depth:s.depth, cost, event:catEvent, cellEaten:cell.kind }; }
   const event = rollSceneEvent(s,'explore',rng);
-  if (event.fired) return { ok:true, kind:'event', depth:s.depth, cost, event, cellEaten:cell.kind };
+  if (event.fired){ noteCluePityAfterCell(s, _pitySig); // T-176
+    return { ok:true, kind:'event', depth:s.depth, cost, event, cellEaten:cell.kind }; }
   const handled = handleCell(s, cell, rng);
+  noteCluePityAfterCell(s, _pitySig); // T-176 探索一格未得線索累計
   return Object.assign({ ok:true, depth:s.depth, cost, encounter:handled.kind }, handled);
 }
 const FLAVOR_LINES = [ // 橋接 kFlavorLines 15句（flavor_index 對位）
@@ -8107,6 +8265,9 @@ const PetEngine = {
   newState, migrate, tick, noteDate, dateKey,
   maxHp, maxStamina, cityIndex, mileageNode, routeInfo, mapInfo, routeGateInfo,
   departCounty, stayCounty, setAutoDepart, visitCounty, exploreAvail, battleAvail, STEP_POOL_CAP, // T-163
+  routeStatus, startTravelCounty, stopTravelCounty, routeModeOf, // T-176
+  cluePityChance, cluePityTarget, cluePityTargets, CLUE_PITY_START, CLUE_PITY_GUARANTEE, // T-176
+  houseMissingMaterials, houseMaterialNeedWeight, // T-176
   cellCost, foodStock, readyFoodStock, foodWeight, foodLootWeight,
   foodProductionFactor, lootBonus, lootNeedWeight, catNeed, catFoodDropRate, catToyDropRate, rescueLoot, bagHasMedicine, pendingBlockReason, BLOCK_REASON_TEXT, // T-167/T-173
   addAffection, affectionStage, moodGainPct, noteConversation,
@@ -8447,7 +8608,7 @@ const STATE_FIELDS = [
   'lastEventId','catGapCells','catJoinedPending','npcFledMask','npcFledPending','dispatch',
   'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','blackMarket','homeCountedEventId',
   'homeCountedDay','quests','questDay','today','foundMask','foundBits','codexPity','car','drive','nodeArrivalPending','houseUnlockPending',
-  'routeScaleV','countyNode','routeGatePending','routeGateSnooze','autoDepart','autoDepartAsked','visitNode','routeStarterMask',
+  'routeScaleV','countyNode','routeGatePending','routeGateSnooze','autoDepart','autoDepartAsked','visitNode','routeStarterMask','routeMode','cluePityCells','cluePityCounty', // T-176
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
@@ -9224,7 +9385,7 @@ const CLOUD_STATE_FIELDS = [
   'lastEventId','catGapCells','catJoinedPending','npcFledMask','npcFledPending','dispatch',
   'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','blackMarket','homeCountedEventId',
   'homeCountedDay','quests','questDay','today','foundMask','foundBits','codexPity','car','drive','nodeArrivalPending','houseUnlockPending',
-  'routeScaleV','countyNode','routeGatePending','routeGateSnooze','autoDepart','autoDepartAsked','visitNode','routeStarterMask',
+  'routeScaleV','countyNode','routeGatePending','routeGateSnooze','autoDepart','autoDepartAsked','visitNode','routeStarterMask','routeMode','cluePityCells','cluePityCounty', // T-176
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
@@ -10915,7 +11076,7 @@ function maybeRouteGatePrompt(resting){
     &&!$('overlay-card').classList.contains('open')&&s.pendingEventId<0;
   card.classList.toggle('open',!!show);
   if(show){ $('rg-auto').textContent='以後都自動出發';
-    $('route-gate-note').textContent='下一站還沒揭曉。先停留探索，里程不會消失'
+    $('route-gate-note').textContent='已到邊界。按出發抵達下一縣，抵達後回到停留；先停留里程不會消失' // T-176
       +(gi.creditM>0?'（已存 '+(gi.creditM/1000).toFixed(1)+' km）':'')+'。'; } }
 function finishDepartAnim(){
   if(!departAnimActive) return;
@@ -10948,7 +11109,7 @@ function startDepartAnim(){
     },1700);
   },1600); }
 $('rg-depart').onclick=()=>{ s.autoDepartAsked=true; feedback('tap'); startDepartAnim(); };
-$('rg-stay').onclick=()=>{ feedback('tap'); E.stayCounty(s); track('county_move',{move_type:'stay'}); save(); render(); }; // T-124②
+$('rg-stay').onclick=()=>{ feedback('tap'); E.stayCounty(s); track('county_move',{move_type:'stay'}); toast('停留中：步數照常入帳，里程不累積。想南下在地圖按前往下一縣'); save(); render(); }; // T-124②/T-176
 $('rg-auto').onclick=()=>{ feedback('tap'); E.setAutoDepart(s,true); save(); startDepartAnim(); };
 $('depart-skip').onclick=()=>{ feedback('tap');
   if(departAnimActive&&!departSignShown){ /* T-100 跳過先跳到路牌最後畫面停留 1.8s，再點才結束 */
@@ -10982,10 +11143,12 @@ function renderNow(){
   $('city-next').textContent=next?'？？？':'終點'; // 爆雷：未抵達縣市不揭示
   $('route-fill').style.width=gi.progressPct+'%';
   $('mileage').textContent='已走 '+(s.mileageM/1000).toFixed(1)+' km';
-  $('to-tainan').textContent=!next?'已到終點'
-    :gi.gate?'可以出發了':gi.hint==='near95'?'快到邊界了'
-    :gi.hint==='near80'?'路牌越來越近'
-    :'離終點 '+Math.max(0,150-s.mileageM/1000).toFixed(0)+' km';
+  { const rs=E.routeStatus(s); // T-176 停留/前往狀態白話顯示
+    $('to-tainan').textContent=gi.gate?'可以出發了'
+      :rs.frozen?'回訪中・里程凍結'
+      :rs.traveling&&next?'前往下一縣中・還差 '+(rs.metersToGate/1000).toFixed(1)+' km'
+      :rs.traveling?'前往中・台南以南'
+      :!next?'停留中・已到台南':'停留中・里程不累積'; }
   const night=!houseIsDay(now); /* T-030 */
   syncHouseBg(night); /* T-009：安全屋主畫面背景＝精緻圖（依等級/裝飾），不再用城市場景圖 */
   $('rain-overlay').style.display=w.isRain?'block':'none';
@@ -11294,7 +11457,7 @@ function renderSettings(){
   +(desktop?'':rowBtn({title:ios?'按鍵波紋':'震動回饋',sub:'',
       act:'toggle-vibrate',label:prefs.vibrate?'開':'關'}))
   +head('遊戲')
-  +rowBtn({title:'跨縣自動出發',sub:'到縣界直接往下一縣',
+  +rowBtn({title:'跨縣自動出發',sub:'開了會自動前往下一縣、到界自動抵達並繼續；關閉回到停留', /* T-176 */
      act:'toggle-auto-depart',label:s.autoDepart?'開':'關'})
   +rowBtn({title:'難度',sub:'喪屍有多強，隨時可換',
      act:'cycle-difficulty',label:E.DIFFICULTY[E.difficultyOf(s)].label})
@@ -11591,7 +11754,8 @@ function statusPanel(){
    +'<div class="row"><div class="grow"><b>好感</b><br><span class="note">'+E.AFFECTION_STAGES[stage]+'</span></div></div>'
    +'<div class="row"><div class="grow"><b>步數</b><br><span class="note">可用步數 '+s.todaySteps+' 步（睡後歸零）・總計 '+s.totalSteps+' 步</span></div></div>' /* T-172 改短 */
    +'<div class="row"><div class="grow"><b>南下里程</b><br><span class="note">'+E.routeInfo(s).county+'・已走 '
-   +(s.mileageM/1000).toFixed(1)+' km'+(E.routeInfo(s).nextCounty?'':'・已到終點')+'</span></div></div>'
+   +(s.mileageM/1000).toFixed(1)+' km'+(E.routeInfo(s).nextCounty?'':'・已到終點')
+   +'<br>'+esc(E.routeStatus(s).label)+'：'+esc(E.routeStatus(s).text)+'</span></div></div>' /* T-176 */
    +'<div class="row"><div class="grow"><b>天氣</b><br><span class="note">'+E.weatherInfo(s).name+'・'
    +E.weatherInfo(s).tempName+'（'+weatherSource+'）</span></div></div>'
    +'<h3 style="margin:14px 0 4px">增益</h3>'
@@ -11896,6 +12060,12 @@ function mapPanel(){ // 底圖不重畫：疊縣市標籤＋路線，未抵達�
       +(n.reached?esc(n.county)+(n.current?'・目前':''):'？？？')+'</span></div>').join('')
    +'</div>'
    +'<p class="note">已走 '+(m.mileageM/1000).toFixed(1)+' km。</p>'
+   +'<p class="note"><b>'+esc(m.status.label)+'</b>：'+esc(m.status.text)+'</p>' /* T-176 */
+   +(m.status.canStart?rowBtn({title:m.currentNode>=7?'繼續南下探索':'前往下一縣',
+       sub:'按了之後，走路步數才開始算南下里程',act:'route-start',label:'開始前往'})
+     :m.status.canStay?rowBtn({title:'先停留',sub:'停下前往，里程保留不消失',
+       act:'route-stay',label:'停留'})
+     :m.status.gate?'<p class="note">已到邊界，回主畫面按「出發」抵達下一縣。</p>':'')
    +m.nodes.map(n=>n.reached?rowBtn({img:A('assets/drive/sign_'+CITIES[n.index]+'.png'),
       title:n.county+(n.current?'（目前在這）':''),sub:(n.atMeters/1000)+' km',
       act:'map-node',arg:n.index,label:n.visiting?'回訪中・點回目前縣':n.current?'目前位置':'回訪'})
@@ -14390,6 +14560,12 @@ document.addEventListener('click',e=>{
     case 'walk-mode': feedback('tap',btn);
       if(motionState==='on'||gpsState==='on'){ enterWalkMode(); break; }
       enableStepCounting().then(()=>enterWalkMode()); break;
+    case 'route-start': { feedback('tap',btn); const r=E.startTravelCounty(s); // T-176
+      toast(r.ok?'開始前往：走路步數開始算南下里程':r.reason);
+      save(); refreshPanel(); render(); break; }
+    case 'route-stay': { feedback('tap',btn); E.stopTravelCounty(s); // T-176
+      toast('停留中：步數照常入帳，里程不累積（已走里程保留）');
+      save(); refreshPanel(); render(); break; }
     case 'toggle-auto-depart': feedback('tap',btn); E.setAutoDepart(s,!s.autoDepart);
       save(); refreshPanel(); render(); break;
     case 'open-giant': { const v=E.bossLandmarkView(s); feedback('tap',btn);
