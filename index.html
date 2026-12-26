@@ -3022,6 +3022,27 @@ function migrate(raw, now){
     s.exploreSpent = Math.min(s.exploreSpent, s.todaySteps);
     s.battleSpent = Math.min(s.battleSpent, s.todaySteps);
     s.depth = Math.max(0, Math.floor(s.depth));
+    // T-177 最深探索回填：bestDepth 更新式曾被寫進註解從未執行，舊檔恆 0。
+    // 先用存檔查得到的實績取最大；查不到但明顯探索過的依進度給保守下限
+    // （深度帶門檻 4/10），不假裝精確紀錄，之後探索用真值往上更新。只升不降。
+    {
+      let proven = Math.max(s.depth || 0, (s.dayLog && s.dayLog.maxDepth) || 0);
+      for (const k of Object.keys(s.searchByDepth || {})){
+        const d = Math.floor(Number(k));
+        if (isFinite(d) && d > proven) proven = d;
+      }
+      const wasZero = !(s.bestDepth > 0); // 下限推估只補從未記錄過的舊檔
+      if (proven > (s.bestDepth || 0)) s.bestDepth = proven;
+      const loot = (s.lifeStats && s.lifeStats.lootItems) || 0;
+      if (wasZero && (loot > 0 || (s.totalSteps || 0) >= 1000)){
+        let floor = 1;
+        if ((s.countyNode || 0) >= 3 || (s.totalSteps || 0) >= 100000 || loot >= 300)
+          floor = 10;
+        else if ((s.countyNode || 0) >= 1 || (s.totalSteps || 0) >= 30000 || loot >= 100)
+          floor = 4;
+        if (floor > s.bestDepth) s.bestDepth = floor;
+      }
+    }
     s.exploreRemainder = ci(s.exploreRemainder, 0, 99);
     s.routeRemainder = ci(s.routeRemainder, 0, 9);
     s.stepRemainder = ci(s.stepRemainder, 0, 499);
@@ -6036,7 +6057,8 @@ function advanceCell(s, rng, cost){ // 已付清一格成本後推進（深度+1
   if (s.cluePityCounty !== cityIndex(s)){ s.cluePityCounty = cityIndex(s); s.cluePityCells = 0; } // T-176
   const _pitySig = cluePitySignature(s); // T-176 本格前線索狀態
   s.depth++; { const L = ensureDayLog(s); L.cells++;
-    L.maxDepth = Math.max(L.maxDepth, s.depth); } ensureSpots(s, rng); // 換格生成新搜查點（格鍵制） s.bestDepth = Math.max(s.bestDepth, s.depth);
+    L.maxDepth = Math.max(L.maxDepth, s.depth); } ensureSpots(s, rng); // 換格生成新搜查點（格鍵制）
+  s.bestDepth = Math.max(s.bestDepth || 0, s.depth); // T-177 原本被寫進上一行註解、從未執行
   const cell = rollCell(s, rng);
   // 貓連鎖/探索事件吃掉格子內容（MaybeExploreEvent 順序照正本）
   const catEvent = tryCatChainEncounter(s, rng);
@@ -11389,7 +11411,8 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
    +row('一起走過的日子','第 '+s.day+' 天')
    +row('累計步數',String(s.totalSteps||0)+' 步')
    +row('可用步數（睡後歸零）',String(s.todaySteps||0)+' 步') // T-172 改短，完整說明在步行模式小字行
-   +row('最深探索','深度 '+(s.bestDepth||0))
+   +row('最深探索',(s.bestDepth>0?'一次出門最遠走到第 '+s.bestDepth+' 格':'還沒出門探索過')) // T-177 白話
+   +'<p class="note">最深探索是單趟出門離安全屋最遠的格數，每格約 50 步；走得越遠，遇到的搜查點和喪屍越不一樣。</p>'
    +row('目前所在',E.routeInfo(s).county)
    +row('少波等級','Lv'+s.level)
    +row('好感',String(s.affection||0))
