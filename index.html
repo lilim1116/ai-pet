@@ -180,6 +180,19 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 #panel[data-kind="stats"] .ach small{display:block;margin-top:3px;font-size:13px;line-height:1.55}
 #panel[data-kind="stats"] .ach-badge{float:right;font-size:12px;font-weight:700;border:1.5px solid #b8a888;border-radius:999px;padding:1px 8px;margin-left:8px;color:#8a7a63}
 #panel[data-kind="stats"] .ach.got .ach-badge{background:#f0a832;border-color:#2b2118;color:#2b2118}
+/* T-187 旅程里程碑 A 一路刻度＋C 霧裡廣播：霧面剪影/亮燈/全揭露三段，刻度=已走比例 */
+#panel[data-kind="stats"] .ms-road{position:relative;height:34px;margin:14px 10px 4px}
+#panel[data-kind="stats"] .ms-road:before{content:"";position:absolute;left:0;right:0;top:15px;height:5px;border-radius:3px;background:#d8c9a8}
+#panel[data-kind="stats"] .ms-fill{position:absolute;left:0;top:15px;height:5px;border-radius:3px;background:#f0a832}
+#panel[data-kind="stats"] .ms-tick{position:absolute;top:6px;width:22px;height:22px;margin-left:-11px;border-radius:50%;border:2px solid #b8a888;background:#e9e0cb;color:#8a7a63;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;filter:blur(.4px)}
+#panel[data-kind="stats"] .ms-tick.lit{background:#ffe9b8;border-color:#d98a1f;color:#8a5a12;filter:none;box-shadow:0 0 8px #ffcf6e}
+#panel[data-kind="stats"] .ms-tick.got{background:#f0a832;border-color:#2b2118;color:#2b2118;filter:none}
+#panel[data-kind="stats"] .ms-tick.hot{border-color:#d95f1f;color:#d95f1f;filter:none;box-shadow:0 0 10px #ffb37e}
+#panel[data-kind="stats"] .ach.fog{filter:saturate(.35)}
+#panel[data-kind="stats"] .ach.fog b{letter-spacing:.04em}
+#panel[data-kind="stats"] .ach.lit{opacity:.95;border-color:#d98a1f;background:#fdf3da}
+#panel[data-kind="stats"] .ach.hot{border-color:#d95f1f;box-shadow:0 0 0 2px #ffc79e inset}
+#panel[data-kind="stats"] .ms-hot{color:#d95f1f;font-weight:700}
 .save-card{border:2px solid #e0d2b2;border-radius:14px;padding:2px 12px 6px;margin:10px 0;background:#fffdf6}
 .save-card.active{border-color:#f0a832;background:#fff6e3}
 .save-card .row{flex-wrap:wrap}
@@ -1875,6 +1888,139 @@ function achievementsView(s){
     got:!!got[d.id] }));
 }
 
+// ---------- T-187 旅程里程碑不爆雷趣味呈現（A 一路刻度＋C 霧裡廣播）----------
+// 旅程 8 件未達成只露趣味暗示名＋廣播暗示句（不露縣名/條件/真名，不整排？？？）；
+// 三段亮度：fog 沒人做到（霧面）／lit 全服有人做到（亮燈＋人數，stats.json
+// cards[] 中 id=achievement_rates 卡的 detail 切人數，value 是分母不讀、
+// visible:false 全 fog，讀不到就停在 fog）／got 自己做到（全揭露＋達成日期）。
+// achDates（newState {} 基準＋匯入/雲端白名單同步）：缺欄位的舊檔已達成記
+// 'legacy' 顯示「之前就達成了」不捏造日期；基準已在、之後新達成的記當天
+// dateKey。日期只收 YYYY-MM-DD 或 'legacy'。接近（>=75%）變熱「快到了」。
+const MILESTONE_HINTS = [
+  { id:'all_homes',     name:'到處都有鑰匙',     fog:'每停一站，口袋多一把',       lit:'已有人口袋裝滿鑰匙' },
+  { id:'all_postcards', name:'郵筒都認識你了',   fog:'寄出的比收到的多',           lit:'有人寄到郵筒都點頭' },
+  { id:'ending_a',      name:'霧散之後的那個人', fog:'走到底才知道',               lit:'有人見到霧散之後的人' },
+  { id:'ending_b',      name:'差一步的門口',     fog:'就差那麼一點',               lit:'有人停在差一步的門口' },
+  { id:'epilogue',      name:'海邊的約定',       fog:'浪聲裡有人喊你',             lit:'有人赴了海邊的約' },
+  { id:'three_cats',    name:'家裡多了三位室友', fog:'沙發被佔滿了',               lit:'已有人的家沙發被佔滿' },
+  { id:'all_letters',   name:'信箱清空了',       fog:'每一封都讀完了',             lit:'有人把信箱讀空了' },
+  { id:'all_bosses',    name:'路上安靜了',       fog:'大傢伙都倒了',               lit:'有人讓路上安靜下來' }
+];
+function milestoneProgress(s, id){
+  const N = DATA.routeNodes.length;
+  const house = houseInfo(s).achievements || [];
+  const masks = (s.checkin && s.checkin.masks) || [];
+  const def = (s.boss && s.boss.defeated) || {};
+  const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, N - 1);
+  switch (id){
+    case 'all_homes': return house.filter(Boolean).length / N;
+    case 'all_postcards': return masks.reduce((a, m) =>
+      a + [0,1,2,3,4].filter(k => ((m || 0) >> k) & 1).length, 0) / (N * 5);
+    case 'ending_a': case 'ending_b': return Math.min(.99, node / (N - 1));
+    case 'epilogue': return hasNamedFlag(s, 'kFlagEndingB') ||
+      !!((s.events && s.events.lastFired) || {})[896] ? .85 : node / (N - 1) * .7;
+    case 'three_cats': { const c = catList(s);
+      return c.length ? c.filter(x => x.joined).length / c.length : 0; }
+    case 'all_letters': { const l = lettersView(s);
+      return l.length ? l.filter(x => x.got).length / l.length : 0; }
+    case 'all_bosses': return Math.min(1,
+      Object.keys(def).filter(k => def[k]).length / (N * 2));
+    default: return 0;
+  }
+}
+const ACH_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function validAchDate(v){
+  if (v === 'legacy') return true;
+  if (typeof v !== 'string' || !ACH_DATE_RE.test(v)) return false;
+  const y = +v.slice(0, 4), m = +v.slice(5, 7), d = +v.slice(8, 10);
+  return m >= 1 && m <= 12 && d >= 1 &&
+    d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+function sanitizeAchDates(raw){
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const h of MILESTONE_HINTS)
+    if (validAchDate(raw[h.id])) out[h.id] = raw[h.id];
+  return out;
+}
+function ensureAchDates(s, gotIds){
+  const had = !!s.achDates && typeof s.achDates === 'object' &&
+    !Array.isArray(s.achDates);
+  const raw = had ? s.achDates : null;
+  const out = sanitizeAchDates(raw);
+  gotIds.forEach(id => {
+    if (out[id]) return;
+    // 缺欄位（舊檔）或原值壞掉：不捏造日期，判 legacy。
+    // 基準 {} 已在而新達成：記當天 dateKey（dateKey 壞掉也退 legacy）。
+    out[id] = (!had || Object.prototype.hasOwnProperty.call(raw, id))
+      ? 'legacy'
+      : (validAchDate(s.dateKey) && s.dateKey !== 'legacy'
+          ? s.dateKey : 'legacy');
+  });
+  s.achDates = out;
+  return out;
+}
+// stats.json 真形狀：{cards:[{id:'achievement_rates', visible, value:分母,
+// detail:'all_homes：3、three_cats：12'}]}。visible:false 一律 null（全 fog，
+// detail/value 都不讀）；value 是分母、不是任一件人數。無 cards 時才退回
+// 舊頂層 achievement_rates 物件/陣列形狀。回 {id:人數} 或 null。
+function milestoneRatesFromStats(j){
+  if (!j || typeof j !== 'object') return null;
+  if (Array.isArray(j.cards)){
+    const card = j.cards.find(c => c && c.id === 'achievement_rates');
+    if (!card || card.visible === false) return null;
+    const out = {};
+    if (typeof card.detail === 'string'){
+      const re = /([A-Za-z][A-Za-z0-9_]*)\s*[:：]\s*(\d[\d,]*)/g;
+      let m;
+      while ((m = re.exec(card.detail))){
+        const n = Math.floor(Number(m[2].replace(/,/g, '')));
+        if (isFinite(n) && n >= 0) out[m[1]] = n;
+      }
+    } else if (card.detail && typeof card.detail === 'object' &&
+               !Array.isArray(card.detail)){
+      for (const id of Object.keys(card.detail)){
+        const n = Math.floor(Number(card.detail[id]));
+        if (isFinite(n) && n >= 0) out[id] = n;
+      }
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  const raw = j.achievement_rates || j.achievements || j.rates;
+  if (!raw) return null;
+  const out = {};
+  const take = (id, v) => { const n = typeof v === 'number' ? v
+    : Number(v && (v.count ?? v.people ?? v.n ?? v.done));
+    if (id && isFinite(n) && n >= 0) out[id] = Math.floor(n); };
+  if (Array.isArray(raw)) raw.forEach(e => e && take(e.id, e));
+  else if (typeof raw === 'object')
+    Object.keys(raw).forEach(id => take(id, raw[id]));
+  return Object.keys(out).length ? out : null;
+}
+// globalCounts: {id: 人數} 或 null（stats.json 讀不到）；回傳刻度呈現資料，不改判定。
+function milestoneView(s, globalCounts){
+  const journey = achievementsView(s).filter(a => a.group === 'journey');
+  const byId = {}; journey.forEach(a => { byId[a.id] = a; });
+  const dates = ensureAchDates(s, journey.filter(a => a.got).map(a => a.id));
+  const items = MILESTONE_HINTS.map((h, i) => {
+    const a = byId[h.id] || { got:false, title:'', how:'' };
+    const people = globalCounts ? Math.max(0, Math.floor(Number(globalCounts[h.id]) || 0)) : 0;
+    const progress = a.got ? 1 : Math.max(0, Math.min(1, milestoneProgress(s, h.id)));
+    const stage = a.got ? 'got' : (people > 0 ? 'lit' : 'fog');
+    const hot = !a.got && progress >= .75;
+    return { id:h.id, index:i, stage, hot, progress,
+      tick:(i + .5) / MILESTONE_HINTS.length, people,
+      name:a.got ? a.title : h.name,
+      line:a.got ? a.how : (stage === 'lit' ? h.lit : h.fog),
+      date:a.got ? (dates[h.id] === 'legacy' ? '之前就達成了' : dates[h.id]) : '' };
+  });
+  const gotCount = items.filter(x => x.stage === 'got').length;
+  const litCount = items.filter(x => x.stage !== 'fog').length;
+  return { items, gotCount, litCount, total:items.length,
+    ratio:items.length ? gotCount / items.length : 0,
+    globalKnown:!!globalCounts };
+}
+
 // ---------- T-186 八縣在地紀錄（趣味統計逐縣數字）----------
 // 讀 countyStats 真紀錄；舊存檔缺分縣紀錄時以現有進度回填呈現
 // （安全屋/打卡/屍王/在地料理由既有欄位推導），步數無分縣紀錄不假裝是 0。
@@ -2671,6 +2817,7 @@ function newState(now){
     countyStats:defaultCountyStats(1), // T-132 每縣記錄（步數/事件/物資/戰鬥/料理/睡眠/好感/貓）
     mailPostcard:defaultMailPostcard(), mailConsent:defaultMailConsent(), // T-132 Lv6 明信片寄 email
     baseSeed:(Math.floor(Math.random()*4294967296)>>>0)||1, // 每存檔隨機種子（實機 rng_seed）
+    achDates:{}, // T-187 旅程里程碑達成日期 id->YYYY-MM-DD|'legacy'
   };
   s.weather.type = weatherFor(s.day, 0);
   s.weather.tempBand = temperatureFor(s.day, s.weather.type);
@@ -3257,6 +3404,12 @@ function migrate(raw, now){
     for (let set = 3; set <= 10; set++) if (set - 3 > node){ s.events.letterBits[set] = 0; s.events.lettersRead[set] = 0; }
     if (s.checkin && Array.isArray(s.checkin.masks)) for (let c = node + 1; c < 8; c++){ s.checkin.masks[c] = 0; if (Array.isArray(s.checkin.days)) s.checkin.days[c] = [0,0,0,0,0]; }
   }
+  { // T-187 achDates migrate：缺欄位（舊檔/舊雲端/舊備份）已達成判 legacy
+    // 不蓋今天；有基準的新達成記存檔 dateKey；日期只收 YYYY-MM-DD/'legacy'。
+    const gotIds = achievementsView(s)
+      .filter(a => a.group === 'journey' && a.got).map(a => a.id);
+    if (!isPlainObj(src.achDates)) s.achDates = null; // 讓 ensure 判舊檔
+    ensureAchDates(s, gotIds); }
   s.savedAt = now.getTime();
   return s;
 }
@@ -8535,6 +8688,7 @@ const PetEngine = {
   DIARY_LIMIT, DIARY_CHARACTERS, diaryCharacters, diaryList, diaryEntry,
   lifeStatsView, LOOT_ACHIEVEMENT_TIERS, achievementsView, ACHIEVEMENT_DEFS, // T-124③
   countyRecordsView, // T-186 八縣在地紀錄
+  MILESTONE_HINTS, milestoneView, milestoneProgress, ensureAchDates, sanitizeAchDates, milestoneRatesFromStats, // T-187 旅程里程碑
   defaultSeenNew, seenBaseline, sanitizeSeenNew, ensureSeenNew, isNewSeen,
   markSeen, markQuestSeen, markMapSeen, newCounts, checkinNewKeys, syncCheckinUnseen, // T-135
   readyStateKeys, pruneReadySeen, isReadyNew, markReadySeen, // T-135重開
@@ -8841,7 +8995,7 @@ const STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment','stepCarry']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位；T-163 跨日保留步數
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment','stepCarry','achDates']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位；T-163 跨日保留步數；T-187 里程碑日期
 const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
 // 解析前先掃括號深度（跳過字串內容）：超深直接拒，不讓 JSON.parse 爆堆疊。
 function jsonDepthOk(text, maxDepth){
@@ -9618,7 +9772,7 @@ const CLOUD_STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment','stepCarry']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位；T-163 跨日保留步數
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment','stepCarry','achDates']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位；T-163 跨日保留步數；T-187 里程碑日期
 const MAX_SANITIZE_DEPTH = 32;
 // 2026-12-19 雲端同步修正：Firestore 不收「陣列裡的陣列」（如 checkin.days 8×5），
 // 整份存檔會被拒。上雲時把「陣列裡的陣列」改存成 {"0":…,"1":…,_arr:長度} 的表，
@@ -11609,6 +11763,40 @@ function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設
    +'</div>'
    +remind);
 }
+// T-187 旅程里程碑：A 一路刻度（往南的路＋8 霧面路標）＋C 霧裡廣播文案。
+// 全服人數讀同源 stats.json cards[] achievement_rates 卡 detail（真形狀；
+// visible:false 全 fog、value 分母不讀，解析在引擎 milestoneRatesFromStats）；
+// 讀不到停在霧面，不假裝有人做到。自己做到全揭露＋日期（舊檔不捏造）。
+let _msRates = null, _msFetchTried = false;
+function milestoneHtml(s){
+  if (!_msFetchTried && typeof fetch === 'function'){
+    _msFetchTried = true;
+    fetch('stats.json').then(r => r.ok ? r.json() : null).then(j => {
+      const out = E.milestoneRatesFromStats(j);
+      if (out && Object.keys(out).length){ _msRates = out;
+        const p = document.getElementById('panel');
+        if (p && p.dataset.kind === 'stats') statsPanel(); }
+    }).catch(() => {});
+  }
+  const mv = E.milestoneView(s, _msRates);
+  const ticks = mv.items.map(x => '<span class="ms-tick '+x.stage+(x.hot?' hot':'')
+    +'" style="left:'+(x.tick*100)+'%">'+(x.stage==='got'?'✓':(x.hot?'!':'·'))+'</span>').join('');
+  const road = '<div class="ms-road"><div class="ms-fill" style="width:'
+    +(mv.ratio*100)+'%"></div>'+ticks+'</div>';
+  const sub = '這條往南的路，你亮了 '+mv.gotCount+' 盞'
+    +(mv.globalKnown ? '；遠方已有 '+mv.litCount+' 盞亮著' : '；霧還沒散，廣播偶爾會提到路上的人')+'。';
+  const cards = mv.items.map(x => {
+    const badge = x.stage==='got' ? '達成' : (x.stage==='lit' ? '有人做到了' : '霧裡');
+    const line = x.stage==='got' ? x.line+'（'+x.date+'）'
+      : '廣播裡說：'+x.line+(x.stage==='lit' ? '（'+x.people+' 人）' : '')
+        +(x.hot ? '。<span class="ms-hot">快到了，霧在散了。</span>' : '');
+    return '<div class="ach '+x.stage+(x.hot?' hot':'')+'"><span class="ach-badge">'
+      +badge+'</span><b>'+esc(x.name)+'</b><small>'+line+'</small></div>';
+  }).join('');
+  return '<h3 class="menu-group">旅程里程碑（'+mv.gotCount+'/'+mv.total+'）</h3>'
+    +'<p class="note">'+esc(sub)+'</p>'+road
+    +'<div class="ach-grid">'+cards+'</div>';
+}
 function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄；全體卡片獨立 stats.html
   const row=(t,v)=>'<div class="row"><div class="grow"><b>'+esc(t)+'</b></div><div>'+esc(v)+'</div></div>';
   const codex=E.codexList(s).filter(x=>x.found).length;
@@ -11626,7 +11814,7 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
     +'<p class="note">每個成就只有達成／還沒，不分等級；還沒達成的先是？？？，做到才會亮出來。往南走，慢慢把每一縣過成家。</p>'
     +[...new Set(ach.filter(a=>a.group==='local').map(a=>a.county))]
       .map(c=>achGroup(E.ROUTE.findIndex(r=>r[0]===c)<=E.routeInfo(s).node?c:'？？？',ach.filter(a=>a.group==='local'&&a.county===c))).join('') /* T-138 未抵達縣名遮罩 */
-    +achGroup('旅程',ach.filter(a=>a.group==='journey'));
+    +milestoneHtml(s); // T-187 旅程段改一路刻度＋霧裡廣播（原旅程 achGroup）
   // T-186 八縣在地紀錄：逐縣真數字（countyStats），未抵達霧面不露縣名
   const countyHtml='<h3 class="menu-group">八縣在地紀錄</h3>'
     +E.countyRecordsView(s).map(r=>!r.reached
