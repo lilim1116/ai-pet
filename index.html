@@ -1389,24 +1389,43 @@ DATA.items.forEach(d=>{ if(!Number.isInteger(d.county)) d.county=-1; if(!d.rarit
       "阿蓮姐說起她失聯的弟弟時，聲音放得很輕。她說弟弟離開台中那天，是跟一個體弱的年輕人一起走的。那年輕人咳得厲害，走幾步就要停下來喘，卻一路幫人包紮傷口，換吃的和住的，誰有難處他都伸手。少波聽到一半，筷子停在半空，沒有再動。過了好一會兒，他才低聲說：「……那個人，叫若水。」阿蓮姐愣了一下，看著他，慢慢點點頭：「他們說好，一起往南。」少波把筷子輕輕放下，替她把涼掉的湯往她面前推了推，沒有再多問一句。阿蓮姐看著他，半天才輕輕嘆了口氣，說那年輕人走的時候，還回頭跟她弟弟說，路上互相照應。屋裡安靜了好一會兒。",
       '阿蓮姐的弟弟，和若水同行。……他們說好，一起往南。',
       ['kFlagClue2'], ['kFlagClue275'], ['kFlagClue275']),
-    // 嘉義回呼（5a 電台回呼成功，約在安平）
+    // 嘉義回呼（5a 電台回呼成功；T-190 改抉擇：等我／跟船去吧別等我）
     mk(894, '電台回呼', 6, 19, ['kHome','kExplore','kBedtime'], 4,
-      "深夜，電台裡的呼號又響起來，雜訊中夾著熟悉的節奏。阿火伯把耳機遞給少波，自己退到一旁，沒有多話。少波戴上耳機，握著麥克風，半天才開口：「若水，是我。」雜訊那頭靜了很久，久到只剩電流的嘶嘶聲。然後傳來很輕的聲音，斷斷續續：「哥……安平……救護站……等你。」訊號斷了。少波坐著沒動，把耳機摘下來，整齊地放回桌上，慢慢吐出一口氣。他低聲說：「聽見了。他在安平等我。」說完，他站起身，把椅子推回原位。阿火伯看著他，想說什麼，最後只是拍了拍他的肩。少波點點頭，把背包拉到身邊，一樣一樣檢查裡面的東西，動作很慢，卻沒有一樣漏掉。",
-      '回呼通了。若水在安平救護站等我。……聽見了。走吧。',
+      "深夜，電台裡的呼號又響起來，雜訊中夾著熟悉的節奏。阿火伯把耳機遞給少波，自己退到一旁，沒有多話。少波戴上耳機，握著麥克風，半天才開口：「若水，是我。」雜訊那頭靜了很久，久到只剩電流的嘶嘶聲。然後傳來很輕的聲音，斷斷續續：「哥……安平……救護站……等你。南邊的聚落……缺藥……藥船後天走……」雜訊越來越大，那頭還在等他回話。",
+      '回呼通了。若水在安平救護站，南邊聚落缺藥，藥船後天走。……他還在等我回話。',
       ['kFlagClue4'], ['kFlagAnpingCallback'], ['kFlagAnpingCallback']),
     // 結局A 安平重逢（線索1-4+回呼齊全；阿水嬸兒子是代寫明信片的同行者 1b/6b）
     mk(895, '安平重逢', 7, 3, ['kHome','kExplore'], 0,
       '照電台約好的地方，你們找到安平海邊的臨時救護站。門口站著一個年輕人，看見你們，愣了一下，說那些沒署名的明信片是他代寫的——若水託他寫的，怕自己寫了，哥哥會不顧一切趕路。話還沒說完，裡面有人咳了兩聲，扶著門框走出來。他瘦了很多，還穿著救護站的背心。少波站在門口很久，才開口叫他：「若水。」若水看著他，笑了一下：「哥，你真的走到了。」海風吹過來，少波伸手扶住他的肩膀，沒有再放開。',
       '安平救護站。若水在這裡。……我找到他了。',
       ['kFlagClue1','kFlagClue2','kFlagClue3','kFlagClue4','kFlagAnpingCallback'],
-      ['kFlagEndingA','kFlagEndingB'], ['kFlagEndingA']),
-    // 結局B 只差一步（線索不齊；阿水嬸雜貨店的署名明信片）
+      ['kFlagEndingA','kFlagEndingB','kFlagLetRuoshuiGo'], ['kFlagEndingA']),
+    // 結局B 只差一步（T-190：894 選「別等我」才出；阿水嬸雜貨店的署名明信片）
     mk(896, '只差一步', 7, 3, ['kHome','kExplore'], 0,
-      '阿水嬸的雜貨店裡，她兒子回來了——就是一路和若水同行、替他代寫明信片的人。他從櫃台下拿出一張明信片，遞給少波。這次有署名，是若水的字：「哥，我還活著。幾天前我帶藥搭船去南邊的聚落了。等我。」少波把明信片看了很久，折好，收進地圖裡。「只差一步。」他望著海的方向，站了一會兒，「那就再走一步。」',
-      '署名的明信片。若水還活著，搭船往南了。……只差一步。那就再走一步。',
-      [], ['kFlagEndingA','kFlagEndingB'], ['kFlagEndingB'],
-      ['kFlagClue1','kFlagClue2','kFlagClue3','kFlagClue4','kFlagAnpingCallback']),
+      '阿水嬸的雜貨店裡，她兒子回來了——就是一路和若水同行、替他代寫明信片的人。他從櫃台下拿出一張明信片，遞給少波。這次有署名，是若水的字：「哥，你說別等你，我就跟藥船去南邊了。我還活著。等我回來。」少波把明信片看了很久，折好，收進地圖裡。「只差一步。」他望著海的方向，站了一會兒，「是我叫他去的。那就換我等他。」',
+      '署名的明信片。若水跟藥船去南邊了，還活著。……只差一步。是我叫他去的。那就換我等他。',
+      ['kFlagClue1','kFlagClue2','kFlagClue3','kFlagClue4','kFlagAnpingCallback','kFlagLetRuoshuiGo'],
+      ['kFlagEndingA','kFlagEndingB'], ['kFlagEndingB']),
+    // T-190 結局B 後日談：B 後在台南滿 7 天（B 當天第 0 天）出，設 EndingA、B 紀錄保留
+    mk(1070, '安平重逢・藥船回來', 7, 3, ['kHome','kExplore'], 0,
+      '在台南住下的第七天，阿水嬸的兒子跑來雜貨店門口，說南邊聚落的藥送到了，回程的船剛靠岸。你們趕到安平海邊的臨時救護站，若水還穿著救護站的背心，手上纏著新換的繃帶。少波站在門口很久，才開口叫他：「若水。」若水看著他，笑了一下：「哥，你說別等你，可是你一直在等。」海風吹過來，少波伸手扶住他的肩膀，沒有再放開。',
+      '藥船回來了。若水在安平救護站。……這次換我等到他了。',
+      ['kFlagClue1','kFlagClue2','kFlagClue3','kFlagClue4','kFlagAnpingCallback','kFlagEndingB','kFlagLetRuoshuiGo'],
+      ['kFlagEndingA'], ['kFlagEndingA']),
   ];
+  // T-190 894 抉擇：抉擇事件不套 effect，旗標寫在選項上（兩選項都設回呼旗標）
+  { const e = NEW.find(d => d.id === 894); e.kind = 'kChoice';
+    const base = { requires_item:0, requires_count:0, give_item:0, give_count:0,
+      mood_delta:0, hp_delta:0, set_flags:0, relation_set:99, battle_type:-1,
+      letter_set:-1, sneak:false, fail_take_item:0, fail_take_count:0, fail_hp_delta:0 };
+    e.choices = [
+      Object.assign({}, base, { label:'等我，我馬上到',
+        set_flag_names:['kFlagAnpingCallback'],
+        result_shaobo:'少波握緊麥克風：「等我。我馬上到。」雜訊那頭很輕地笑了一下：「……好。」訊號斷了。少波把耳機放回桌上：「他會等。走吧。」', result_default:'少波握緊麥克風：「等我。我馬上到。」雜訊那頭很輕地笑了一下：「……好。」訊號斷了。少波把耳機放回桌上：「他會等。走吧。」' }),
+      Object.assign({}, base, { label:'跟船去吧，別等我',
+        set_flag_names:['kFlagAnpingCallback','kFlagLetRuoshuiGo'],
+        result_shaobo:'少波沉默很久：「船要是走，你就跟著去。顧好你的病人，別等我。我會找到你。」雜訊那頭停了一下：「……哥，你也是。」訊號斷了。少波把耳機放回桌上，很久沒說話。', result_default:'少波沉默很久：「船要是走，你就跟著去。顧好你的病人，別等我。我會找到你。」雜訊那頭停了一下：「……哥，你也是。」訊號斷了。少波把耳機放回桌上，很久沒說話。' }) ];
+    e.choice_count = 2; }
   NEW.forEach(d => { if (!DATA.events.some(x => x.id === d.id)) DATA.events.push(d); });
   // T-062/T-063 事件在 EVENT_DEFS 建表之後才注入，索引缺了彰化/雲林抽卡會 crash；
   // 在此以全表重建索引（貓鏈/受驚照舊覆蓋）。
@@ -1479,6 +1498,9 @@ DATA.items.forEach(d=>{ if(!Number.isInteger(d.county)) d.county=-1; if(!d.rarit
       'kFlagEndingA', 0),
   ];
   RELAY.forEach(d => { if (!DATA.events.some(x => x.id === d.id)) DATA.events.push(d); });
+  { const e = ev(1069); // T-190 舊B走1069、新B（選別等我）走1070
+    if (e && !e.cond.forbid_flag_names.includes('kFlagLetRuoshuiGo'))
+      e.cond.forbid_flag_names.push('kFlagLetRuoshuiGo'); }
   DATA.events.forEach(e => { EVENT_DEFS[e.id] = e; });
   DATA.cats.forEach(c => c.chainEvents.forEach(e => { EVENT_DEFS[e.id] = e; }));
   EVENT_DEFS[DATA.startledEvent.id] = DATA.startledEvent;
@@ -1843,7 +1865,7 @@ function achievementsView(s){
   got.all_postcards = masks.length === N && masks.every(m => (m & 31) === 31); // 含每縣在家那張共 40
   got.ending_a = hasNamedFlag(s, 'kFlagEndingA') || !!fired[895];
   got.ending_b = hasNamedFlag(s, 'kFlagEndingB') || !!fired[896];
-  got.epilogue = !!fired[1069];
+  got.epilogue = !!fired[1069] || !!fired[1070]; // T-190
   got.three_cats = cats.length > 0 && cats.every(c => c.joined);
   got.all_letters = letters.length > 0 && letters.every(l => l.got);
   got.all_bosses = Object.keys(def).filter(k => def[k]).length >= N * 2;
@@ -4436,6 +4458,8 @@ function ruoshuiView(s){
       if (s.events.lastFired[id]) entries.push(ruoshuiEventEntry(s, id, 'relay', true)); });
     if (county === 7 && s.events.lastFired[1069])
       entries.push(ruoshuiEventEntry(s, 1069, 'relay', true));
+    if (county === 7 && s.events.lastFired[1070]) // T-190
+      entries.push(ruoshuiEventEntry(s, 1070, 'relay', true));
     sec.letters.forEach(([set, index]) => {
       const got = !!((s.events.letterBits[set] || 0) & (1 << index));
       const letter = DATA.letters.find(L => L.set === set && L.index === index);
@@ -4443,8 +4467,9 @@ function ruoshuiView(s){
         day:0, relay:false, title:got && letter ? letter.title : '',
         body:got && letter ? letter.text : '', sentence:'' }); });
     if (sec.ending){
-      const endingId = hasNamedFlag(s, 'kFlagEndingA') || s.events.lastFired[895] ? 895
-        : hasNamedFlag(s, 'kFlagEndingB') || s.events.lastFired[896] ? 896 : 0;
+      const endingId = s.events.lastFired[896] ? 896 // T-190 結局欄照A/B
+        : hasNamedFlag(s, 'kFlagEndingA') || s.events.lastFired[895] ? 895
+        : hasNamedFlag(s, 'kFlagEndingB') ? 896 : 0;
       const def = endingId ? EVENT_DEFS[endingId] : null;
       entries.unshift({ key:'ending', kind:'ending', id:endingId, got:!!endingId,
         day:endingId ? Math.floor(Number(s.events.lastFired[endingId]) || 0) : 0,
@@ -5264,6 +5289,7 @@ const EVENT_FLAG_BITS = {
   // 以下為 32 位元外的新具名旗標（bit=-1，只存 namedFlags）
   kFlagClue25:-1, kFlagClue275:-1, kFlagClue35:-1, kFlagClue4:-1,
   kFlagAnpingCallback:-1, kFlagEndingA:-1, kFlagEndingB:-1,
+  kFlagLetRuoshuiGo:-1, // T-190 894 選「跟船去吧，別等我」
 };
 function ensureMainlineState(s){
   if (!isPlainObj(s.events.namedFlags)) s.events.namedFlags = {};
@@ -5357,8 +5383,14 @@ function mainlineDueEvent(s, scene){ // 縣內第N天保底：回傳應定向觸
     // 在台南補齊線索者（或已拿 B 者補齊後）隔天才出結局／後日談
     const completeDay = mainlineClueCompleteDay(s);
     if (completeDay >= entered && s.day < completeDay + 1) return -1;
-    if (hasNamedFlag(s,'kFlagEndingB')) // B 紀錄保留，補齊後出安平重逢後日談
-      return sceneOk(1069) ? 1069 : -1;
+    if (hasNamedFlag(s,'kFlagEndingB')){ // B 紀錄保留，補齊後出安平重逢後日談
+      if (hasNamedFlag(s,'kFlagLetRuoshuiGo')){ // T-190 新B：滿7天（B當天第0天）出1070
+        const bDay = namedFlagDay(s,'kFlagEndingB');
+        if (bDay && s.day < bDay + 7) return -1;
+        return sceneOk(1070) ? 1070 : -1; }
+      return sceneOk(1069) ? 1069 : -1; } // 舊B照現行
+    if (hasNamedFlag(s,'kFlagLetRuoshuiGo')) // T-190 選「別等我」出結局B
+      return sceneOk(896) ? 896 : -1;
     return sceneOk(895) ? 895 : -1; }
   for (const clue of MAINLINE_CLUES){
     if (clue.county !== node || !mainlineClueReady(s, clue)) continue;
@@ -8472,7 +8504,7 @@ const PetEngine = {
   dispatchSlots, reportQueue, isDispatched, dispatchCostFor, dispatchLootRange, // T-143
   catSatietyTier, catMoodTier, catEnergyTier, catEnergyRecPeriod, dispatchPreview, finishDispatch, tickMinutes, // T-165
   rollSceneEvent, pendingEventView, resolveEventChoice, dismissPendingEvent,
-  EVENT_DEFS, EVENT_FLAG_BITS, MAINLINE_CLUES, hasNamedFlag, mainlineInfo, mainlineRelayClue, // T-077+沿路補發
+  EVENT_DEFS, EVENT_FLAG_BITS, MAINLINE_CLUES, hasNamedFlag, mainlineInfo, mainlineRelayClue, mainlineDueEvent, namedFlagDay, // T-077+沿路補發+T-190
   startPendingEventBattle, notifyShaken, fireNodeArrivalEvent,
   fireAffectionStageEvent, lettersView, markLetterRead, isRuoshuiLetter, eventEligible, // T-166/T-173
   pendingHumanView, resolveHuman, zombieEncounter, /* T-185 測試/交叉用 */
