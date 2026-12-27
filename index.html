@@ -3768,6 +3768,13 @@ function isResting(s, now){
   return !!(s && s.restUntil && (!now || now.getTime() < s.restUntil)); }
 function restBlock(s, now){
   return isResting(s, now) ? { ok:false, reason:'休息中' } : null; }
+// T-183 互動閘：累癱（exhausted，體力<=0 觸發、>20 解除）/虛弱（weakened，飽食<=0）
+// 時摸摸/陪玩擋下，理由沿用 goOut 白話；判定前重算旗標，舊檔殘留/未更新都正確。
+function interactBlock(s){
+  updateZeroStates(s);
+  if (s.exhausted) return { ok:false, reason:'累癱了，先休息回體力', gain:0, moodGain:0 };
+  if (s.weakened) return { ok:false, reason:'餓著肚子，先吃點東西', gain:0, moodGain:0 };
+  return null; }
 function tick(s, now){
   now = now || new Date();
   noteDate(s, now);
@@ -3980,6 +3987,7 @@ function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中�
 function pet(s){
   const rb = restBlock(s); if (rb) return Object.assign(rb, { gain:0 });
   if (s.sleeping) return { ok:false, reason:'睡著了，輕輕摸就好', gain:0 };
+  const ib = interactBlock(s); if (ib) return ib; // T-183 體力0/虛弱不能摸摸刷心情
   const pct = moodGainPct(s); /* T-152 摸摸只吃自己的遞減；pct>0 至少+1，不假增益 */
   const nominal = pct > 0 ? Math.max(1, Math.floor(12 * pct / 100)) : 0;
   const moodBefore = Math.round(s.mood);
@@ -3988,7 +3996,7 @@ function pet(s){
   s.mood = clamp(s.mood + nominal, 0, 100);
   const gain = Math.round(s.mood) - moodBefore;
   s.stamina = clamp(s.stamina - 2, 0, maxStamina(s));
-  ensureDayLog(s).pets++; companionBuff(s);
+  ensureDayLog(s).pets++; companionBuff(s); updateZeroStates(s); // T-183 摸到體力0即時累癱
   return { ok:true, gain, pct, moodBefore, mood:Math.round(s.mood),
     msg: gain > 0 ? '少波瞇起眼睛，心情 +'+gain+'（'+moodBefore+'→'+Math.round(s.mood)+'）'
       : moodBefore >= 100 ? '摸摸。少波心情已經滿了（100）。'
@@ -3999,6 +4007,7 @@ function play(s, caught){ // 陪玩結算（丟接球一輪打滿後 UI 呼叫�
   const rb = restBlock(s); if (rb) return Object.assign(rb, { gain:0 });
   if (s.sleeping) return { ok:false, reason:'睡著了' };
   if (s.exploring) return { ok:false, reason:'回家才能陪玩' };
+  const ib = interactBlock(s); if (ib) return ib; // T-183 體力0/虛弱不能丟球刷心情
   const pct = moodGainPct(s, 'playInteractToday'); /* T-152 陪玩只吃自己的遞減，摸摸不再吃掉丟球增益 */
   const caughtN = caught == null ? 8 : Math.max(0, Math.min(8, Math.floor(caught) || 0)); /* T-152 v2 */
   const baseGain = PLAY_MOOD_BY_CAUGHT[caughtN];
@@ -4044,6 +4053,7 @@ function restDoneText(s){ // T-114 小睡結果寫明實際增益；血量段為
 // ---------- 安全屋 / 背包 ----------
 const SLOT_NAMES = ['床','工作台','儲藏','燈','植物','牆面'];
 function petted100(s){ // pet_.Petted() 預設100%：心情+12/體力-2，不計遞減、不給陪伴增益
+  if (interactBlock(s)) return 0; // T-183 累癱/虛弱打掃放裝飾不刷心情、不扣體力
   s.mood = clamp(s.mood + 12, 0, 100);
   s.stamina = clamp(s.stamina - 2, 0, maxStamina(s));
   return 12; }
@@ -4069,7 +4079,8 @@ function cleanHouse(s){ const rb = restBlock(s); if (rb) return rb;
   if (s.exploring) return { ok:false, reason:'回家才能打掃' };
   s.house.cleanliness = 100; ensureDayLog(s).cleans++;
   const gain = petted100(s); // CleanHouse 照實機 Petted()，不走 pet() 遞減
-  return { ok:true, msg:'打掃乾淨了。屋裡亮了一點，心情也跟著好起來。', gain }; } // T-148 講明心情+12
+  return { ok:true, gain, msg: gain > 0 ? '打掃乾淨了。屋裡亮了一點，心情也跟著好起來。' // T-148 講明心情+12
+    : '打掃乾淨了。屋裡亮了一點。' }; } // T-183 累癱/虛弱沒加心情就不宣稱
 function placeDecor(s, itemId){ const rb = restBlock(s); if (rb) return rb;
   const d = ITEM_DEFS[itemId];
   if (!d || d.cat !== 'kDecor') return { ok:false, reason:'不是裝飾品' };
@@ -4957,6 +4968,7 @@ function catMoodLabel(mood){ const m = mood == null ? 70 : Number(mood) || 0;
 function isCatToy(id){ const d = ITEM_DEFS[id]; return !!(d && d.cat === 'kCatToy'); }
 function playCat(s, catId, itemId){ // T-056 用貓玩具陪玩：玩具可重複用不消耗，體力-5、飽食-3
   const rb = restBlock(s); if (rb) return rb;
+  const ib = interactBlock(s); if (ib) return ib; // T-183 少波累癱/虛弱不能陪貓玩刷心情
   const c = s.cats[catId];
   if (!c || !c.joined) return { ok:false, result:'kNotJoined', reason:'這隻貓還沒入隊' };
   if (s.exploring) return { ok:false, result:'kNotHome', reason:'回家才能陪貓玩' };
@@ -5028,6 +5040,9 @@ function petCat(s, catId, part, rng){ // 摸貓反應（批八文案；part=head
   if (!c || !c.joined) return { ok:false, reason:'這隻貓還沒入隊' };
   if (isDispatched(s, catId)) // T-143
     return { ok:false, reason:'牠派遣外出中' };
+  const ib = interactBlock(s); if (ib) return ib; // T-183 少波累癱/虛弱不能摸貓刷心情
+  if ((Number(c.energy) || 0) <= 0) // T-183 貓體力0先休息，不摸摸刷貓心情
+    return { ok:false, reason:'牠累了，先休息', moodGain:0 };
   const kindMap = { head:'kPetHead', back:'kPetBack', chin:'kPetChin', belly:'kPetBelly' };
   const def = DATA.cats[catIndex(catId)];
   const reaction = def.reactions.find(r => r.kind === (kindMap[part] || 'kPetHead'));
@@ -8299,7 +8314,7 @@ const PetEngine = {
   cellCost, foodStock, readyFoodStock, foodWeight, foodLootWeight,
   foodProductionFactor, lootBonus, lootNeedWeight, catNeed, catFoodDropRate, catToyDropRate, rescueLoot, bagHasMedicine, pendingBlockReason, BLOCK_REASON_TEXT, // T-167/T-173
   addAffection, affectionStage, moodGainPct, noteConversation,
-  feed, useItem, pet, play, rest, restLeftMin, REST_MINUTES, REST_HP_DAILY_CAP, restDoneText, isResting,
+  feed, useItem, pet, play, interactBlock, /* T-183 */ rest, restLeftMin, REST_MINUTES, REST_HP_DAILY_CAP, restDoneText, isResting,
   cleanHouse, dirtyLevel, wakeMoodFor, satietyNote, moodNote, cleanNote, // T-148
   placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice, ruoshuiView, ruoshuiDueEvent, MAIL_POSTCARD_COUNTIES, ensureCountyStats, ensureMailState, mailPostcardView, mailPostcardPayload, setMailConsent, markMailPostcard, noteMailPostcardAttempt, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, armorPct, mitigate, DIFFICULTY, COUNTY_FLOOR,
@@ -10934,7 +10949,7 @@ function playFrames(imgEl,frames,ms,done){ stopFrames();
     imgEl.src=frames[i]; },ms); }
 function stopFrames(){ if(shaoboAnim){ clearInterval(shaoboAnim); shaoboAnim=null; } }
 function shaoboStateImg(){ if(s.sleeping) return 'sleep';
-  if(restingNow()) return 'sleepy';
+  if(restingNow()||s.exhausted||s.stamina<=0) return 'sleepy'; // T-183 累癱沒精神圖
   if(s.hp<=30||s.injured) return 'scared';
   if(s.satiety<=25) return 'hungry';
   if(s.mood<35||s.house.cleanliness<25) return 'sleepy'; // T-148 沒精神（既有Q版圖＋垂頭濾鏡）
@@ -11211,7 +11226,8 @@ function renderNow(){
   document.querySelectorAll('#quickbar [data-act="open-cats"],#quickbar [data-act="open-market"]')
     .forEach(b=>setGrey(b,b.dataset.act==='open-cats'?'貓夥伴':'市集',resting?'休息中':''));
   const dyn=dynAction(), dynBtn=$('btn-dyn');
-  const dynWhy=s.sleeping?'睡著了，先叫醒他':'';
+  const dynWhy=s.sleeping?'睡著了，先叫醒他' // T-183 累癱/虛弱動態玩耍格灰底
+    :(dyn.id==='play'?(E.interactBlock(s)||{}).reason||'':'');
   if(dynBtn.dataset.dyn!==dyn.id&&dynBtn.dataset.dyn){ // 切換動畫
     dynBtn.classList.remove('dyn-swap'); void dynBtn.offsetWidth;
     dynBtn.classList.add('dyn-swap'); }
@@ -11331,7 +11347,8 @@ setInterval(()=>{ catFrame++;
 function menuPanel(){ // 新分組：照顧6/出門5/東西3/紀錄7＋底部設定、存檔（實機同分組跟 T-004 一起改，PARITY 對照屆時更新）
   const can=E.canSleep(new Date()), resting=restingNow();
   const sleepWhy=resting?'休息中':s.sleeping?'已經睡著了':s.exploring?'回家才能睡覺':can?'':'還沒到睡覺時間';
-  const playWhy=resting?'休息中':s.sleeping?'睡著了':s.exploring?'回家才能陪玩':'';
+  const playWhy=resting?'休息中':s.sleeping?'睡著了':s.exploring?'回家才能陪玩'
+    :(E.interactBlock(s)||{}).reason||''; // T-183 累癱/虛弱玩耍灰底講原因
   const playPct=E.moodGainPct(s,'playInteractToday'); /* T-152 選單預告下一場陪玩心情增益 */
   const playNextGain=playPct>0?Math.max(1,Math.floor(15*playPct/100)):0;
   const restWhy=s.sleeping?'睡著了':s.exploring?'回家才能休息':'';
@@ -11917,9 +11934,11 @@ function catPanel(){
      if(c.joined){
        h+=rowBtn({title:'餵 '+c.name,sub:'',act:'cat-feed-open',arg:c.id,
          label:'餵貓',reason:restingNow()?'休息中':c.away?'牠派遣外出中':s.exploring?'回家才能餵貓':''});
+       const ibWhy=(E.interactBlock(s)||{}).reason||''; // T-183 少波累癱/虛弱
        h+='<div class="row cat-act-row"><div class="grow">摸摸</div>'
          +[['head','頭'],['back','背'],['chin','下巴'],['belly','肚子']].map(p=>{
-           const why=restingNow()?'休息中':c.away?'牠派遣外出中':'';
+           const why=restingNow()?'休息中':c.away?'牠派遣外出中':ibWhy?ibWhy
+             :c.energy<=0?'牠累了，先休息':''; // T-183 貓體力0灰底
            return '<button class="plain'+(why?' grey':'')+'" data-act="cat-pet" data-arg="'+esc(c.id)+':'+esc(p[0])+'"'
            +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')+'>'+esc(p[1])
            +(why?'<small>'+esc(why)+'</small>':'')+'</button>'; }).join('')+'</div>';
@@ -11927,7 +11946,8 @@ function catPanel(){
          +[[80,'逗貓棒'],[81,'貓抓板'],[82,'鈴鐺球']].map(t=>{
            const has=(s.bag[t[0]]||0)>0;
            const why=restingNow()?'休息中':c.away?'牠派遣外出中':s.exploring?'回家才能陪貓玩'
-             :!has?'背包裡沒有，探索有機會找到':c.mood>=95?'牠玩夠了，先休息':'';
+             :ibWhy?ibWhy:!has?'背包裡沒有，探索有機會找到':c.mood>=95?'牠玩夠了，先休息'
+             :c.energy<5?'牠累了，先休息':''; // T-183 少波累癱/貓體力不足灰底
            return '<button class="plain'+(why?' grey':'')+'" data-act="cat-play" data-arg="'+esc(c.id)+':'+t[0]+'"'
            +(why?' data-reason="'+esc(why)+'" aria-disabled="true"':'')+'>'+esc(t[1])
            +(t[0]===c.favToy?'・最愛':'')
@@ -13641,6 +13661,8 @@ function startTavern(){
 }
 function startCatchBall(){ // 丟接球：玩家拋出弧線→少波手邊，時機環合上瞬間點接（catch_ball.h 數值）
   if(restingNow()){ toast('休息中'); feedback('deny'); return; }
+  { const ib=E.interactBlock(s); // T-183 累癱/虛弱不進丟接球
+    if(ib){ toast(ib.reason); feedback('deny'); say(ib.reason,'sleepy'); return; } }
   const game=new E.CatchBallGame(Math.random); let raf=null, wordUntil=0, reactFrom=null;
   window.__catchGame=game; /* 測試 seam */
   gamePanel('陪玩・丟接球',
