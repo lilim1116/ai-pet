@@ -1853,6 +1853,38 @@ function achievementsView(s){
     got:!!got[d.id] }));
 }
 
+// ---------- T-186 八縣在地紀錄（趣味統計逐縣數字）----------
+// 讀 countyStats 真紀錄；舊存檔缺分縣紀錄時以現有進度回填呈現
+// （安全屋/打卡/屍王/在地料理由既有欄位推導），步數無分縣紀錄不假裝是 0。
+// 未抵達縣不露縣名與數字（霧面）。view-only，不改存檔。
+function countyRecordsView(s){
+  ensureCountyStats(s); ensureLifeStats(s);
+  const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
+  const masks = (s.checkin && s.checkin.masks) || [];
+  const def = (s.boss && s.boss.defeated) || {};
+  const cookedKinds = (s.lifeStats && s.lifeStats.cookedKinds) || {};
+  const anySteps = s.countyStats.some(x => x.steps > 0);
+  return DATA.routeNodes.map((n, c) => {
+    const st = s.countyStats[c], reached = c <= node;
+    const cards = [0,1,2,3,4].filter(k => ((masks[c] || 0) >> k) & 1).length;
+    const houseLevel = reached ? countyLevelOf(s, c) : 0;
+    return { county:c, reached, countyName:reached ? n.county : '？？？',
+      houseLevel, checkinCards:reached ? cards : 0,
+      heavy:reached && !!def[bossKey(c, 'heavy')],
+      giant:reached && !!def[bossKey(c, 'giant')],
+      tasteCount:reached ? (Number(cookedKinds[n.recipe_id]) || 0) : 0,
+      steps:st.steps, stepsKnown:anySteps || !(s.totalSteps > 0),
+      events:st.events, lootItems:st.lootItems,
+      lootKinds:Object.keys(st.lootKinds).length,
+      battlesWon:st.battlesWon, cooked:st.cooked, sleeps:st.sleeps,
+      affectionGain:st.affectionGain, catsJoined:st.catsJoined.slice(),
+      firstDay:st.firstDay, lastDay:st.lastDay, lv6Day:st.lv6Day,
+      hasRecord:reached && (st.steps + st.events + st.lootItems +
+        st.battlesWon + st.cooked + st.sleeps > 0 || cards > 0 ||
+        houseLevel > 1) };
+  });
+}
+
 // ---------- 日記（少波自己寫的當天紀錄；與探索撿到的書信分開）----------
 // 書信＝別人留下的故事（lettersView）；日記＝睡眠結算時依當天實際發生
 // 的事生成、少波第一人稱。dayLog 累積當天實際（探索/物資/事件/餵食/
@@ -8396,6 +8428,7 @@ const PetEngine = {
   questList, tomorrowQuests, canSleep, canWake, nextWakeAt, sleep, wake,
   DIARY_LIMIT, DIARY_CHARACTERS, diaryCharacters, diaryList, diaryEntry,
   lifeStatsView, LOOT_ACHIEVEMENT_TIERS, achievementsView, ACHIEVEMENT_DEFS, // T-124③
+  countyRecordsView, // T-186 八縣在地紀錄
   defaultSeenNew, seenBaseline, sanitizeSeenNew, ensureSeenNew, isNewSeen,
   markSeen, markQuestSeen, markMapSeen, newCounts, checkinNewKeys, syncCheckinUnseen, // T-135
   readyStateKeys, pruneReadySeen, isReadyNew, markReadySeen, // T-135重開
@@ -11487,6 +11520,16 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
     +[...new Set(ach.filter(a=>a.group==='local').map(a=>a.county))]
       .map(c=>achGroup(E.ROUTE.findIndex(r=>r[0]===c)<=E.routeInfo(s).node?c:'？？？',ach.filter(a=>a.group==='local'&&a.county===c))).join('') /* T-138 未抵達縣名遮罩 */
     +achGroup('旅程',ach.filter(a=>a.group==='journey'));
+  // T-186 八縣在地紀錄：逐縣真數字（countyStats），未抵達霧面不露縣名
+  const countyHtml='<h3 class="menu-group">八縣在地紀錄</h3>'
+    +E.countyRecordsView(s).map(r=>!r.reached
+      ? row('？？？','還沒走到那裡')
+      : '<div class="row"><div><b>'+esc(r.countyName)+'</b><br><small>安全屋 Lv'+r.houseLevel+'・打卡 '+r.checkinCards+'/5'
+        +'・'+(r.stepsKnown?('步數 '+r.steps):'步數舊紀錄未分縣')
+        +'・事件 '+r.events+'・撿物資 '+r.lootItems+' 件'
+        +'・勝場 '+r.battlesWon+'・料理 '+r.cooked+' 次・睡 '+r.sleeps+' 晚'
+        +(r.heavy?'・重擊已擊退':'')+(r.giant?'・巨體已擊殺':'')
+        +(r.tasteCount?'・在地料理 '+r.tasteCount+' 次':'')+'</small></div></div>').join('');
   openPanel('stats','趣味統計',
     '<h3 class="menu-group">你的紀錄</h3>'
    +row('一起走過的日子','第 '+s.day+' 天')
@@ -11513,6 +11556,7 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
      ? '平均約 '+(Math.round(life.avgSleepMinutes/6)/10)+' 小時（'+life.sleepCount+' 晚）'
      : '還沒有紀錄')
    +row('休息被打斷',life.restInterrupted+' 次（睡滿 '+life.restCompleted+' 次）')
+   +countyHtml // T-186 八縣在地紀錄接在個人紀錄後
    +achHtml); // T-124③ 成就區接在紀錄後，同一面板內捲
   markSeenAfter('ach',ach.filter(a=>a.got).map(a=>a.id)); // T-135 看過消失
 }
