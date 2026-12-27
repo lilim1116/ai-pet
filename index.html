@@ -8982,7 +8982,7 @@ const STATE_FIELDS = [
   'injured','exhausted','weakened','bag','carried','cats','exploring','depth','spots',
   'spotCells','spotCellKey','noise','scouted','hordeMinDepth','exploreRemainder','exploreStepBase',
   'tiltPeekDepth','bestDepth','walkingHome','hordeToday','homeEventToday','petCountToday',
-  'moodInteractToday','restUntil','searchDayKey','searchByDepth','searchDayNum','sleeping',
+  'moodInteractToday','playInteractToday','crystalRecallNotice','restUntil','searchDayKey','searchByDepth','searchDayNum','sleeping', /* T-196 補漏登記兩欄（引擎正典有、此清單漏） */
   'lastTickAt','hourOfDay','log','buffs','companionBuffCdMin','house','recipesUnlocked',
   'lastRecipeUnlocked','recipeRollDay','recipeRollCount','weather','events',
   'pendingEventId','pendingEventScene','pendingEventBattle','pendingStall','pendingHuman',
@@ -9759,7 +9759,7 @@ const CLOUD_STATE_FIELDS = [
   'injured','exhausted','weakened','bag','carried','cats','exploring','depth','spots',
   'spotCells','spotCellKey','noise','scouted','hordeMinDepth','exploreRemainder','exploreStepBase',
   'tiltPeekDepth','bestDepth','walkingHome','hordeToday','homeEventToday','petCountToday',
-  'moodInteractToday','restUntil','searchDayKey','searchByDepth','searchDayNum','sleeping',
+  'moodInteractToday','playInteractToday','crystalRecallNotice','restUntil','searchDayKey','searchByDepth','searchDayNum','sleeping', /* T-196 補漏登記兩欄（引擎正典有、此清單漏） */
   'lastTickAt','hourOfDay','log','buffs','companionBuffCdMin','house','recipesUnlocked',
   'lastRecipeUnlocked','recipeRollDay','recipeRollCount','weather','events',
   'pendingEventId','pendingEventScene','pendingEventBattle','pendingStall','pendingHuman',
@@ -13108,7 +13108,7 @@ function renderExplore(){
   const why=advancing?'正在前進…':s.battle?'戰鬥中':block?E.BLOCK_REASON_TEXT[block]
     :E.exploreNextCellSteps(s)>0?'步數不足，還差'+E.exploreNextCellSteps(s)+'步':'';
   setGrey($('btn-advance'),'前進',why);
-  const peekWhy=E.tiltPeekDepth===s.depth?'這一格已經窺探過了':'';
+  const peekWhy=s.tiltPeekDepth===s.depth?'這一格已經窺探過了':''; /* T-196 原寫 E.tiltPeekDepth（引擎無此匯出）恆 false，同格可重按 */
   setGrey($('btn-peek'),'窺探前方',peekWhy);
   setGrey($('btn-home'),'回家',s.walkingHome?'正在走回家':block?E.BLOCK_REASON_TEXT[block]:'');
   updatePendingEntry(); /* T-112 探索畫面 pending 常駐入口 */
