@@ -3298,9 +3298,10 @@ function departCounty(s, rng){ const gi = routeGateInfo(s);
   if (clue) return { ok:false, reason:'mainlineClue', node:gi.node,
     county:ROUTE[gi.node][0], starter:0,
     event:fireDirected(s, clue.eventId, 'home', rng || Math.random) };
+  const ruoshuiLetters = grantDepartureRuoshuiLetters(s, gi.node); // T-189② 出縣補齊若水書信，不擋出縣
   const node = gi.node + 1, starter = arriveCounty(s, node);
   syncCheckins(s); // T-082 里程信用已跨門檻時抵達即給打卡
-  return { ok:true, node, county:ROUTE[node][0], starter,
+  return { ok:true, node, county:ROUTE[node][0], starter, ruoshuiLetters,
     gatePending:s.routeGatePending, routeMode:routeModeOf(s) }; } // T-176
 function routeStatus(s){ // T-176 白話狀態：現在停留還是前往中、怎麼開始前往（不洩下一縣名）
   const gi = routeGateInfo(s), mode = routeModeOf(s), visiting = gi.visitNode >= 0;
@@ -3470,8 +3471,8 @@ function cluePityTargets(s){ // T-176 本縣未收齊清單（主線->沿途->�
   if (sec && sec.letters.length){ const set = sec.letters[0][0];
     const missing = sec.letters.some(([st, idx]) =>
       !((s.events.letterBits[st] || 0) & (1 << idx)));
-    // 與 T-160 同 guard：只保底最後兩封，不把整組信灌完
-    if (missing && letterCount(s, set) >= DATA.letterSetSizes[set] - 2){
+    // T-189① 主線拿到後若水兩封進 pity（6-18格保底），不用等前4封
+    if (missing && countyMainlineClueGot(s, county)){
       const cand = DATA.events.find(e => e.cond.letter_set === set
         && e.cond.node_req === county && e.layer !== 'special99');
       if (cand) push(cand.id, 'letter'); } }
@@ -3482,8 +3483,8 @@ function cluePityCandidate(s, scene, now){ // 場景符合＋eventEligible 全�
   const sceneName = { explore:'kExplore', search:'kSearch', bedtime:'kBedtime' }[scene];
   if (!sceneName) return null;
   for (const t of cluePityTargets(s)){ const def = EVENT_DEFS[t.id];
-    if (def && def.scenes.includes(sceneName) && eventEligible(s, def, scene, now))
-      return t; }
+    if (def && def.scenes.includes(sceneName) && (eventEligible(s, def, scene, now)
+        || t.kind === 'letter')) return t; } // T-189 書信載體冷卻不擋 pity 保底
   return null; }
 function cluePitySignature(s){ const sec = RUOSHUI_SECTIONS[cityIndex(s)];
   return MAINLINE_CLUES.map(c => hasNamedFlag(s, c.flag) ? 1 : 0).join('')
@@ -3957,8 +3958,9 @@ function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程�
     if (routeModeOf(s) !== 'travel') s.routeMode = 'travel'; // 自動出發＝自動決定前往
     let guard = 0; // 舊存檔已存信用逐縣抵達不沒收（T-077 線索未齊先停 gate）
     while (s.countyNode < 7 && s.mileageM >= ROUTE[s.countyNode+1][1]
-        && !mainlineDepartureClue(s) && guard++ < 8)
-      arriveCounty(s, s.countyNode + 1);
+        && !mainlineDepartureClue(s) && guard++ < 8){
+      grantDepartureRuoshuiLetters(s, s.countyNode); // T-189② 自動出發同補
+      arriveCounty(s, s.countyNode + 1); }
   }
   if (routeModeOf(s) === 'travel' && !visiting){
     const cap = routeCapM(s), total = s.routeRemainder + n * 7;
@@ -3968,8 +3970,9 @@ function feedSteps(s, n){ // AccountSteps：今日/總步數、任務、里程�
     s.routeRemainder = add < want ? 0 : total % 10; // 到界封頂，餘步不留跨縣信用
   }
   if (s.autoDepart && !visiting && s.countyNode < 7
-      && s.mileageM >= ROUTE[s.countyNode+1][1] && !mainlineDepartureClue(s))
-    arriveCounty(s, s.countyNode + 1); // 到界自動抵達並續前往（台南停留）
+      && s.mileageM >= ROUTE[s.countyNode+1][1] && !mainlineDepartureClue(s)){
+    grantDepartureRuoshuiLetters(s, s.countyNode); // T-189② 自動出發同補
+    arriveCounty(s, s.countyNode + 1); } // 到界自動抵達並續前往（台南停留）
   s.routeGatePending = (s.countyNode < 7 && s.mileageM >= ROUTE[s.countyNode+1][1])
     ? s.countyNode + 1 : -1; // 軟門檻停靠：不切縣、不設抵達 pending
   syncCheckins(s); // T-082 走路里程觸發打卡（一次跨多段只排一行提示）
@@ -4471,7 +4474,12 @@ function ruoshuiView(s){
     current:latest ? latest.sentence : '還沒有若水的消息。往南走，會找到的。',
     sections }; }
 function ruoshuiHint(s, e){ // T-160 未找到的白話提示：去哪找、還缺什麼，不洩標題
-  if (e.kind === 'letter') return '探索時撿信，有機會拿到這封';
+  if (e.kind === 'letter'){ const county = e.set - 3; // T-189
+    if (county < clamp(Math.floor(Number(s.countyNode) || 0), 0, 7))
+      return '已經離開那一縣，沿路一天補一封';
+    if (!countyMainlineClueGot(s, county))
+      return '先找到這一縣的主線線索，之後探索有機會拿到這封';
+    return '探索時撿信有機會拿到；離開這一縣時還沒拿到會補給你'; }
   if (e.kind === 'ending') return '走到台南，故事最後會在那裡揭曉';
   const def = EVENT_DEFS[e.id];
   if (!def) return '往南走，路上留意';
@@ -4513,11 +4521,11 @@ function ruoshuiDueEvent(s, scene, now){
       const set = sec.letters[0][0];
       const missing = sec.letters.some(([st, idx]) =>
         !((s.events.letterBits[st] || 0) & (1 << idx)));
-      // 只保底最後兩封（本段列的兩封）：前面幾封照常撿，避免整組信被保底灌完
-      if (missing && letterCount(s, set) >= DATA.letterSetSizes[set] - 2){
+      // T-189① 主線拿到後保底若水兩封，不用等前4封
+      if (missing && countyMainlineClueGot(s, county)){
         const cand = DATA.events.find(e => e.cond.letter_set === set
           && e.cond.node_req === county && e.layer !== 'special99');
-        if (cand && eventEligible(s, cand, scene, now)) return cand.id; } } }
+        if (cand && county === cityIndex(s)) return cand.id; } } } // T-189 本縣才保底、冷卻不擋
   return -1; }
 
 // 物品用途提示（可發現性）：材料/食材/貓食標明去哪用，UI 點了直跳對應面板
@@ -5498,11 +5506,59 @@ function setEventFlags(s, mask){
 function letterCount(s, set){ let bits = s.events.letterBits[set] || 0, n = 0;
   while (bits){ bits &= bits - 1; n++; } return n; }
 function letterSetAllowed(s, set){ return set < 3 || (set - 3) <= clamp(Math.floor(Number(s.countyNode) || 0), 0, 7); } /* T-149 縣信須抵達該縣 */
+
+// ---------- T-189 若水書信：主線後優先＋出縣補發＋舊檔沿路補發 ----------
+// 若水兩封是每縣書信組 index4/5；主線線索拿到前不發（名字揭露時點不提前），
+// 拿到後探索撿信優先發這兩封，不用等前4封。未抵達縣不發（letterSetAllowed）。
+function countyMainlineClueGot(s, county){
+  const clues = MAINLINE_CLUES.filter(c => c.county === county);
+  return clues.length > 0 && clues.every(c => hasNamedFlag(s, c.flag)); }
+function ruoshuiLettersMissing(s, county){
+  const sec = RUOSHUI_SECTIONS[county]; if (!sec) return [];
+  return sec.letters.filter(([set, index]) =>
+    !((s.events.letterBits[set] || 0) & (1 << index)))
+    .map(([set, index]) => ({ set, index, county })); }
+function grantRuoshuiLetter(s, county){ // 補發一封（出縣/沿路共用）
+  const missing = ruoshuiLettersMissing(s, county);
+  if (!missing.length) return null;
+  const set = missing[0].set, index = missing[0].index;
+  if (!letterSetAllowed(s, set)) return null; // 未抵達縣不發、不爆雷
+  s.events.letterBits[set] = (s.events.letterBits[set] || 0) | (1 << index);
+  ensureDayLog(s).letters++;
+  const letter = DATA.letters.find(L => L.set === set && L.index === index);
+  return { set, index, county, title:letter ? letter.title : '' }; }
+function grantDepartureRuoshuiLetters(s, county){ // T-189② 出縣補齊，不擋出縣
+  if (!countyMainlineClueGot(s, county)) return []; // 主線未齊先走主線補發，不提前揭露
+  const out = []; let got;
+  while ((got = grantRuoshuiLetter(s, county))) out.push(got);
+  return out; }
+function ruoshuiLetterRelay(s, scene){ // T-189 舊存檔已離開的縣：沿路一天補一封
+  if (scene !== 'home' && scene !== 'explore') return null;
+  ensureMainlineState(s);
+  if (Math.floor(Number(s.events.ruoshuiLetterRelayDay) || 0) >= s.day) return null;
+  if ((s.events.mainline.relayDay || 0) >= s.day) return null; // 主線口信當天不疊
+  const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
+  for (let county = 0; county < node; county++){
+    if (!countyMainlineClueGot(s, county)) continue;
+    const got = grantRuoshuiLetter(s, county);
+    if (got){ s.events.ruoshuiLetterRelayDay = s.day;
+      return { fired:true, id:-189, name:'輾轉送到的信', scene, pending:false,
+        line:'有人把一封輾轉送到的信交給少波，是若水在' + ROUTE[county][0] + '留下的。',
+        letter:{ set:got.set, index:got.index }, relayLetter:true }; } }
+  return null; }
 function grantNextLetter(s, set){ if (set < 0 || DATA.letterSetSizes[set] == null || !letterSetAllowed(s, set)) return -1;
   const size = DATA.letterSetSizes[set];
+  const bits = s.events.letterBits[set] || 0;
+  const county = set - 3, sec = RUOSHUI_SECTIONS[county];
+  const ruoshuiIdx = sec ? sec.letters.filter(([st]) => st === set).map(([, i]) => i) : [];
+  // T-189① 本縣主線拿到後，若水兩封優先發放，不用等前4封
+  if (ruoshuiIdx.length && county === cityIndex(s) && countyMainlineClueGot(s, county)){
+    for (const i of ruoshuiIdx) if (!(bits & (1 << i))){
+      s.events.letterBits[set] = bits | (1 << i); return i; } }
   for (let i = 0; i < size; i++)
-    if (!((s.events.letterBits[set] || 0) & (1 << i))){
-      s.events.letterBits[set] = (s.events.letterBits[set] || 0) | (1 << i);
+    if (!(bits & (1 << i))){
+      if (ruoshuiIdx.includes(i)) return -1; // 主線未拿到/不在本縣：若水封先不發（出縣/沿路補發）
+      s.events.letterBits[set] = bits | (1 << i);
       return i; }
   return -1; }
 function grantNextLetterAny(s){ const ci = cityIndex(s); const order = ci === 0 ? [3,0,1,2,4,5,6,7,8,9,10] : ci === 1 ? [4,0,1,2,3,5,6,7,8,9,10] : ci === 2 ? [5,0,1,2,3,4,6,7,8,9,10] : ci === 3 ? [6,0,1,2,3,4,5,7,8,9,10] : ci === 4 ? [7,0,1,2,3,4,5,6,8,9,10] : ci === 5 ? [8,0,1,2,3,4,5,6,7,9,10] : ci === 6 ? [9,0,1,2,3,4,5,6,7,8,10] : ci === 7 ? [10,0,1,2,3,4,5,6,7,8,9] : [0,1,2,3,4,5,6,7,8,9,10]; /* T-065 台南set10優先 */
@@ -5607,6 +5663,13 @@ function rollSceneEvent(s, scene, rng, now){
       s.homeCountedEventId = dueId; s.homeCountedDay = s.day; }
     if (scene === 'explore') s.events.cellsSinceEvent = 0;
     return fireDirected(s, dueId, scene, rng); }
+  // T-189 舊存檔已離開的縣缺若水書信：沿路一天補一封（主線口信之後）
+  const relayLetter = ruoshuiLetterRelay(s, scene);
+  if (relayLetter){
+    if (scene === 'home'){ s.events.homeEventsToday++; s.homeEventToday = s.events.homeEventsToday;
+      s.homeCountedEventId = relayLetter.id; s.homeCountedDay = s.day; }
+    if (scene === 'explore') s.events.cellsSinceEvent = 0;
+    return relayLetter; }
   // T-160 沿途/書信保底（主線之後）：入縣第7天起定向必出，一天一則
   const ruoshuiId = ruoshuiDueEvent(s, scene, now);
   if (ruoshuiId >= 0){
@@ -8394,7 +8457,8 @@ const PetEngine = {
   addAffection, affectionStage, moodGainPct, noteConversation,
   feed, useItem, pet, play, interactBlock, /* T-183 */ rest, restLeftMin, REST_MINUTES, REST_HP_DAILY_CAP, restDoneText, isResting,
   cleanHouse, dirtyLevel, wakeMoodFor, satietyNote, moodNote, cleanNote, // T-148
-  placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice, ruoshuiView, ruoshuiDueEvent, MAIL_POSTCARD_COUNTIES, ensureCountyStats, ensureMailState, mailPostcardView, mailPostcardPayload, setMailConsent, markMailPostcard, noteMailPostcardAttempt, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
+  placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice, ruoshuiView, ruoshuiDueEvent, countyMainlineClueGot, ruoshuiLettersMissing, grantDepartureRuoshuiLetters, ruoshuiLetterRelay, grantNextLetter, // T-189
+  MAIL_POSTCARD_COUNTIES, ensureCountyStats, ensureMailState, mailPostcardView, mailPostcardPayload, setMailConsent, markMailPostcard, noteMailPostcardAttempt, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, armorPct, mitigate, DIFFICULTY, COUNTY_FLOOR,
   EQUIP_SLOTS, EQUIP_DEFS, ensureEquipment, equippedId, isEquipped, equipItem, unequipSlot, equipmentView, equipStepDiscount, // T-161
   EQUIP_TIERS, equipTierOf, equipTierLabel, equipDiffText, salvageInfo, decomposeItem, unownedRareEquip, gearTierPools, rollGearDrop, // T-164
@@ -11210,7 +11274,8 @@ function finishDepartAnim(){
   s.nodeArrivalPending=-1; // 動畫已演，不再播抵達開車
   if(r.ok){ track('county_move',{move_type:'depart'}); // T-124② departCounty 成功
     feedback('victory'); say('到'+r.county+'了。路牌出現的時候，站著看了很久。','happy');
-    toast('抵達'+r.county+(r.starter?'，得到 '+((E.ITEM_DEFS[r.starter]||{}).name||'在地材料')+' x2':''));
+    toast('抵達'+r.county+(r.starter?'，得到 '+((E.ITEM_DEFS[r.starter]||{}).name||'在地材料')+' x2':'')
+      +(r.ruoshuiLetters&&r.ruoshuiLetters.length?'，若水留下的信補齊了，去「若水」頁看':'')); // T-189②
     if(r.gatePending>=0) toast('里程還夠再跨一縣，可以繼續南下'); }
   else if(r.reason) toast('還不能出發：'+r.reason); // T-181 失敗講原因，不靜默
   save(); render(); }
@@ -12637,7 +12702,7 @@ function ruoshuiPanel(){
     '<div class="row"><div class="grow"><b>主線線索 '+view.clueGot+'/'+view.clueTotal
    +'・沿途消息 '+view.otherGot+'/'+view.otherTotal
    +'・書信 '+view.letterGot+'/'+view.letterTotal+'</b>'
-   +'<br><span class="note">三種分開算：主線推進找若水的故事，沿途消息和書信是補充，找到的都會列在下面。</span>'
+   +'<br><span class="note">三種分開算：主線推進找若水的故事，沿途消息和書信是補充，找到的都會列在下面。若水書信在拿到本縣主線線索後探索有機會拿到，離開該縣時還沒拿到會補齊。</span>' // T-189
    +'<br><span class="note">目前知道的事：'+esc(view.current)+'</span></div></div>'
    +view.sections.map(sec=>'<h3 style="margin:14px 0 4px">'+esc(sec.countyName)
        +'（'+sec.got+'/'+sec.total+'）</h3>'
