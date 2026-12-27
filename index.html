@@ -323,14 +323,14 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 #drive-road{display:none;position:absolute;left:0;right:0;bottom:4%;height:10px;z-index:1;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(250,244,214,.9) 0 44px,transparent 44px 88px);background-size:88px 100%;animation:driveRoadV2 9s linear 1 forwards;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 @keyframes driveRoad{from{background-position-x:0}to{background-position-x:-88px}}
 @keyframes driveRoadV2{0%{background-position-x:0}50%{background-position-x:-86.4cqw}55.56%{background-position-x:-94.8cqw}61.11%{background-position-x:-100.8cqw}66.67%{background-position-x:-104.4cqw}72.22%,100%{background-position-x:-105.6cqw}}
-.drive-roadsign{position:absolute;bottom:15%;left:0;z-index:3;pointer-events:none;animation:driveSignPass 9s linear 1 forwards;will-change:transform}
-.drive-roadsign.sign-final{animation:none;transform:translateX(calc(100cqw - 100% - 4cqw));visibility:visible} /* T-100 結尾定格：路牌完整入鏡 */
+.drive-roadsign{position:absolute;bottom:34%;left:0;z-index:1;pointer-events:none;animation:driveSignPass 9s linear 1 forwards;will-change:transform} /* T-193 路牌在車後（車 z2）且板面在車頂上方，完整可讀不遮車 */
+.drive-roadsign.sign-final{animation:none;transform:translateX(calc(100cqw - 100% - 2cqw));visibility:visible} /* T-193 定格在車旁右側 */ /* T-100 結尾定格：路牌完整入鏡 */
 .drive-roadsign .board{background:linear-gradient(160deg,#1d7a55,#0f5136);border:3px solid #f5f8f0;border-radius:12px;color:#fff;text-align:center;padding:7px 18px 6px;box-shadow:0 8px 20px rgba(0,0,0,.45);white-space:nowrap}
 .drive-roadsign .county{font-size:27px;font-weight:900;letter-spacing:.2em;line-height:1.15;text-shadow:0 2px 4px rgba(0,0,0,.35)}
 .drive-roadsign .land{font-size:12px;opacity:.94;letter-spacing:.06em}
 .drive-roadsign .pole{width:7px;height:74px;margin:0 auto;background:linear-gradient(90deg,#6b6f6d,#3f4442);border-radius:3px}
 /* T-100 v2：路牌是路邊固定物，x=停妥位置+(88-s(t))cqw，與背景同速由右往左接近，4.5-6.5s 隨車減速，6.5s 車停路牌旁、路牌完整入鏡停留 2.5s 至 9s 結束；不得綁車相對座標 */
-@keyframes driveSignPass{0%{transform:translateX(calc(100cqw - 100% - 4cqw + 88cqw))}50%{transform:translateX(calc(100cqw - 100% - 4cqw + 16cqw))}55.56%{transform:translateX(calc(100cqw - 100% - 4cqw + 9cqw))}61.11%{transform:translateX(calc(100cqw - 100% - 4cqw + 4cqw))}66.67%{transform:translateX(calc(100cqw - 100% - 4cqw + 1cqw))}72.22%,100%{transform:translateX(calc(100cqw - 100% - 4cqw))}}
+@keyframes driveSignPass{0%{transform:translateX(calc(100cqw - 100% - 2cqw + 88cqw))}50%{transform:translateX(calc(100cqw - 100% - 2cqw + 16cqw))}55.56%{transform:translateX(calc(100cqw - 100% - 2cqw + 9cqw))}61.11%{transform:translateX(calc(100cqw - 100% - 2cqw + 4cqw))}66.67%{transform:translateX(calc(100cqw - 100% - 2cqw + 1cqw))}72.22%,100%{transform:translateX(calc(100cqw - 100% - 2cqw))}} /* T-193 終點同步 2cqw */
 @media (prefers-reduced-motion:reduce){#drive-bg,#drive-fg,#drive-road,.drive-roadsign,#drive-car{animation:none}.drive-roadsign{left:6%;visibility:visible}.drive-roadsign.sign-final{transform:none}}
 @keyframes drivePan{from{background-position-x:42%}to{background-position-x:58%}}
 #drive-tint{position:absolute;inset:0;pointer-events:none;transition:background .8s}
@@ -677,7 +677,7 @@ main.view{min-height:0;overflow:hidden}
 #depart-overlay{position:fixed;inset:0;z-index:55;display:none;background:#14100c;overflow:hidden}
 #depart-overlay.open{display:block}
 #depart-overlay img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#depart-sign{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);animation:departSignPass 3.6s linear 1 forwards;background:rgba(24,17,11,.72);color:#fff6e3;border:2px solid #fff6e3;border-radius:14px;padding:14px 26px;font-size:clamp(26px,7vw,44px);letter-spacing:.2em;display:none;text-align:center}
+#depart-sign{position:absolute;left:50%;top:30%;z-index:1;transform:translate(-50%,-50%); /* T-193 路牌在車後（車 z2）且上移拉開車頂 */animation:departSignPass 3.6s linear 1 forwards;background:rgba(24,17,11,.72);color:#fff6e3;border:2px solid #fff6e3;border-radius:14px;padding:14px 26px;font-size:clamp(26px,7vw,44px);letter-spacing:.2em;display:none;text-align:center}
 /* T-100 v2 跨縣市：路牌自右緣隨行進往左移入（0-1.6s 減速至停妥置中）、背景同步 pan 減速至停，停留 2.0s 才結束 */
 @keyframes departSignPass{0%{left:118%}22.22%{left:67%}33.33%{left:54.3%}44.44%,100%{left:50%}}
 #depart-overlay.depart-arriving img.bg{animation:departBgPan 3.6s linear 1 forwards}
@@ -1885,9 +1885,19 @@ function countyRecordsView(s){
   const masks = (s.checkin && s.checkin.masks) || [];
   const def = (s.boss && s.boss.defeated) || {};
   const cookedKinds = (s.lifeStats && s.lifeStats.cookedKinds) || {};
-  const anySteps = s.countyStats.some(x => x.steps > 0);
+  const enteredDays = (s.events && s.events.mainline
+    && Array.isArray(s.events.mainline.enteredDay))
+    ? s.events.mainline.enteredDay : [];
   return DATA.routeNodes.map((n, c) => {
     const st = s.countyStats[c], reached = c <= node;
+    // T-186 退回修：進縣日早於開始記錄日＝舊紀錄未分縣，不顯示 0；
+    // enteredDay 缺失的已抵達舊縣且統計全 0 亦同（本縣不誤標）
+    const enteredDay = Math.floor(Number(enteredDays[c]) || 0);
+    const startedDay = Math.max(1, Math.floor(Number(st.startedDay) || 1));
+    const legacy = reached && ((enteredDay > 0 && enteredDay < startedDay)
+      || (!enteredDay && c < node && s.totalSteps > 0
+        && st.steps + st.events + st.lootItems + st.battlesWon
+          + st.cooked + st.sleeps === 0));
     const cards = [0,1,2,3,4].filter(k => ((masks[c] || 0) >> k) & 1).length;
     const houseLevel = reached ? countyLevelOf(s, c) : 0;
     return { county:c, reached, countyName:reached ? n.county : '？？？',
@@ -1895,7 +1905,7 @@ function countyRecordsView(s){
       heavy:reached && !!def[bossKey(c, 'heavy')],
       giant:reached && !!def[bossKey(c, 'giant')],
       tasteCount:reached ? (Number(cookedKinds[n.recipe_id]) || 0) : 0,
-      steps:st.steps, stepsKnown:anySteps || !(s.totalSteps > 0),
+      steps:st.steps, stepsKnown:!legacy, legacy, enteredDay, startedDay,
       events:st.events, lootItems:st.lootItems,
       lootKinds:Object.keys(st.lootKinds).length,
       battlesWon:st.battlesWon, cooked:st.cooked, sleeps:st.sleeps,
@@ -11622,9 +11632,9 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
     +E.countyRecordsView(s).map(r=>!r.reached
       ? row('？？？','還沒走到那裡')
       : '<div class="row"><div><b>'+esc(r.countyName)+'</b><br><small>安全屋 Lv'+r.houseLevel+'・打卡 '+r.checkinCards+'/5'
-        +'・'+(r.stepsKnown?('步數 '+r.steps):'步數舊紀錄未分縣')
-        +'・事件 '+r.events+'・撿物資 '+r.lootItems+' 件'
-        +'・勝場 '+r.battlesWon+'・料理 '+r.cooked+' 次・睡 '+r.sleeps+' 晚'
+        +(r.legacy?'・舊紀錄未分縣'
+          :'・步數 '+r.steps+'・事件 '+r.events+'・撿物資 '+r.lootItems+' 件'
+          +'・勝場 '+r.battlesWon+'・料理 '+r.cooked+' 次・睡 '+r.sleeps+' 晚')
         +(r.heavy?'・重擊已擊退':'')+(r.giant?'・巨體已擊殺':'')
         +(r.tasteCount?'・在地料理 '+r.tasteCount+' 次':'')+'</small></div></div>').join('');
   openPanel('stats','趣味統計',
