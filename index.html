@@ -2796,7 +2796,7 @@ function newState(now){
     quests:[], questDay:0,
     today:{ steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 },
     foundMask:0, foundBits:[0,0,0,0,0,0] /* T-065 圖鑑168擴六字組 */,
-    enemyMet:{} /* T-185 遇過的在地敵人 index->1，圖鑑遇敵才解鎖 */, codexPity:0, car:{ color:0, ownedMask:1, decoMask:0, decoOnMask:0 }, drive:null,
+    enemyMet:{} /* T-185 遇過的在地敵人 index->1，圖鑑遇敵才解鎖 */, enemyMetRestoreV:1 /* T-191 舊檔一次性還原 marker，新檔不整縣還原 */, codexPity:0, car:{ color:0, ownedMask:1, decoMask:0, decoOnMask:0 }, drive:null,
     nodeArrivalPending:-1, houseUnlockPending:-1, levelUpPending:0,
     routeScaleV:2, countyNode:0, routeGatePending:-1, routeGateSnooze:'',
     autoDepart:false, autoDepartAsked:false, visitNode:-1, routeStarterMask:0, /* T-058 軟門檻 */
@@ -3365,15 +3365,62 @@ function migrate(raw, now){
   }
   reportQueue(s); // T-143 舊單份報告轉佇列
   { // T-185 敵人圖鑑遇敵紀錄：舊檔缺欄補 {}，只收合法敵人 index；
-    // 只以 npcFledMask（人類打過逃走的證據）回填，seenNew.codexEnemy
-    // 不回填（bug 下看過圖鑑不證明遇過，屬誤解鎖回收、不懲罰）。
+    // seenNew.codexEnemy 不回填（bug 下看過圖鑑不證明遇過）。
+    // T-191 一次性還原：T-185 前無逐隻紀錄、只靠 npcFledMask 回填，
+    // 之前真遇過的在地敵人全消失（Leo 12/27）。無 enemyMetRestoreV
+    // marker 的舊檔（含已被 T-185 migrate 過者）以實證＋縣戰鬥紀錄
+    // 還原一次，之後 marker=1 不再整縣還原，遇敵照 T-185 逐隻解鎖。
     const rawMet = isPlainObj(src.enemyMet) ? src.enemyMet : {};
     s.enemyMet = {};
     for (const k of Object.keys(rawMet))
       if (/^\d{1,4}$/.test(k) && DATA.enemies[Number(k)] && rawMet[k])
         s.enemyMet[Number(k)] = 1;
     const fled = Math.floor(Number(s.npcFledMask) || 0) >>> 0;
-    for (let i = 0; i < 31; i++) if ((fled >>> i) & 1) markEnemyMet(s, i); }
+    for (let i = 0; i < 31; i++) if ((fled >>> i) & 1) markEnemyMet(s, i);
+    if (!(Number(src.enemyMetRestoreV) >= 1)){
+      const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
+      const entered = (src.events && isPlainObj(src.events.mainline) &&
+        Array.isArray(src.events.mainline.enteredDay))
+        ? src.events.mainline.enteredDay : [];
+      const reachedCounty = c => c <= node || Math.floor(Number(entered[c]) || 0) > 0;
+      // ①實證：進行中遭遇（真遇過保留）
+      if (s.battle && s.battle.localIndex >= 0) markEnemyMet(s, s.battle.localIndex);
+      if (s.pendingHuman && s.pendingHuman.enemyIndex != null)
+        markEnemyMet(s, s.pendingHuman.enemyIndex);
+      if (s.pendingElite && s.pendingElite.localIndex >= 0)
+        markEnemyMet(s, s.pendingElite.localIndex);
+      // ①實證：dayLog 具名＋日記內文具名（只認已抵達縣，人類/菁英亦可）
+      const byName = {};
+      DATA.enemies.forEach(e => { byName[e.name] = e.index; });
+      byName['檜意森活村巡守喪屍'] = byName['檜意村巡守喪屍']; // 舊名
+      byName['阿里山林鐵工人喪屍'] = byName['阿里山林鐵喪屍']; // 舊名
+      const markByName = rawName => {
+        const name = String(rawName || '').replace(/（(擊退|擊殺)）$/, '');
+        const idx = byName[name];
+        if (idx != null && DATA.enemies[idx] && reachedCounty(DATA.enemies[idx].node))
+          markEnemyMet(s, idx); };
+      const dl = isPlainObj(s.dayLog) ? s.dayLog : {};
+      (Array.isArray(dl.enemies) ? dl.enemies : []).forEach(markByName);
+      (Array.isArray(dl.humans) ? dl.humans : [])
+        .forEach(h => markByName(h && h.name));
+      (Array.isArray(s.diaries) ? s.diaries : []).forEach(d => {
+        const body = d && typeof d.body === 'string' ? d.body : '';
+        if (!body) return;
+        DATA.enemies.forEach(e => {
+          if (reachedCounty(e.node) && body.includes(e.name))
+            markEnemyMet(s, e.index); }); });
+      // ②縣戰鬥紀錄還原：已抵達且該縣打贏過，還原在地喪屍
+      // （非人類、非菁英）；僅抵達未戰鬥不還原，未抵達不還原。
+      const rawStats = Array.isArray(src.countyStats) ? src.countyStats : [];
+      for (let c = 0; c < 8; c++){
+        if (!reachedCounty(c)) continue;
+        const won = isPlainObj(rawStats[c])
+          ? Math.floor(Number(rawStats[c].battlesWon) || 0) : 0;
+        if (!(won > 0)) continue;
+        DATA.enemies.forEach(e => {
+          if (e.node === c && !e.human && e.base !== 'kElite')
+            markEnemyMet(s, e.index); }); } }
+    s.enemyMetRestoreV = 1; }
   // T-135 已看集合：無欄位（舊存檔/舊雲端）＝首次基準不誤報整包新；
   // 有欄位照已看集合清理，雲端還原不復活已看過的提示。
   s.seenNew = sanitizeSeenNew(src.seenNew, s);
@@ -8989,7 +9036,7 @@ const STATE_FIELDS = [
   'pendingElite','difficulty','boss','pendingHorde','pendingHordeOffer','battle','battleReturnExploring',
   'lastEventId','catGapCells','catJoinedPending','npcFledMask','npcFledPending','dispatch',
   'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','blackMarket','homeCountedEventId',
-  'homeCountedDay','quests','questDay','today','foundMask','foundBits','enemyMet','codexPity' /* T-185 */,'car','drive','nodeArrivalPending','houseUnlockPending',
+  'homeCountedDay','quests','questDay','today','foundMask','foundBits','enemyMet','enemyMetRestoreV','codexPity' /* T-185/T-191 */,'car','drive','nodeArrivalPending','houseUnlockPending',
   'routeScaleV','countyNode','routeGatePending','routeGateSnooze','autoDepart','autoDepartAsked','visitNode','routeStarterMask','routeMode','cluePityCells','cluePityCounty', // T-176
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
@@ -9766,7 +9813,7 @@ const CLOUD_STATE_FIELDS = [
   'pendingElite','difficulty','boss','pendingHorde','pendingHordeOffer','battle','battleReturnExploring',
   'lastEventId','catGapCells','catJoinedPending','npcFledMask','npcFledPending','dispatch',
   'dispatchReport','stallFreeDay','stallFreeUsed','tavernWinDay','blackMarket','homeCountedEventId',
-  'homeCountedDay','quests','questDay','today','foundMask','foundBits','enemyMet','codexPity' /* T-185 */,'car','drive','nodeArrivalPending','houseUnlockPending',
+  'homeCountedDay','quests','questDay','today','foundMask','foundBits','enemyMet','enemyMetRestoreV','codexPity' /* T-185/T-191 */,'car','drive','nodeArrivalPending','houseUnlockPending',
   'routeScaleV','countyNode','routeGatePending','routeGateSnooze','autoDepart','autoDepartAsked','visitNode','routeStarterMask','routeMode','cluePityCells','cluePityCounty', // T-176
   'levelUpPending','shakenUntil','reactionCooldownUntil','sleepSettled','pendingSummary',
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
