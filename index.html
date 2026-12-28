@@ -2802,7 +2802,7 @@ function newState(now){
     quests:[], questDay:0,
     today:{ steps:0, kills:0, lootItems:0, questsCompleted:0, battlesWon:0, battlesLost:0 },
     foundMask:0, foundBits:[0,0,0,0,0,0] /* T-065 圖鑑168擴六字組 */,
-    enemyMet:{} /* T-185 遇過的在地敵人 index->1，圖鑑遇敵才解鎖 */, enemyMetRestoreV:1 /* T-191 舊檔一次性還原 marker，新檔不整縣還原 */, codexPity:0, car:{ color:0, ownedMask:1, decoMask:0, decoOnMask:0 }, drive:null,
+    enemyMet:{} /* T-185 遇過的在地敵人 index->1，圖鑑遇敵才解鎖 */, enemyMetRestoreV:2 /* T-191 舊檔一次性還原 marker（v2 補舊縣），新檔不整縣還原 */, codexPity:0, car:{ color:0, ownedMask:1, decoMask:0, decoOnMask:0 }, drive:null,
     nodeArrivalPending:-1, houseUnlockPending:-1, levelUpPending:0,
     routeScaleV:2, countyNode:0, routeGatePending:-1, routeGateSnooze:'',
     autoDepart:false, autoDepartAsked:false, visitNode:-1, routeStarterMask:0, /* T-058 軟門檻 */
@@ -3373,9 +3373,12 @@ function migrate(raw, now){
   { // T-185 敵人圖鑑遇敵紀錄：舊檔缺欄補 {}，只收合法敵人 index；
     // seenNew.codexEnemy 不回填（bug 下看過圖鑑不證明遇過）。
     // T-191 一次性還原：T-185 前無逐隻紀錄、只靠 npcFledMask 回填，
-    // 之前真遇過的在地敵人全消失（12/27）。無 enemyMetRestoreV
-    // marker 的舊檔（含已被 T-185 migrate 過者）以實證＋縣戰鬥紀錄
-    // 還原一次，之後 marker=1 不再整縣還原，遇敵照 T-185 逐隻解鎖。
+    // 之前真遇過的在地敵人全消失（12/27）。v1（marker<1）以實證
+    // ＋縣戰鬥紀錄還原一次。v2 補還原（12/28 同意退回補規格）：
+    // 分縣戰鬥紀錄是 T-132 才開始記，進縣日早於開始記錄日的縣
+    // battlesWon=0 不證明沒打過，v1 漏還原；marker<2 的存檔（含已跑
+    // v1 者）對這類舊縣整縣補還原在地喪屍。之後 marker=2 不再整縣
+    // 還原，遇敵照 T-185 逐隻解鎖；人類/菁英維持 v1 只認實證。
     const rawMet = isPlainObj(src.enemyMet) ? src.enemyMet : {};
     s.enemyMet = {};
     for (const k of Object.keys(rawMet))
@@ -3383,50 +3386,73 @@ function migrate(raw, now){
         s.enemyMet[Number(k)] = 1;
     const fled = Math.floor(Number(s.npcFledMask) || 0) >>> 0;
     for (let i = 0; i < 31; i++) if ((fled >>> i) & 1) markEnemyMet(s, i);
-    if (!(Number(src.enemyMetRestoreV) >= 1)){
+    const restoreV = Math.floor(Number(src.enemyMetRestoreV) || 0);
+    if (restoreV < 2){
       const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
       const entered = (src.events && isPlainObj(src.events.mainline) &&
         Array.isArray(src.events.mainline.enteredDay))
         ? src.events.mainline.enteredDay : [];
       const reachedCounty = c => c <= node || Math.floor(Number(entered[c]) || 0) > 0;
-      // ①實證：進行中遭遇（真遇過保留）
-      if (s.battle && s.battle.localIndex >= 0) markEnemyMet(s, s.battle.localIndex);
-      if (s.pendingHuman && s.pendingHuman.enemyIndex != null)
-        markEnemyMet(s, s.pendingHuman.enemyIndex);
-      if (s.pendingElite && s.pendingElite.localIndex >= 0)
-        markEnemyMet(s, s.pendingElite.localIndex);
-      // ①實證：dayLog 具名＋日記內文具名（只認已抵達縣，人類/菁英亦可）
-      const byName = {};
-      DATA.enemies.forEach(e => { byName[e.name] = e.index; });
-      byName['檜意森活村巡守喪屍'] = byName['檜意村巡守喪屍']; // 舊名
-      byName['阿里山林鐵工人喪屍'] = byName['阿里山林鐵喪屍']; // 舊名
-      const markByName = rawName => {
-        const name = String(rawName || '').replace(/（(擊退|擊殺)）$/, '');
-        const idx = byName[name];
-        if (idx != null && DATA.enemies[idx] && reachedCounty(DATA.enemies[idx].node))
-          markEnemyMet(s, idx); };
-      const dl = isPlainObj(s.dayLog) ? s.dayLog : {};
-      (Array.isArray(dl.enemies) ? dl.enemies : []).forEach(markByName);
-      (Array.isArray(dl.humans) ? dl.humans : [])
-        .forEach(h => markByName(h && h.name));
-      (Array.isArray(s.diaries) ? s.diaries : []).forEach(d => {
-        const body = d && typeof d.body === 'string' ? d.body : '';
-        if (!body) return;
-        DATA.enemies.forEach(e => {
-          if (reachedCounty(e.node) && body.includes(e.name))
-            markEnemyMet(s, e.index); }); });
-      // ②縣戰鬥紀錄還原：已抵達且該縣打贏過，還原在地喪屍
-      // （非人類、非菁英）；僅抵達未戰鬥不還原，未抵達不還原。
+      // v2 舊縣判斷沿用 T-186v2「舊紀錄未分縣」per-county legacy：
+      // enteredDay（events.mainline，T-077 進縣日）早於 startedDay
+      // （countyStats，T-132 開始記錄日）；enteredDay 缺失的已抵達舊縣
+      // （c<node）且 totalSteps>0、分縣統計全 0 亦同，本縣不誤標。
+      // countyStats 缺欄時 startedDay 照 cleanCountyStat 以今天為準。
       const rawStats = Array.isArray(src.countyStats) ? src.countyStats : [];
+      const statNum = (st, f) => isPlainObj(st)
+        ? Math.max(0, Math.floor(Number(st[f]) || 0)) : 0;
+      const legacyCounty = c => {
+        const st = rawStats[c];
+        const enteredDay = Math.floor(Number(entered[c]) || 0);
+        const startedRaw = isPlainObj(st)
+          ? Math.floor(Number(st.startedDay) || 0) : 0;
+        const startedDay = startedRaw > 0 ? startedRaw
+          : Math.max(1, Math.floor(Number(s.day) || 1));
+        const recorded = ['steps','events','lootItems','battlesWon',
+          'cooked','sleeps'].reduce((a, f) => a + statNum(st, f), 0);
+        return reachedCounty(c) && ((enteredDay > 0 && enteredDay < startedDay)
+          || (!enteredDay && c < node && Number(s.totalSteps) > 0
+            && recorded === 0)); };
+      if (restoreV < 1){ // ①實證只在 v1 首跑，已跑 v1 者不重開
+        // ①實證：進行中遭遇（真遇過保留）
+        if (s.battle && s.battle.localIndex >= 0) markEnemyMet(s, s.battle.localIndex);
+        if (s.pendingHuman && s.pendingHuman.enemyIndex != null)
+          markEnemyMet(s, s.pendingHuman.enemyIndex);
+        if (s.pendingElite && s.pendingElite.localIndex >= 0)
+          markEnemyMet(s, s.pendingElite.localIndex);
+        // ①實證：dayLog 具名＋日記內文具名（只認已抵達縣，人類/菁英亦可）
+        const byName = {};
+        DATA.enemies.forEach(e => { byName[e.name] = e.index; });
+        byName['檜意森活村巡守喪屍'] = byName['檜意村巡守喪屍']; // 舊名
+        byName['阿里山林鐵工人喪屍'] = byName['阿里山林鐵喪屍']; // 舊名
+        const markByName = rawName => {
+          const name = String(rawName || '').replace(/（(擊退|擊殺)）$/, '');
+          const idx = byName[name];
+          if (idx != null && DATA.enemies[idx] && reachedCounty(DATA.enemies[idx].node))
+            markEnemyMet(s, idx); };
+        const dl = isPlainObj(s.dayLog) ? s.dayLog : {};
+        (Array.isArray(dl.enemies) ? dl.enemies : []).forEach(markByName);
+        (Array.isArray(dl.humans) ? dl.humans : [])
+          .forEach(h => markByName(h && h.name));
+        (Array.isArray(s.diaries) ? s.diaries : []).forEach(d => {
+          const body = d && typeof d.body === 'string' ? d.body : '';
+          if (!body) return;
+          DATA.enemies.forEach(e => {
+            if (reachedCounty(e.node) && body.includes(e.name))
+              markEnemyMet(s, e.index); }); }); }
+      // ②整縣還原在地喪屍（非人類、非菁英）：v1 首跑認已抵達且該縣
+      // battlesWon>0；v2 補還原認 legacyCounty（進縣早於開始記錄，
+      // 不看 battlesWon）。開始記錄後抵達且 0 勝場不還原（維持 v1），
+      // 未抵達不還原；已跑 v1 者戰鬥條款不重開，新縣不整縣解鎖。
       for (let c = 0; c < 8; c++){
         if (!reachedCounty(c)) continue;
         const won = isPlainObj(rawStats[c])
           ? Math.floor(Number(rawStats[c].battlesWon) || 0) : 0;
-        if (!(won > 0)) continue;
+        if (!legacyCounty(c) && !(restoreV < 1 && won > 0)) continue;
         DATA.enemies.forEach(e => {
           if (e.node === c && !e.human && e.base !== 'kElite')
             markEnemyMet(s, e.index); }); } }
-    s.enemyMetRestoreV = 1; }
+    s.enemyMetRestoreV = Math.max(2, restoreV); }
   // T-135 已看集合：無欄位（舊存檔/舊雲端）＝首次基準不誤報整包新；
   // 有欄位照已看集合清理，雲端還原不復活已看過的提示。
   s.seenNew = sanitizeSeenNew(src.seenNew, s);
