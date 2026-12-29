@@ -11938,7 +11938,10 @@ function statsPanel(){ // 趣味統計（遊戲內選單）：只留自己紀錄
      : '還沒有紀錄')
    +row('休息被打斷',life.restInterrupted+' 次（睡滿 '+life.restCompleted+' 次）')
    +countyHtml // T-186 八縣在地紀錄接在個人紀錄後
-   +achHtml); // T-124③ 成就區接在紀錄後，同一面板內捲
+   +achHtml // T-124③ 成就區接在紀錄後，同一面板內捲
+   // T-199 全服紀錄入口：r=已抵達最遠縣（countyNode，回訪不縮），只帶數字不帶個人資料
+   +'<a class="main-btn" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" href="stats.html?r='+Math.max(0,Math.min(7,Math.floor(Number(s.countyNode)||0)))+'">看全服紀錄</a>'
+   +'<p class="note">看看大家一起走到哪了。你走到哪一站，哪一站的名字就亮給你看；還沒走到的先留在霧裡。</p>');
   markSeenAfter('ach',ach.filter(a=>a.got).map(a=>a.id)); // T-135 看過消失
 }
 function settingsPanel(){

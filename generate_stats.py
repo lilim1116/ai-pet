@@ -38,6 +38,23 @@ T-124 第④段（2026-12-22）：全服頁去金銀銅的產生端配套——
   無資料維持 visible=false（資料累積中）。
 - 向後相容：舊 stats.json（無新卡）前端照常渲染；新卡 id 附加在清單尾，
   既有 22 卡 id／順序／欄位不變。
+T-199 趣味統計 v4（2026-12-30）新增兩張卡，附加在清單尾、舊卡不變：
+- daily_rhythm「少波的一天」：GA 內建維度 hour × 四種活動
+  （explore_end 出門探索／battle_end 打架／pet_feed 餵食／sleep_start 哄睡）
+  的 eventCount。value=探索最多的那個小時，detail 帶四種活動 0-23 點的
+  完整次數（前端畫 24 格×四列並算各自最熱門的小時＋次數）。四種活動
+  總次數 <100 或查不到探索資料時不給值（前端顯示資料累積中）；全域門檻
+  （>=30 人、>=100 事件）照舊在 build_output 判。
+  注意：hour 是 GA 資源設定的時區，本機無法確認資源設定，交件時須確認
+  資源時區是台北時間，不要假設已確認（yesterday 的「昨天」同理）。
+- yesterday_report「昨日戰報」：date=昨天（資源時區，Data API 的
+  "yesterday" 相對日期），查 explore_move 次數、battle_end＋shooting_end
+  的 kills 加總、sleep_settlement 的 loot_items_today 加總、pet_pet 次數
+  與當天 totalUsers。value=昨天人數，detail 依序帶四個數字＋人數。
+  kills／loot_items_today 已在 2026-12-15 實際註冊清單 21 指標內，
+  但查詢仍逐格容錯：某一格查不到就省略該鍵（前端該格寫資料累積中），
+  不擋其他格。昨天人數 <5 時整卡只給 quiet 標記（value=0），不公開
+  小數字，前端顯示「昨天比較安靜」。
 --metadata：用 SA 印 Data API 欄位清單（customEvent:*），供核對註冊狀態。
 離線驗證輸出形狀：python3 generate_stats.py --sample
 """
@@ -117,6 +134,8 @@ CARD_IDS = [
     # T-124 第④段：八縣在地紀錄（每縣走到的人 >=30 才給值）＋在地成就達成率
     *[f"county_{slug}" for slug in CITY_SLUGS],
     "achievement_rates",
+    # T-199 v4：少波的一天（作息表）＋昨日戰報
+    "daily_rhythm", "yesterday_report",
 ]
 
 
@@ -146,16 +165,19 @@ def build_output(users, events, card_values=None):
     }
 
 
-def run_report(client, dimensions, metrics, event=None, dim_filters=None):
+def run_report(client, dimensions, metrics, event=None, dim_filters=None,
+               date_range=None):
     """dim_filters: [(欄位名, 值), ...] 與 event 一起 AND（content_unlock
-    依 content_type 篩選用）。"""
+    依 content_type 篩選用）。date_range 缺省用 all-time DATE_RANGE；
+    昨日戰報傳 {"start_date": "yesterday", "end_date": "yesterday"}
+    （相對日期以 GA 資源時區為準，交件時確認是台北時間）。"""
     from google.analytics.data_v1beta.types import (DateRange, Dimension,
         Filter, FilterExpression, FilterExpressionList, Metric,
         RunReportRequest)
     req = RunReportRequest(property=PROPERTY,
         dimensions=[Dimension(name=d) for d in dimensions],
         metrics=[Metric(name=m) for m in metrics],
-        date_ranges=[DateRange(**DATE_RANGE)])
+        date_ranges=[DateRange(**(date_range or DATE_RANGE))])
     exprs = []
     if event:
         exprs.append(FilterExpression(filter=Filter(
@@ -267,6 +289,48 @@ def pct(part, whole):
 
 def top_detail(counts, n=3):
     return "、".join(f"{k}：{v}" for k, v in counts[:n])
+
+
+# T-199 作息表四種活動（事件名 -> 前端列名在 stats.html 對照）
+RHYTHM_EVENTS = ["explore_end", "battle_end", "pet_feed", "sleep_start"]
+YESTERDAY = {"start_date": "yesterday", "end_date": "yesterday"}
+
+
+def rhythm_card(hours_by_event):
+    """hours_by_event: {event: [24 個次數]} -> (探索峰值小時, '點', detail)
+    或 None（無探索資料／四種活動總次數 <100，資料累積中）。
+    detail 帶四種活動完整 0-23 點次數，前端算各自最熱門的小時＋次數。"""
+    explore = hours_by_event.get("explore_end") or []
+    total = sum(sum(hours_by_event.get(ev) or []) for ev in RHYTHM_EVENTS)
+    if not explore or not any(explore) or total < MIN_EVENTS:
+        return None
+    peak = max(range(24), key=lambda h: explore[h] if h < len(explore) else 0)
+    segs = []
+    for ev in RHYTHM_EVENTS:
+        hours = hours_by_event.get(ev) or [0] * 24
+        segs.append(ev + "：" + ",".join(
+            f"{h}={int(hours[h]) if h < len(hours) else 0}" for h in range(24)))
+    return (peak, "點", "；".join(segs))
+
+
+def yesterday_card(users, moves, kills, loot, pets):
+    """昨日戰報 -> (昨天人數, '人', detail)；users 查不到回 None，
+    人數 <5 只給 quiet 標記不公開小數字。kills／loot 為 None（查不到／
+    未註冊）時省略該鍵，前端該格寫資料累積中，不擋其他格。"""
+    if users is None:
+        return None
+    if users < 5:
+        return (0, "人", "quiet：1")
+    parts = [f"users：{int(users)}"]
+    if moves is not None:
+        parts.append(f"moves：{int(moves)}")
+    if kills is not None:
+        parts.append(f"kills：{int(kills)}")
+    if loot is not None:
+        parts.append(f"loot：{int(loot)}")
+    if pets is not None:
+        parts.append(f"pets：{int(pets)}")
+    return (int(users), "人", "、".join(parts))
 
 
 def card_values(client, total_users=None):
@@ -529,6 +593,63 @@ def card_values(client, total_users=None):
             content_unlock_counts(client, "achievement"), total_users)
     put("achievement_rates", achievements)
 
+    # ---- T-199：少波的一天（hour × 四種活動）----
+    # hour 是 GA 資源設定的時區；交件時確認資源時區是台北時間（見檔頭）。
+    def daily_rhythm():
+        hours_by_event = {}
+        for ev in RHYTHM_EVENTS:
+            try:
+                resp = run_report(client, ["hour"], ["eventCount"], ev)
+                hours = [0] * 24
+                for d, m in rows_of(resp):
+                    if d[0].isdigit() and int(d[0]) < 24:
+                        hours[int(d[0])] = int(m[0])
+                hours_by_event[ev] = hours
+            except Exception as e:  # 單一活動查不到不拖垮整卡
+                print(f"daily_rhythm {ev} skipped: {e}", file=sys.stderr)
+        return rhythm_card(hours_by_event)
+    put("daily_rhythm", daily_rhythm)
+
+    # ---- T-199：昨日戰報（date=昨天，資源時區）----
+    def yesterday_report():
+        def event_count(event):
+            resp = run_report(client, [], ["eventCount"], event,
+                              date_range=YESTERDAY)
+            return int(rows_of(resp)[0][1][0]) if resp.rows else 0
+
+        def metric_sum(event, metric):
+            # kills／loot_items_today 已註冊（2026-12-15 清單 21 指標），
+            # 仍逐格容錯：查不到回 None，該格資料累積中、不擋其他格。
+            try:
+                resp = run_report(client, [], [f"customEvent:{metric}"],
+                                  event, date_range=YESTERDAY)
+                return float(rows_of(resp)[0][1][0]) if resp.rows else 0.0
+            except Exception as e:
+                print(f"yesterday {event}.{metric} skipped: {e}",
+                      file=sys.stderr)
+                return None
+
+        resp = run_report(client, [], ["totalUsers"], date_range=YESTERDAY)
+        users = int(rows_of(resp)[0][1][0]) if resp.rows else 0
+        if users < 5:
+            return yesterday_card(users, None, None, None, None)
+        moves = pets = None
+        try:
+            moves = event_count("explore_move")
+        except Exception as e:
+            print(f"yesterday explore_move skipped: {e}", file=sys.stderr)
+        try:
+            pets = event_count("pet_pet")
+        except Exception as e:
+            print(f"yesterday pet_pet skipped: {e}", file=sys.stderr)
+        kills_parts = [metric_sum("battle_end", "kills"),
+                       metric_sum("shooting_end", "kills")]
+        kills = (sum(v for v in kills_parts if v is not None)
+                 if any(v is not None for v in kills_parts) else None)
+        loot = metric_sum("sleep_settlement", "loot_items_today")
+        return yesterday_card(users, moves, kills, loot, pets)
+    put("yesterday_report", yesterday_report)
+
     return out
 
 
@@ -581,6 +702,41 @@ def main():
                                 "ending_b": (3, 3)}, 100)
         assert ach == (100, "人", "taoyuan_home：12、ending_b：3"), ach
         assert len(ACHIEVEMENT_IDS) == 48
+        # T-199 作息表：探索峰值小時、四列完整 24 格；總次數 <100 不給值
+        explore = [0] * 24; explore[23] = 120; explore[22] = 90
+        battle = [0] * 24; battle[1] = 80
+        feed = [0] * 24; feed[19] = 60
+        sleep = [0] * 24; sleep[23] = 70
+        rhythm = rhythm_card({"explore_end": explore, "battle_end": battle,
+                              "pet_feed": feed, "sleep_start": sleep})
+        assert rhythm[0] == 23 and rhythm[1] == "點", rhythm
+        assert rhythm[2].count("；") == 3, rhythm
+        assert "explore_end：0=0" in rhythm[2] and "23=120" in rhythm[2]
+        assert "battle_end：" in rhythm[2] and "1=80" in rhythm[2]
+        assert rhythm_card({"explore_end": [1] * 24}) is None  # 總次數 <100
+        assert rhythm_card({}) is None
+        # T-199 昨日戰報：人數 <5 只給 quiet、不公開小數字；kills/loot
+        # 查不到（None）省略該鍵、不擋其他格；users 查不到整卡不給值
+        assert yesterday_card(4, 999, 999, 999, 999) == (0, "人", "quiet：1")
+        assert yesterday_card(None, 1, 1, 1, 1) is None
+        yday = yesterday_card(23, 1280, 3100, 860, 410)
+        assert yday == (23, "人",
+                        "users：23、moves：1280、kills：3100、loot：860、pets：410"), yday
+        partial = yesterday_card(23, 1280, None, None, 410)
+        assert "kills" not in partial[2] and "loot" not in partial[2], partial
+        assert "moves：1280" in partial[2] and "pets：410" in partial[2]
+        # 新卡在資料不足（全域門檻未過）時 visible=false、value=null
+        new_values = {"daily_rhythm": rhythm, "yesterday_report": yday}
+        masked_new = build_output(users=5, events=10, card_values=new_values)
+        for cid in ("daily_rhythm", "yesterday_report"):
+            card = next(c for c in masked_new["cards"] if c["id"] == cid)
+            assert card["visible"] is False and card["value"] is None, card
+            assert card["detail"] == "" and card["unit"] == "", card
+        shown_new = build_output(users=MIN_USERS, events=MIN_EVENTS,
+                                 card_values=new_values)
+        for cid in ("daily_rhythm", "yesterday_report"):
+            card = next(c for c in shown_new["cards"] if c["id"] == cid)
+            assert card["visible"] is True and card["value"] is not None, card
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
     import os
