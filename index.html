@@ -4676,6 +4676,7 @@ const RUOSHUI_SECTIONS = [
   { clues:[828], others:[], letters:[] },
   { clues:[167,894], others:[940,956], letters:[] },
   { clues:[], others:[977,982,997,1031,1044], letters:[], ending:true } ];
+const RUOSHUI_OTHER_IDS = new Set(RUOSHUI_SECTIONS.flatMap(sec => sec.others)); // T-198
 function ruoshuiEventEntry(s, id, kind, relay){
   const def = EVENT_DEFS[id];
   const day = Math.floor(Number(s.events.lastFired[id]) || 0);
@@ -4778,7 +4779,10 @@ function ruoshuiDueEvent(s, scene, now){
   for (let county = 0; county < RUOSHUI_SECTIONS.length; county++){
     const sec = RUOSHUI_SECTIONS[county];
     const entered = s.events.mainline.enteredDay[county] || 0;
-    if (!entered || s.day < entered + RUOSHUI_GUARANTEE_DAY - 1) continue;
+    // T-198 舊存檔過去縣 enteredDay 缺失（migrate 只補目前縣）：已抵達過
+    // 視為入縣已久、回訪立即保底；未抵達縣跳過不爆雷。
+    if (!entered && county > clamp(Math.floor(Number(s.countyNode) || 0), 0, 7)) continue;
+    if (entered && s.day < entered + RUOSHUI_GUARANTEE_DAY - 1) continue;
     for (const id of sec.others){
       if (s.events.lastFired[id]) continue;
       const def = EVENT_DEFS[id];
@@ -5684,7 +5688,10 @@ function eventEligibleCtx(s, def, scene, ctx){
   if (c.requires_skill && c.requires_skill !== 'kNone' && c.requires_skill !== 'kBrave') return false; // 少波只有 Brave
   if (c.night_active_only) return false;                    // 少波非夜行
   if (c.relation_req !== 99 && c.relation_req !== ctx.relation) return false;
-  if (c.letter_set >= 0 && letterCount(s, c.letter_set) >= DATA.letterSetSizes[c.letter_set]) return false;
+  // T-198 留言牆四件（470/550/630/713）是沿途消息也是發信事件：信先集滿
+  // 不得讓未取得的沿途消息永遠不合格（保底/pity 同走此閘）；一般發信事件照舊。
+  if (c.letter_set >= 0 && !(last === 0 && RUOSHUI_OTHER_IDS.has(def.id))
+      && letterCount(s, c.letter_set) >= DATA.letterSetSizes[c.letter_set]) return false;
   if (c.weather_mask !== 0 && !(c.weather_mask & ctx.weatherBit)) return false;
   if (c.requires_shaken && !ctx.shaken) return false;
   if (c.node_req >= 0 && c.node_req !== ctx.node) return false;
