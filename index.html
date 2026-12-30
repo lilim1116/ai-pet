@@ -124,8 +124,8 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 .chip{background:#fffaf0;border:2px solid #2b2118;border-radius:12px;padding:6px 2px;text-align:center}
 .chip img{width:44px;height:44px;object-fit:contain;display:block;margin:0 auto}
 .chip .dir{font-size:15px;font-weight:700;line-height:1.2}.chip .nm{font-size:12px;line-height:1.3}.chip .st{font-size:11px;opacity:.75}
-.chip.searched{background:#6e675c;color:#cfc8b8;border-color:#6e675c}
-.chip.searched img{filter:grayscale(1);opacity:.55}
+.chip.searched,.chip.blocked{background:#6e675c;color:#cfc8b8;border-color:#6e675c}
+.chip.searched img,.chip.blocked img{filter:grayscale(1);opacity:.55}
 #narrative{margin:10px 12px;background:rgba(0,0,0,.45);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.6;min-height:74px;white-space:pre-wrap}
 .ex-sub-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 12px}
 .ex-sub-actions button{border:2px solid #8a7a63;border-radius:12px;padding:9px 4px;font-size:15px;font-weight:600;background:#2e2118;color:#f3e7cf}
@@ -6621,9 +6621,9 @@ function searchSpot(s, i, rng){
   if (!spot) return { ok:false, reason:'沒有這個搜查點' };
   if (spot.searched) return { ok:false, reason:'這裡已經搜過了' };
   if (s.searchDayNum !== s.day){ s.searchDayNum = s.day; s.searchByDepth = {}; }
-  const bucket = Math.min(s.depth, 64);
+  const bucket = s.depth; // T-200 實際深度分帶（原夾 64，深度 64 後前進也永遠擋下）
   if ((s.searchByDepth[bucket] || 0) >= 8)
-    return { ok:false, reason:'這一帶今天翻夠了' };
+    return { ok:false, reason:'這一帶今天翻夠了，前進到下一格就能再搜（或睡覺換日後再搜）' };
   if (s.stamina <= 2) return { ok:false, reason:'體力見底了，翻不動東西' };
   if (s.satiety <= 0) return { ok:false, reason:'餓得眼前發黑，得先吃點東西' };
   s.searchByDepth[bucket] = (s.searchByDepth[bucket] || 0) + 1;
@@ -13184,13 +13184,14 @@ function renderExplore(){
     ['ex-cat','ex-cat2','ex-cat3'].forEach((elId,i)=>{ const el=$(elId), c=exCats[i];
       if(c){ el.style.display='block'; el.src=catImg(c.id,'walk',catFrame%8); el.dataset.cat=c.id; }
       else { el.style.display='none'; delete el.dataset.cat; } }); }
-  const chipsHtml=s.spots.map((sp,i)=>{
-    const why=sp.searched?'這裡已經搜過了':((s.searchByDepth&&s.searchByDepth[Math.min(s.depth,64)])||0)>=8?'這一帶今天翻夠了':s.stamina<=2?'體力見底了，翻不動東西':s.satiety<=0?'餓得眼前發黑，得先吃點東西':'';
-    return '<button class="chip'+(sp.searched?' searched':'')+'" data-act="spot-open" data-arg="'+esc(i)+'"'
-      +(why?' data-reason="'+esc(why)+'"':'')+'>'
+  const chipsHtml=s.spots.map((sp,i)=>{ /* T-200 擋搜查時 chip 灰底＋狀態字講原因，不再寫可搜查 */
+    const searchedToday=(s.searchDayNum===s.day&&s.searchByDepth&&s.searchByDepth[s.depth])||0;
+    const why=sp.searched?'這裡已經搜過了':searchedToday>=8?'這一帶今天翻夠了，前進到下一格就能再搜（或睡覺換日後再搜）':s.stamina<=2?'體力見底了，翻不動東西':s.satiety<=0?'餓得眼前發黑，得先吃點東西':'';
+    const st=sp.searched?((E.spotDef(sp.id)||{}).done_label||'搜過了'):searchedToday>=8?'今天翻夠了':s.stamina<=2?'體力見底':s.satiety<=0?'太餓了':'可搜查';
+    return '<button class="chip'+(sp.searched?' searched':why?' blocked':'')+'" data-act="spot-open" data-arg="'+esc(i)+'">'
       +'<img src="'+esc(spotImgSrc(sp.id))+'" alt="" onerror="this.style.visibility=\'hidden\'">'
       +'<div class="dir">'+esc(DIRS[i]||'')+'</div><div class="nm">'+esc(sp.name)+'</div>'
-      +'<div class="st">'+esc(sp.searched?((E.spotDef(sp.id)||{}).done_label||'搜過了'):'可搜查')+'</div></button>'; }).join('');
+      +'<div class="st">'+esc(st)+'</div></button>'; }).join('');
   if(chipsHtml!==renderExplore._chips){ renderExplore._chips=chipsHtml;
     $('chips').innerHTML=chipsHtml; }
   const cost=E.cellCost(s), avail=E.exploreAvail(s);
@@ -14992,8 +14993,8 @@ document.addEventListener('click',e=>{
     case 'sleep': doSleep(); break;
     case 'spot-open': { curSpot=+arg; const sp=s.spots[curSpot]; if(!sp) break;
       feedback('tap',btn);
-      const searchedToday=(s.searchByDepth&&s.searchByDepth[Math.min(s.depth,64)])||0;
-      const why=sp.searched?'這裡已經搜過了':searchedToday>=8?'這一帶今天翻夠了'
+      const searchedToday=(s.searchDayNum===s.day&&s.searchByDepth&&s.searchByDepth[s.depth])||0; /* T-200 */
+      const why=sp.searched?'這裡已經搜過了':searchedToday>=8?'這一帶今天翻夠了，前進到下一格就能再搜（或睡覺換日後再搜）'
         :s.stamina<=2?'體力見底了，翻不動東西':s.satiety<=0?'餓得眼前發黑，得先吃點東西':'';
       const def=E.spotDef(sp.id);
       openCard({title:sp.name,img:spotImgSrc(sp.id),
