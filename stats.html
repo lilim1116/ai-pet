@@ -717,8 +717,10 @@ function renderAchievements() {
   head.appendChild(el('span', 'big', doneKinds + ' / ' + allIds.length));
   head.appendChild(document.createTextNode(' 件已經有人做到'));
   sum.appendChild(head);
-  sum.appendChild(el('p', '', '全服 ' + fmt(total) + ' 位倖存者。你已經走到第 ' + (REACHED_R + 1) +
-    ' 站，前 ' + (REACHED_R + 1) + ' 站的名字亮給你看；後面的還在霧裡，走到再揭曉。' +
+  sum.appendChild(el('p', '', '全服 ' + fmt(total) + ' 位倖存者。' + (REACHED_R >= 7 /* T-204 */
+    ? '你已經走到最後一站，八站的名字都亮給你看。'
+    : '你已經走到第 ' + (REACHED_R + 1) + ' 站，前 ' + (REACHED_R + 1) +
+      ' 站的名字亮給你看；後面的還在霧裡，走到再揭曉。') +
     '每站的比例是「走到那一站的人」裡有多少人做到，不是拿全服來除。'));
   list.appendChild(sum);
   ACH_GROUPS.forEach(function (g, gi) {
@@ -836,8 +838,10 @@ function renderRhythm() {
     return;
   }
   var battle = peakHour(data.battle_end);
-  var sentence = '大家最常在' + hourLabel(explore.hour) + '帶少波出門';
-  if (battle) sentence += '，' + hourLabel(battle.hour) + '還有人在打架';
+  var sentence = '大家最常在' + hourLabel(explore.hour) + '帶少波出門'; /* T-204 */
+  if (battle) sentence += battle.hour === explore.hour
+    ? '，打架也多半在這個時候'
+    : '，最常在' + hourLabel(battle.hour) + '跟喪屍打架';
   sentence += '。';
   var st = el('p', 'stat');
   st.appendChild(document.createTextNode('最常出門：'));
@@ -906,8 +910,8 @@ function renderYesterday() {
     var joined = parts.length > 1 && parts[parts.length - 1].indexOf('還') === 0 ?
       parts.slice(0, -1).join('、') + '，' + parts[parts.length - 1] :
       parts.join('、');
-    card.body.appendChild(el('p', 'quip',
-      '昨天 ' + fmt(c.value) + ' 位倖存者' + joined + '。'));
+    card.body.appendChild(el('p', 'quip', /* T-204 人數大字已講，不重複 */
+      '倖存者們' + joined + '。'));
   }
   var missing = [];
   if (d.kills === undefined) missing.push('打倒幾隻');
