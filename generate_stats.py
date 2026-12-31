@@ -55,6 +55,13 @@ T-199 趣味統計 v4（2026-12-30）新增兩張卡，附加在清單尾、舊�
   但查詢仍逐格容錯：某一格查不到就省略該鍵（前端該格寫資料累積中），
   不擋其他格。昨天人數 <5 時整卡只給 quiet 標記（value=0），不公開
   小數字，前端顯示「昨天比較安靜」。
+T-211 步數卡修正：steps_bucket 只數 sleep_settlement（一人一天一筆，不再混
+game_start 約九成）、列全部 17 區間、單位改「天」；平均步數只算有走路的天，
+另列 0 步天佔比。sleep_settlement 新增整數參數 day_steps（當天步數池、
+上限 30,000，GA 已註冊）：day_steps 總和累積到接近全期中點估算總量
+（>=90%）才改用真值平均，累積前用區間中點估算並標「約」；查不到／無資料
+退回中點估算，不拖垮整卡。value 改平均步數（步），detail 前段 17 區間天數、
+後段平均與 0 步佔比。
 --metadata：用 SA 印 Data API 欄位清單（customEvent:*），供核對註冊狀態。
 離線驗證輸出形狀：python3 generate_stats.py --sample
 """
@@ -291,6 +298,60 @@ def top_detail(counts, n=3):
     return "、".join(f"{k}：{v}" for k, v in counts[:n])
 
 
+# T-211 步數區間（遊戲 stepsBucket：0、1_999、每千一格、15000_plus，共 17 格）
+STEPS_BUCKETS = (["0", "1_999"]
+                 + [f"{lo}_{lo + 999}" for lo in range(1000, 15000, 1000)]
+                 + ["15000_plus"])
+
+
+def steps_midpoint(code):
+    """區間中點（估算用）：1_999->500、6000_6999->6499.5、
+    15000_plus 以步數池上限 30,000 為頂 -> 22500。未知代碼回 0。"""
+    if code == "0":
+        return 0.0
+    if code == "1_999":
+        return 500.0
+    if code == "15000_plus":
+        return 22500.0
+    try:
+        lo, hi = code.split("_")
+        return (int(lo) + int(hi)) / 2
+    except (ValueError, AttributeError):
+        return 0.0
+
+
+def steps_card(counts, day_steps_sum=None):
+    """步數卡 -> (平均步數, '步', detail) 或 None（無結算天數）。
+
+    counts: sleep_settlement 的 steps_bucket 分布 [(區間, 天數)]（一天一筆）。
+    平均只算有走路的天（不含 0 步），detail 列全部 17 區間天數＋0 步佔比。
+    day_steps_sum: sleep_settlement 的 day_steps 指標總和（新參數，舊結算
+    沒有）；分母是全期有走路天數，總和未累積到中點估算總量 90% 前用中點
+    估算標「約」，達到才用真值（且總和不得超過 30,000×有走路天數，
+    超過視為資料不一致、維持估算）。"""
+    by = {}
+    for code, n in counts or []:
+        if code in STEPS_BUCKETS:
+            by[code] = by.get(code, 0) + int(n)
+    total = sum(by.values())
+    if not total:
+        return None
+    zero = by.get("0", 0)
+    walking = total - zero
+    mid_total = sum(steps_midpoint(c) * n for c, n in by.items() if c != "0")
+    approx, avg = True, 0
+    if walking:
+        avg = round(mid_total / walking)
+        if (day_steps_sum and 0 < day_steps_sum <= 30000 * walking
+                and mid_total and day_steps_sum >= 0.9 * mid_total):
+            avg, approx = round(day_steps_sum / walking), False
+    detail = ("、".join(f"{c}：{by.get(c, 0)}" for c in STEPS_BUCKETS)
+              + f"；平均步數（有走路的天）："
+                f"{'約 ' if approx and walking else ''}{avg} 步"
+              + f"；0步的天佔 {pct(zero, total)}%（{zero}/{total} 天）")
+    return (avg, "步", detail)
+
+
 # T-199 作息表四種活動（事件名 -> 前端列名在 stats.html 對照）
 RHYTHM_EVENTS = ["explore_end", "battle_end", "pet_feed", "sleep_start"]
 YESTERDAY = {"start_date": "yesterday", "end_date": "yesterday"}
@@ -346,8 +407,18 @@ def card_values(client, total_users=None):
             print(f"card {cid} skipped: {e}", file=sys.stderr)
 
     def steps():
-        c = dim_counts(client, "steps_bucket")
-        return (c[0][0], "步區間", top_detail(c, 4)) if c else None
+        # T-211：只數 sleep_settlement（一人一天一筆），不混 game_start；
+        # day_steps 查不到／未註冊只退回中點估算，不拖垮整卡。
+        c = dim_counts(client, "steps_bucket", "sleep_settlement")
+        if not c:
+            return None
+        day_steps_sum = None
+        try:
+            _, s = metric_sums(client, ["day_steps"], "sleep_settlement")
+            day_steps_sum = s.get("day_steps") or None
+        except Exception as e:
+            print(f"steps day_steps skipped: {e}", file=sys.stderr)
+        return steps_card(c, day_steps_sum)
     put("steps_distribution", steps)
 
     def recipes():
@@ -739,6 +810,27 @@ def main():
         for cid in ("daily_rhythm", "yesterday_report"):
             card = next(c for c in shown_new["cards"] if c["id"] == cid)
             assert card["visible"] is True and card["value"] is not None, card
+        # T-211 步數卡：全部 17 區間、平均只算有走路的天、0 步佔比另列
+        assert steps_card([]) is None  # 只有 game_start／無結算 -> 不給值
+        assert steps_card([("0", 7)]) == (
+            0, "步", steps_card([("0", 7)])[2])
+        zero_only = steps_card([("0", 7)])
+        assert "0步的天佔 100.0%（7/7 天）" in zero_only[2], zero_only
+        assert "約" not in zero_only[2], zero_only
+        mix = steps_card([("0", 10), ("1_999", 10), ("6000_6999", 10),
+                          ("15000_plus", 10), ("unknown_x", 99)])
+        # 中點估算：(500+6499.5+22500)*10/30 = 9833.16 -> 約 9833，未知區間不計
+        assert mix[0] == 9833 and mix[1] == "步", mix
+        assert "平均步數（有走路的天）：約 9833 步" in mix[2], mix
+        assert "0步的天佔 25.0%（10/40 天）" in mix[2], mix
+        assert mix[2].split("；")[0].count("、") == 16, mix  # 全部 17 區間
+        assert "15000_plus：10" in mix[2] and "2000_2999：0" in mix[2], mix
+        # day_steps 累積不足（總和遠小於中點總量）維持約；累積足夠改真值
+        small = steps_card([("0", 10), ("6000_6999", 10)], day_steps_sum=1000)
+        assert "約" in small[2], small
+        exact = steps_card([("0", 10), ("1_999", 10), ("6000_6999", 10),
+                            ("15000_plus", 10)], day_steps_sum=300000)
+        assert exact[0] == 10000 and "約" not in exact[2], exact
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
     import os

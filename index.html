@@ -9603,7 +9603,7 @@ global.AI_PET_FIREBASE_CONFIG = {
     safehouse_upgrade: ['upgrade_id', 'upgrade_level'],
     level_up: ['new_level'],
     sleep_start: [],
-    sleep_settlement: ['steps_bucket', 'tasks_done', 'kills', 'downs', 'loot_items_today',
+    sleep_settlement: ['steps_bucket', 'day_steps', 'tasks_done', 'kills', 'downs', 'loot_items_today', /* T-211 */
       'loot_total_bucket', 'letters_unlocked', 'letters_total', 'diary_count'],
     wake_up: ['sleep_duration_bucket'],
     cloud_login: ['result', 'method'],
@@ -14742,7 +14742,8 @@ function doSleep(){ const stepsBefore=s.todaySteps,
   if(!r.ok){ toast(r.reason); say(r.reason); render(); return; }
   track('sleep_start',{});
   const lifeAfter=E.lifeStatsView(s);
-  track('sleep_settlement',{steps_bucket:stepsBucketOf(stepsBefore),tasks_done:tasksBefore,
+  track('sleep_settlement',{steps_bucket:stepsBucketOf(stepsBefore), /* T-211 當天步數池，整數上限 30000 */
+    day_steps:Math.max(0,Math.min(30000,Math.floor(Number(stepsBefore)||0))),tasks_done:tasksBefore,
     kills:killsBefore,downs:downsBefore,loot_items_today:lootTodayBefore,
     loot_total_bucket:window.PetAnalytics?PetAnalytics.lootTotalBucket(lifeAfter.lootItems):'0',
     letters_unlocked:lifeAfter.lettersUnlocked,letters_total:lifeAfter.lettersTotal,

@@ -180,6 +180,14 @@ function rangeLabel(code, unit, under) {
   return code;
 }
 function stepsLabel(c) { return c === '0' ? '0 步（整天沒出門）' : rangeLabel(c, '步', c === '1_999' ? '不到 1,000 步' : ''); }
+function stepsMidpoint(c) { // T-211 區間中點（舊 stats.json 無平均段時前端估算，與產生端同口徑）
+  c = String(c);
+  if (c === '0') return 0;
+  if (c === '1_999') return 500;
+  if (c === '15000_plus') return 22500; // 步數池上限 30,000 為頂
+  var m = c.match(/^(\d+)_(\d+)$/);
+  return m ? (Number(m[1]) + Number(m[2])) / 2 : 0;
+}
 function lootLabel(c) { return rangeLabel(c, '件'); }
 function sleepLabel(c) {
   if (c === 'under_4h') return '不到 4 小時';
@@ -239,14 +247,28 @@ var SHOOT = {win:'全部打倒', out_of_ammo:'子彈打光被貼身', retreat:'�
 var TEAM = [
   {id:'steps_distribution', icon:'👣', title:'腳底板退休協會', flavor:'大家一天到底走多少步？',
    cat:'探索', titles:['宅家派', '巷口散步派', '遠行派'],
-   tdesc:['看最常見的一天步數區間：起點還不到 1,000 步。', '看最常見的一天步數區間：起點在 1,000 步以上、還不到 6,000 步。', '看最常見的一天步數區間：起點已經到 6,000 步以上。'],
-   make:function (c) {
+   tdesc:['看有走路的日子平均步數：現在不到 1,000 步。', '看有走路的日子平均步數：現在 1,000 步以上、還不到 6,000 步。', '看有走路的日子平均步數：現在 6,000 步以上。'],
+   make:function (c) { /* T-211：只數睡前結算的天、全部區間、平均不含 0 步天 */
      var p = pairs(c.detail); if (!p.length) return null;
-     var top = String(c.value), ti = pickUp(lowOf(top), [1000, 6000]);
-     return {stat:['最常見：一天走 ', top === '0' ? '0 步' : stepsLabel(top), ''],
-       rows:p.map(function (x) { return [stepsLabel(x[0]), x[1]]; }),
-       ti:ti, n:sumOf(p),
-       tq:[top === '0' ? '最多人選的是：一步都沒走。末日嘛，宅在安全屋也是一種過法。' : '大家都只在家附近晃晃，腳底板正在放長假。',
+     var total = sumOf(p), zero = 0, top = p[0];
+     p.forEach(function (x) { if (x[0] === '0') zero = x[1]; if (x[1] > top[1]) top = x; });
+     var walking = total - zero, avg, approx;
+     var avgM = String(c.detail || '').match(/平均步數（有走路的天）：(約 )?([\d.]+) 步/);
+     if (avgM) { avg = Number(avgM[2]); approx = !!avgM[1]; }
+     else if (walking > 0) { // 舊 stats.json 無平均段：區間中點估算
+       var est = 0;
+       p.forEach(function (x) { if (x[0] !== '0') est += stepsMidpoint(x[0]) * x[1]; });
+       avg = Math.round(est / walking); approx = true;
+     } else { avg = 0; approx = false; }
+     var ti = pickUp(avg, [1000, 6000]);
+     return {stat:walking > 0 ? ['有走路的日子平均 ', (approx ? '約 ' : '') + fmt(avg) + ' 步', '']
+                               : ['一天走 ', '0 步', ''],
+       rows:p.map(function (x) { return [stepsLabel(x[0]), x[1]]; }), rowUnit:'天',
+       ti:ti, n:total, nUnit:'天',
+       quip:'0 步的天佔 ' + fmt1(total ? pctOf(zero, total) : 0) + '%（' + fmt(zero) + '／' + fmt(total) + ' 天）；' +
+         '最常見的是一天走 ' + stepsLabel(top[0]) + '（' + fmt(top[1]) + ' 天）。' +
+         (approx && walking > 0 ? '平均步數先用區間中點估算，之後會越來越準。' : ''),
+       tq:['大家走得不多，腳底板正在放長假，宅在安全屋也是一種過法。',
            '有在動！安全屋附近的巷子都被大家走熟了。',
            '這群人是來末日散步的吧，走到哪看到哪。'][ti]};
    }},
@@ -588,7 +610,7 @@ function achievement(def, c, ch) {
       info.rows.forEach(function (r) { sum += r[1]; });
       info.rows.forEach(function (r) {
         var row = el('div', 'row'), left = el('div');
-        left.appendChild(el('div', 'lab', r[0] + '・' + fmt(r[1]) + ' 次'));
+        left.appendChild(el('div', 'lab', r[0] + '・' + fmt(r[1]) + ' ' + (info.rowUnit || '次'))); /* T-211 步數卡單位「天」 */
         left.appendChild(bar(pctOf(r[1], sum)));
         row.appendChild(left);
         row.appendChild(el('div', 'pc', fmt(pctOf(r[1], sum)) + '%'));
@@ -599,7 +621,7 @@ function achievement(def, c, ch) {
     var q = [info.quip, titled ? info.tq : ''].filter(Boolean).join('');
     if (q) body.appendChild(el('p', 'quip', q));
     if (titled && info.n < SAMPLE_MIN) {
-      body.appendChild(el('p', 'next', '目前才 ' + fmt(info.n) + ' 筆資料，稱號之後可能還會換。'));
+      body.appendChild(el('p', 'next', '目前才 ' + fmt(info.n) + ' ' + (info.nUnit || '筆') + '資料，稱號之後可能還會換。')); /* T-211 */
     }
   }
   box.appendChild(icon); box.appendChild(body);
