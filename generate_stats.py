@@ -5,7 +5,7 @@
 - meta 只讀 generated_at / period；period 必填（頁面不寫死累計口徑）。
 - cards 為清單，每卡只讀 id / visible / value / unit / detail；
   visible=true 且 value 非 null 才顯示 value+unit，detail 缺省用預設文案。
-- 門檻（>=30 人、>=100 事件）前端不驗算、只認 visible，判斷在產生端。
+- 門檻（>=5 人、>=100 事件）前端不驗算、只認 visible，判斷在產生端。
 - visible=false 的卡 value=null、detail/unit 清空（detail 缺省用預設文案），
   不公開小樣本數字，否則 detail 會繞過門檻（2026-12-15 外包退回 T-002）。
 
@@ -23,7 +23,7 @@ T-124 第④段（2026-12-22）：全服頁去金銀銅的產生端配套——
   content_id 等）已由 Leo 於 2026-12-21 21:38 回報註冊完成，程式面只負責
   查詢與判定；若 workflow log 仍出現 card city_reached skipped，先查後台
   註冊與 SA 權限，不要改前端門檻。
-- 新增八縣在地紀錄卡 county_<slug>（每縣一張，該縣走到的人 >=30 才給值，
+- 新增八縣在地紀錄卡 county_<slug>（每縣一張，該縣走到的人 >=5 才給值，
   不足維持 visible=false，前端顯示資料累積中）：走到這縣的比例（value，
   reached_city 的 totalUsers／全服 totalUsers）、蓋到 Lv6 的人數
   （content_unlock house_level <slug>_lv6 的 totalUsers）、最常收的打卡點
@@ -44,7 +44,7 @@ T-199 趣味統計 v4（2026-12-30）新增兩張卡，附加在清單尾、舊�
   的 eventCount。value=探索最多的那個小時，detail 帶四種活動 0-23 點的
   完整次數（前端畫 24 格×四列並算各自最熱門的小時＋次數）。四種活動
   總次數 <100 或查不到探索資料時不給值（前端顯示資料累積中）；全域門檻
-  （>=30 人、>=100 事件）照舊在 build_output 判。
+  （>=5 人、>=100 事件）照舊在 build_output 判。
   注意：hour 是 GA 資源設定的時區，本機無法確認資源設定，交件時須確認
   資源時區是台北時間，不要假設已確認（yesterday 的「昨天」同理）。
 - yesterday_report「昨日戰報」：date=昨天（資源時區，Data API 的
@@ -63,7 +63,7 @@ from datetime import datetime, timezone
 
 PROPERTY = "properties/569384411"
 DATE_RANGE = {"start_date": "2025-01-01", "end_date": "today"}
-MIN_USERS, MIN_EVENTS = 30, 100
+MIN_USERS, MIN_EVENTS = 5, 100  # T-203：人數門檻 30 -> 5，事件門檻 100 不變
 PERIOD = "開服以來累計"
 
 # city_reached 卡：reached_city 自 2026-12-15 起改送真縣市（桃園→台南）；
@@ -131,7 +131,7 @@ CARD_IDS = [
     # 2026-12-16 成就牆 v2 新增：只用遊戲已送、腳本已在查的參數（result、cat_id）
     # 與 GA 內建維度 hour，不需要新增任何自訂定義。
     "choice_luck", "ammo_out", "cat_collector", "bedtime_hour",
-    # T-124 第④段：八縣在地紀錄（每縣走到的人 >=30 才給值）＋在地成就達成率
+    # T-124 第④段：八縣在地紀錄（每縣走到的人 >=5 才給值）＋在地成就達成率
     *[f"county_{slug}" for slug in CITY_SLUGS],
     "achievement_rates",
     # T-199 v4：少波的一天（作息表）＋昨日戰報
@@ -245,7 +245,7 @@ def content_unlock_counts(client, content_type):
 
 def county_card(slug, reached_users, total_users, house_lv6_users,
                 checkin_counts, boss_counts, local_cooked):
-    """組一張八縣在地紀錄卡 -> (value, unit, detail) 或 None（樣本 <30）。
+    """組一張八縣在地紀錄卡 -> (value, unit, detail) 或 None（樣本 <5）。
     checkin_counts/boss_counts: {content_id: (users, events)}；
     house_lv6_users/local_cooked: 數字或 None（無資料段寫資料累積中）。"""
     if not total_users or reached_users is None or reached_users < MIN_USERS:
@@ -681,8 +681,10 @@ def main():
         assert filter_city_rows(
             [("taoyuan", 3), ("桃園", 4), ("tainan", 1),
              ("nowhere", 9)]) == [("桃園", 7), ("台南", 1)]
-        # 八縣卡：樣本 <30 不給值；>=30 組卡，新事件無資料段寫資料累積中
-        assert county_card("taoyuan", 29, 100, None, {}, {}, 43) is None
+        # 八縣卡：樣本 <5 不給值；>=5 組卡（T-203），新事件無資料段寫資料累積中
+        assert county_card("taoyuan", 4, 100, None, {}, {}, 43) is None
+        assert county_card("taoyuan", 5, 100, None, {}, {}, 43) is not None
+        assert county_card("taoyuan", 29, 100, None, {}, {}, 43) is not None
         card = county_card("taoyuan", 62, 100, None, {}, {}, 43)
         assert card[0] == 62.0 and card[1] == "%", card
         assert "走到桃園：62 人" in card[2] and "豆干滷味煮了：43 次" in card[2]

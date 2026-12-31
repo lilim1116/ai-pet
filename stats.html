@@ -39,6 +39,7 @@
     font-size:32px;background:#ffe1a8;border:2px solid #d98a1f;box-shadow:0 0 0 2px #ffb84d inset}
   .body{flex:1;min-width:0}
   .title{font-weight:800;font-size:17px;margin:0 0 2px;padding-right:58px}
+  .tdesc{font-size:12.5px;opacity:.72;margin:0 0 4px;line-height:1.5;padding-right:58px}
   .badge{position:absolute;top:10px;right:10px;background:#f0a832;border:2px solid #2b2118;border-radius:8px;font-size:12px;font-weight:700;padding:1px 7px}
   .flavor{font-size:13.5px;opacity:.75;margin:0 0 8px;line-height:1.5}
   .stat{font-weight:800;font-size:17px;margin:0 0 6px;line-height:1.4}
@@ -107,14 +108,14 @@
   <div class="tabs" id="char-tabs" role="tablist"></div>
   <section class="list" id="char" aria-live="polite"></section>
 
-  <h2 class="sec">八縣在地紀錄 <small>每一縣走到的人夠多（30 人）才會出現</small></h2>
+  <h2 class="sec">八縣在地紀錄 <small>每一縣走到的人夠多（5 人）才會出現</small></h2>
   <section class="list" id="county" aria-live="polite"></section>
 
   <h2 class="sec">里程碑 <small>你走到哪一站，哪一站就揭曉；還沒走到的留在霧裡</small></h2>
   <section class="list" id="achievements" aria-live="polite"></section>
 
 </main>
-<footer>數字是開服以來的匿名累計。人數太少時數字會先藏起來（全服至少 30 人、100 次事件），免得看得出是誰。<br>
+<footer>數字是開服以來的匿名累計。人數太少時數字會先藏起來（全服至少 5 人、100 次事件），免得看得出是誰。<br>
 © 2026 鹿丸子，保留所有權利。禁止未授權複製、轉載、改作。</footer>
 <script>
 'use strict';
@@ -122,7 +123,7 @@
 // 只讀 id / visible / value / unit / detail（角色卡另認選填的 character，預設 shaobo）。
 // v3（T-124 第④段）：拿掉舊徽章，每張卡依數據換平行「現況稱號」（沒有誰比較好），
 // 徽章改顯示分類（生活／戰鬥／探索／在地）；新增八縣在地紀錄卡（county_<slug>，
-// 該縣走到的人 >=30 才顯示）與在地成就達成率卡（achievement_rates，48 成就）。
+// 該縣走到的人 >=5 才顯示）與在地成就達成率卡（achievement_rates，48 成就）。
 // 舊 stats.json（無新卡）照常渲染，新區塊顯示資料累積中。
 // stats.json 的值是遊戲內代碼（料理/物品 id、貓 id、區間代碼），這裡翻成玩家看得懂的名字；
 // 名稱表取自遊戲資料 PET_DATA（2026-12-16 版：料理 13、物品 69、貓 3），
@@ -197,6 +198,7 @@ function oneIn(p) { return p > 0 ? Math.max(1, Math.round(100 / p)) : 0; }
 // 每張卡依數據換一個稱號，稱號彼此平行、只是風格不同，沒有誰比較好
 // （例：速戰速決依平均回合換「一刀解決派／穩穩打派／慢慢磨派」）。
 // titles：平行稱號清單，make 回傳 ti（稱號索引）、n（樣本數）、tq（對應吐槽）；
+// tdesc：與 titles 平行的白話說明（同長度），稱號下方一行講清楚看的是什麼數字、現在落在哪一檔（T-202）。
 // cat：徽章顯示的分類（生活／戰鬥／探索／在地）。
 // 樣本少於 SAMPLE_MIN 時照樣給稱號，但標註「資料還少，稱號之後可能還會換」。
 var SAMPLE_MIN = 20;
@@ -237,6 +239,7 @@ var SHOOT = {win:'全部打倒', out_of_ammo:'子彈打光被貼身', retreat:'�
 var TEAM = [
   {id:'steps_distribution', icon:'👣', title:'腳底板退休協會', flavor:'大家一天到底走多少步？',
    cat:'探索', titles:['宅家派', '巷口散步派', '遠行派'],
+   tdesc:['看最常見的一天步數區間：起點還不到 1,000 步。', '看最常見的一天步數區間：起點在 1,000 步以上、還不到 6,000 步。', '看最常見的一天步數區間：起點已經到 6,000 步以上。'],
    make:function (c) {
      var p = pairs(c.detail); if (!p.length) return null;
      var top = String(c.value), ti = pickUp(lowOf(top), [1000, 6000]);
@@ -249,6 +252,7 @@ var TEAM = [
    }},
   {id:'top_recipes', icon:'🍳', title:'安全屋廚房', flavor:'安全屋爐火最常飄出的味道',
    cat:'生活', titles:['乾爽主食派', '湯湯水水派'],
+   tdesc:['看煮最多次的那道料理：它不是湯類。', '看煮最多次的那道料理：它是湯類。'],
    make:function (c) {
      var p = pairs(c.detail); if (!p.length) return null;
      var t = sumOf(p), ti = SOUPS[p[0][0]] ? 1 : 0;
@@ -260,6 +264,7 @@ var TEAM = [
    }},
   {id:'battle_turns', icon:'⚔️', title:'速戰速決', flavor:'一場戰鬥平均打幾回合',
    cat:'戰鬥', titles:['慢慢磨派', '穩穩打派', '一刀解決派'],
+   tdesc:['看一場戰鬥平均打幾回合：現在超過 6 回合。', '看一場戰鬥平均打幾回合：現在超過 3 回合、最多 6 回合。', '看一場戰鬥平均打幾回合：現在最多 3 回合就解決。'],
    make:function (c) {
      var n = grab(c.detail, /(\d+)\s*場/), flee = grab(c.detail, /逃跑率\s*([\d.]+)/);
      flee = flee ? flee[0] : 0;
@@ -273,6 +278,7 @@ var TEAM = [
    }},
   {id:'horde_survival', icon:'🧟', title:'屍潮紀錄', flavor:'被屍潮追著跑，還活著回家的比例',
    cat:'戰鬥', titles:['屍潮躲貓貓派', '屍潮閃避派', '屍潮衝浪派'],
+   tdesc:['看遇到屍潮後活著回家的比例：現在不到五成。', '看遇到屍潮後活著回家的比例：現在五成以上、還不到八成。', '看遇到屍潮後活著回家的比例：現在八成以上。'],
    make:function (c) {
      var n = grab(c.detail, /屍潮\s*(\d+)\s*次，存活\s*(\d+)/), ti = pickUp(c.value, [50, 80]);
      return {stat:['活著回家：', fmt1(c.value), '%'], bar:c.value, tone:'green',
@@ -284,6 +290,7 @@ var TEAM = [
    }},
   {id:'cat_dispatch', icon:'🐱', title:'貓咪派遣中心', flavor:'哪隻貓最常被派出去打工',
    cat:'生活', titles:['QQ 派', 'Dora 派', 'Mina 派'],
+   tdesc:['看最常被派出去的是哪隻貓：現在是 QQ 最常出任務。', '看最常被派出去的是哪隻貓：現在是 Dora 最常出任務。', '看最常被派出去的是哪隻貓：現在是 Mina 最常出任務。'],
    make:function (c) {
      var p = pairs(c.detail); if (!p.length) return null;
      var r = grab(c.detail, /受驚率\s*([\d.]+)/), rate = r ? r[0] : null;
@@ -302,6 +309,7 @@ var TEAM = [
    }},
   {id:'city_reached', icon:'🗺️', title:'走到哪了', flavor:'倖存者們一路往南，走到哪了（沒人到過的地方不劇透）',
    cat:'在地', titles:['北部慢遊派', '中部漫遊派', '南部漫遊派'],
+   tdesc:['看走最遠的人到了整條路線的哪一段：現在還在前段（第 1–2 站）。', '看走最遠的人到了整條路線的哪一段：現在在中段（第 3–5 站）。', '看走最遠的人到了整條路線的哪一段：現在在後段（第 6–8 站）。'],
    make:function (c) {
      var p = pairs(c.detail), idx = CITIES.indexOf(String(c.value));
      // T-199：還沒走到的站不露縣名（跟里程碑同一條霧面規則）
@@ -323,6 +331,7 @@ var TEAM = [
    }},
   {id:'explore_halfway_home', icon:'🏠', title:'說好的探險呢', flavor:'出門探索，最後是怎麼回家的',
    cat:'探索', titles:['被扛回家派', '偶爾躺平派', '自己走回家派'],
+   tdesc:['看探索後受傷被扛回家的比例：現在超過三成。', '看探索後受傷被扛回家的比例：現在超過一成、最多三成。', '看探索後受傷被扛回家的比例：現在最多一成。'],
    make:function (c) {
      var p = pairs(c.detail); if (!p.length) return null;
      var t = grab(c.detail, /共\s*(\d+)\s*趟/), total = t ? t[0] : sumOf(p);
@@ -339,6 +348,7 @@ var TEAM = [
    }},
   {id:'rare_event_rate', icon:'✨', title:'稀有事件', flavor:'探索時撞見稀有事件的機率（名字保密，不爆雷）',
    cat:'探索', titles:['慢慢遇見派', '偶爾撞見派', '常常撞見派'],
+   tdesc:['看探索事件裡稀有事件佔多少：現在不到 5%。', '看探索事件裡稀有事件佔多少：現在 5% 以上、還不到 15%。', '看探索事件裡稀有事件佔多少：現在 15% 以上。'],
    make:function (c) {
      var n = grab(c.detail, /事件\s*(\d+)\s*次/), ti = pickUp(c.value, [5, 15]);
      return {stat:['稀有事件出現率：', fmt1(c.value), '%'], bar:c.value,
@@ -351,6 +361,7 @@ var TEAM = [
    }},
   {id:'shooting_accuracy', icon:'🎯', title:'射擊紀錄', flavor:'射擊小遊戲的命中率',
    cat:'戰鬥', titles:['火力覆蓋派', '邊打邊練派', '一槍一個派'],
+   tdesc:['看射擊的命中率：現在不到四成。', '看射擊的命中率：現在四成以上、還不到七成。', '看射擊的命中率：現在七成以上。'],
    make:function (c) {
      var n = grab(c.detail, /命中\s*(\d+)\s*／\s*射擊\s*(\d+)/), ti = pickUp(c.value, [40, 70]);
      return {stat:['命中率：', fmt1(c.value), '%'], bar:c.value,
@@ -362,6 +373,7 @@ var TEAM = [
    }},
   {id:'explore_depth', icon:'🔦', title:'家門口探險家', flavor:'平均一趟探索走多遠',
    cat:'探索', titles:['家門口晃晃派', '巷子裡探險派', '往外闖闖派'],
+   tdesc:['看一趟探索平均最遠走到幾格：現在不到 2 格。', '看一趟探索平均最遠走到幾格：現在 2 格以上、還不到 5 格。', '看一趟探索平均最遠走到幾格：現在 5 格以上。'],
    make:function (c) {
      var n = grab(c.detail, /(\d+)\s*趟/), ti = pickUp(c.value, [2, 5]);
      return {stat:['平均走 ', fmt1(c.value), ' 格就回家'],
@@ -373,6 +385,7 @@ var TEAM = [
    }},
   {id:'loot_achievement', icon:'🎒', title:'囤貨魂', flavor:'大家背包裡累積了多少物資',
    cat:'探索', titles:['輕裝上路派', '看到就撿派', '囤好囤滿派'],
+   tdesc:['看最常見的累積物資件數區間：起點還不到 10 件。', '看最常見的累積物資件數區間：起點在 10 件以上、還不到 100 件。', '看最常見的累積物資件數區間：起點已經到 100 件以上。'],
    make:function (c) {
      var p = pairs(c.detail); if (!p.length) return null;
      var ti = pickUp(lowOf(p[0][0]), [10, 100]);
@@ -385,6 +398,7 @@ var TEAM = [
    }},
   {id:'letters_unlocked', icon:'✉️', title:'撿到別人的信', flavor:'路上撿到、拆開來讀的陌生人書信',
    cat:'生活', titles:['慢慢讀信派', '撿信讀信派', '一封不漏派'],
+   tdesc:['看平均讀完的信佔能撿到的信多少：現在不到兩成。', '看平均讀完的信佔能撿到的信多少：現在兩成以上、還不到六成。', '看平均讀完的信佔能撿到的信多少：現在六成以上。'],
    make:function (c) {
      var t = grab(c.detail, /均值\s*([\d.]+)/), r = grab(c.detail, /(\d+)\s*次結算/);
      var total = t && t[0] > 0 ? t[0] : 18, ti = pickUp(pctOf(c.value, total), [20, 60]);
@@ -397,6 +411,7 @@ var TEAM = [
    }},
   {id:'choice_luck', icon:'🎲', title:'做選擇的時候', flavor:'探索遇到事件做選擇，最後有沒有撈到好處（事件名稱保密）',
    cat:'探索', titles:['隨緣選派', '直覺選派', '手氣很好派'],
+   tdesc:['看做選擇後有撈到好處的比例：現在不到三成。', '看做選擇後有撈到好處的比例：現在三成以上、還不到六成。', '看做選擇後有撈到好處的比例：現在六成以上。'],
    make:function (c) {
      var p = pairs(c.detail); if (!p.length) return null;
      var ti = pickUp(c.value, [30, 60]);
@@ -408,7 +423,8 @@ var TEAM = [
            '手氣很好，怎麼選都常有好東西。'][ti]};
    }},
   {id:'ammo_out', icon:'💥', title:'子彈都去哪了', flavor:'射擊小遊戲打到子彈用光、被殭屍貼身的比例',
-   cat:'戰鬥', titles:['子彈富翁派', '子彈去哪了派', '省子彈派'],
+   cat:'戰鬥', titles:['子彈常打光派', '子彈去哪了派', '省子彈派'],
+   tdesc:['看射擊打到子彈打光、被貼身的比例：現在超過三成。', '看射擊打到子彈打光、被貼身的比例：現在超過一成、最多三成。', '看射擊打到子彈打光、被貼身的比例：現在最多一成。'],
    make:function (c) {
      var p = pairs(c.detail); if (!p.length) return null;
      var ti = pickDown(c.value, [10, 30]);
@@ -421,6 +437,7 @@ var TEAM = [
    }},
   {id:'cat_collector', icon:'🐾', title:'貓咪入隊紀錄', flavor:'路上遇到的貓，被大家拐回安全屋幾種了',
    cat:'生活', titles:['單貓陪伴派', '雙貓熱鬧派', '三貓同居派'],
+   tdesc:['看已經有幾種貓被收編入隊：現在只有 1 種。', '看已經有幾種貓被收編入隊：現在有 2 種。', '看已經有幾種貓被收編入隊：現在 3 種都到齊了。'],
    make:function (c) {
      var p = pairs(c.detail); if (!p.length) return null;
      var kinds = p.length, ti = kinds >= 3 ? 2 : kinds === 2 ? 1 : 0;
@@ -436,6 +453,7 @@ var TEAM = [
 var CHAR = [
   {id:'pets_per_day', icon:'✋', title:'摸頭成癮症', flavor:function (ch) { return '一天平均摸' + ch.short + '幾次'; },
    cat:'生活', titles:['輕輕摸派', '天天摸派', '摸到飽派'],
+   tdesc:['看有紀錄的日子裡，一天平均摸頭幾次：現在不到 10 次。', '看有紀錄的日子裡，一天平均摸頭幾次：現在 10 次以上、還不到 30 次。', '看有紀錄的日子裡，一天平均摸頭幾次：現在 30 次以上。'],
    make:function (c, ch) {
      var n = grab(c.detail, /累計摸\s*(\d+)\s*次／\s*(\d+)\s*天/), ti = pickUp(c.value, [10, 30]);
      return {stat:['一天平均 ', fmt1(c.value), ' 次'],
@@ -447,6 +465,7 @@ var CHAR = [
    }},
   {id:'top_food', icon:'🍙', title:'投餵大隊', flavor:function (ch) { return '大家最常塞什麼給' + ch.short + '吃'; },
    cat:'生活', titles:['餵喝的派', '餵吃的派', '餵最愛派'],
+   tdesc:['看餵最多次的是什麼：現在餵最多的是喝的，而且不是他的最愛。', '看餵最多次的是什麼：現在餵最多的是吃的，但還不是他的最愛。', '看餵最多次的是什麼：現在餵最多次的，正好是他的最愛。'],
    make:function (c, ch) {
      var p = pairs(c.detail); if (!p.length) return null;
      var top = Number(p[0][0]), fav = ch.fav || [];
@@ -460,6 +479,7 @@ var CHAR = [
    }},
   {id:'ball_miss_rate', icon:'⚾', title:'接球紀錄', flavor:function (ch) { return '陪' + ch.short + '玩丟球，他漏接的比例'; },
    cat:'生活', titles:['漏接笑笑派', '接球練習派', '接球穩穩派'],
+   tdesc:['看陪他丟球時他漏接的比例：現在超過三成。', '看陪他丟球時他漏接的比例：現在超過一成、最多三成。', '看陪他丟球時他漏接的比例：現在最多一成。'],
    make:function (c, ch) {
      var n = grab(c.detail, /丟\s*(\d+)\s*球、接中\s*(\d+)、完美\s*(\d+)/), ti = pickDown(c.value, [10, 30]);
      return {stat:['漏接率：', fmt1(c.value), '%'], bar:c.value, tone:'red',
@@ -471,6 +491,7 @@ var CHAR = [
    }},
   {id:'diary_count', icon:'📔', title:'偷看日記', flavor:function (ch) { return ch.short + '自己寫的日記，平均每人看到幾篇'; },
    cat:'生活', titles:['日記慢慢翻派', '偷看日記派', '日記追更派'],
+   tdesc:['看平均看到他寫的日記幾篇：現在不到 1 篇。', '看平均看到他寫的日記幾篇：現在 1 篇以上、還不到 5 篇。', '看平均看到他寫的日記幾篇：現在 5 篇以上。'],
    make:function (c, ch) {
      var r = grab(c.detail, /(\d+)\s*次結算/), ti = pickUp(c.value, [1, 5]);
      return {stat:['平均 ', fmt1(c.value), ' 篇'],
@@ -481,6 +502,7 @@ var CHAR = [
    }},
   {id:'sleep_duration', icon:'😴', title:'睡眠紀錄', flavor:function (ch) { return '哄' + ch.short + '睡著後，通常多久才叫醒他'; },
    cat:'生活', titles:['短睡派', '作息規律派', '睡到自然醒派'],
+   tdesc:['看最常見的睡眠時長區間：起點還不到 7 小時。', '看最常見的睡眠時長區間：起點在 7 小時以上、還不到 10 小時。', '看最常見的睡眠時長區間：起點已經到 10 小時以上。'],
    make:function (c, ch) {
      var p = pairs(c.detail); if (!p.length) return null;
      var top = String(p[0][0]), low = sleepLow(top);
@@ -496,6 +518,7 @@ var CHAR = [
    }},
   {id:'rest_interrupted', icon:'🛏️', title:'讓他睡！', flavor:function (ch) { return ch.short + '躺下休息時被吵醒的比例'; },
    cat:'生活', titles:['叫醒服務派', '偶爾吵醒派', '安靜守護派'],
+   tdesc:['看他躺下休息後被吵醒的比例：現在超過兩成。', '看他躺下休息後被吵醒的比例：現在超過 5%、最多兩成。', '看他躺下休息後被吵醒的比例：現在最多 5%。'],
    make:function (c, ch) {
      var n = grab(c.detail, /開始休息\s*(\d+)\s*次、被打斷\s*(\d+)/), ti = pickDown(c.value, [5, 20]);
      return {stat:['被吵醒：', fmt1(c.value), '%'], bar:c.value, tone:'red',
@@ -507,6 +530,7 @@ var CHAR = [
    }},
   {id:'bedtime_hour', icon:'🌙', title:'就寢時間', flavor:function (ch) { return '大家都幾點讓' + ch.short + '去睡覺（半夜 12 點到凌晨 5 點算熬夜）'; },
    cat:'生活', titles:['早睡派', '偶爾熬夜派', '夜貓派'],
+   tdesc:['看半夜 12 點到凌晨 5 點前才讓他去睡的比例：現在不到一成。', '看半夜 12 點到凌晨 5 點前才讓他去睡的比例：現在一成以上、還不到三成。', '看半夜 12 點到凌晨 5 點前才讓他去睡的比例：現在三成以上。'],
    make:function (c, ch) {
      var p = pairs(c.detail); if (!p.length) return null;
      var ti = pickUp(c.value, [10, 30]);
@@ -542,6 +566,7 @@ function achievement(def, c, ch) {
   if (shown(c)) { try { info = def.make(c, ch); } catch (e) { info = null; } }
   var titled = !!(info && def.titles && info.ti !== undefined);
   body.appendChild(el('p', 'title', titled ? def.titles[info.ti] : def.title));
+  if (titled && def.tdesc && def.tdesc[info.ti]) body.appendChild(el('p', 'tdesc', def.tdesc[info.ti]));
   box.appendChild(el('span', 'badge', def.cat || '在地'));
   body.appendChild(el('p', 'flavor', flavor));
   if (!shown(c)) {
@@ -581,7 +606,7 @@ function achievement(def, c, ch) {
   return box;
 }
 
-// 八縣在地紀錄：county_<slug> 卡（產生端已判該縣走到的人 >=30 才 visible），
+// 八縣在地紀錄：county_<slug> 卡（產生端已判該縣走到的人 >=5 才 visible），
 // detail 是「標籤：值；標籤：值」段落，逐段列出；沒到的縣整卡不出現。
 var COUNTY_SLUGS = ['taoyuan', 'hsinchu', 'miaoli', 'taichung', 'changhua', 'yunlin', 'chiayi', 'tainan'];
 function countyCard(slug, c) {
@@ -618,7 +643,7 @@ function renderCounty() {
   });
   if (!shownCount) {
     list.appendChild(el('p', 'empty-note',
-      '資料累積中：每一縣走到的人夠多（30 人）之後，那一縣的在地紀錄就會出現在這裡。'));
+      '資料累積中：每一縣走到的人夠多（5 人）之後，那一縣的在地紀錄就會出現在這裡。'));
   }
 }
 // 在地成就達成率：achievement_rates 卡 value=全服人數（分母），
