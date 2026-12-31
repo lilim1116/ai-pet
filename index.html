@@ -3629,13 +3629,13 @@ function routeInfo(s){ const node = clamp(Math.floor(Number(s.countyNode) || 0),
   const next = DATA.routeNodes[node+1], gi = routeGateInfo(s);
   return { node, county: DATA.routeNodes[node].county, mileageM: s.mileageM,
     metersToNext: next ? Math.max(0, next.at_meters - s.mileageM) : 0,
-    nextCounty: next ? next.county : null, arrivedFinal: node >= 7,
+    nextCounty: next ? '？？？' : null, arrivedFinal: node >= 7, /* T-205 下一縣未抵達不露名 */
     gatePending: gi.gatePending, creditM: gi.creditM, progressPct: gi.progressPct,
     visitNode: gi.visitNode, routeMode: gi.routeMode, status: routeStatus(s) }; } // T-176
 function mapInfo(s){ const node = clamp(Math.floor(Number(s.countyNode) || 0), 0, 7);
   return { currentNode: node, countyNode: node, visitNode: (s.visitNode == null ? -1 : s.visitNode),
     mileageM: s.mileageM, routeMode: routeModeOf(s), status: routeStatus(s), // T-176
-    nodes: DATA.routeNodes.map((n,i)=>({ index:i, county:n.county, atMeters:n.at_meters,
+    nodes: DATA.routeNodes.map((n,i)=>({ index:i, county:i <= node ? n.county : '？？？', atMeters:n.at_meters, /* T-205 未抵達不露名 */
       localFood:n.local_food, recipeId:n.recipe_id, reached: i <= node,
       current: i === node, visiting: i === s.visitNode,
       reason: i <= node ? '' : '未抵達' })) }; }
