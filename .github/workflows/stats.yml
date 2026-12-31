@@ -15,4 +15,14 @@ jobs:
         env: {GA4_SA_KEY_JSON: "${{ secrets.GA4_SA_KEY_JSON }}"}
       - run: |
           git config user.name stats-bot; git config user.email stats-bot@users.noreply.github.com
-          git add stats.json && git diff --cached --quiet || git commit -m "stats.json 每日更新" && git push
+          git add stats.json
+          if git diff --cached --quiet; then echo "stats.json 無變化，略過 commit/push"; exit 0; fi
+          git commit -m "stats.json 每日更新"
+          # T-208：排程常延遲數小時，產生期間 main 可能已有新 commit，push 被拒時
+          # 先 rebase 到最新 main 再重推（stats.json 衝突以本次產生為準），最多試 3 次。
+          for i in 1 2 3; do
+            if git push; then exit 0; fi
+            echo "push 被拒（第 $i 次），rebase 到最新 main 後重試"
+            git pull --rebase -X theirs origin main || { git rebase --abort; exit 1; }
+          done
+          git push
