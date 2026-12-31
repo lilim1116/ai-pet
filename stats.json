@@ -1,148 +1,148 @@
 {
   "meta": {
-    "generated_at": "2026-12-31T05:18:27.967414+00:00",
+    "generated_at": "2026-12-31T23:05:50.966342+00:00",
     "period": "開服以來累計"
   },
   "cards": [
     {
       "id": "steps_distribution",
       "visible": true,
-      "value": "0",
-      "unit": "步區間",
-      "detail": "0：433、1_999：342、1000_1999：120、2000_2999：95"
+      "value": 6100,
+      "unit": "步",
+      "detail": "0：27、1_999：28、1000_1999：6、2000_2999：9、3000_3999：3、4000_4999：6、5000_5999：3、6000_6999：7、7000_7999：4、8000_8999：3、9000_9999：2、10000_10999：5、11000_11999：5、12000_12999：4、13000_13999：1、14000_14999：2、15000_plus：7；平均步數（有走路的天）：約 6100 步；0步的天佔 22.1%（27/122 天）"
     },
     {
       "id": "top_recipes",
       "visible": true,
       "value": "6",
       "unit": "",
-      "detail": "料理 Top 3：6：84、3：48、4：48"
+      "detail": "料理 Top 3：6：84、3：51、4：49"
     },
     {
       "id": "pets_per_day",
       "visible": true,
-      "value": 61.1,
+      "value": 59.5,
       "unit": "次/天",
-      "detail": "累計摸 1161 次／19 天有紀錄"
+      "detail": "累計摸 1189 次／20 天有紀錄"
     },
     {
       "id": "battle_turns",
       "visible": true,
       "value": 3.0,
       "unit": "回合",
-      "detail": "3970 場戰鬥，逃跑率 29.3%"
+      "detail": "4251 場戰鬥，逃跑率 29.3%"
     },
     {
       "id": "horde_survival",
       "visible": true,
       "value": 93.9,
       "unit": "%",
-      "detail": "屍潮 98 次，存活 92 次"
+      "detail": "屍潮 99 次，存活 93 次"
     },
     {
       "id": "top_food",
       "visible": true,
       "value": "9",
       "unit": "",
-      "detail": "餵食 Top 3：9：94、8：66、3：63"
+      "detail": "餵食 Top 3：9：96、3：68、8：67"
     },
     {
       "id": "cat_dispatch",
       "visible": true,
       "value": "qq",
       "unit": "",
-      "detail": "派遣 Top 3：qq：210、dora：157、mina：120；受驚率 31.5%"
+      "detail": "派遣 Top 3：qq：216、dora：163、mina：124；受驚率 31.6%"
     },
     {
       "id": "city_reached",
       "visible": true,
       "value": "雲林",
       "unit": "",
-      "detail": "桃園：13、新竹：7、苗栗：2、台中：2、彰化：2、雲林：1"
+      "detail": "桃園：14、新竹：7、苗栗：3、台中：2、彰化：2、雲林：1"
     },
     {
       "id": "ball_miss_rate",
       "visible": true,
       "value": 1.5,
       "unit": "%",
-      "detail": "丟 1584 球、接中 1560、完美 1389（角色：少波）"
+      "detail": "丟 1632 球、接中 1608、完美 1428（角色：少波）"
     },
     {
       "id": "explore_halfway_home",
       "visible": true,
       "value": "player",
       "unit": "",
-      "detail": "回家原因分布：player：758、injury：5（共 763 趟）"
+      "detail": "回家原因分布：player：797、injury：5（共 802 趟）"
     },
     {
       "id": "rare_event_rate",
       "visible": true,
-      "value": 18.8,
+      "value": 18.6,
       "unit": "%",
-      "detail": "事件 883 次，稀有 166 次"
+      "detail": "事件 898 次，稀有 167 次"
     },
     {
       "id": "shooting_accuracy",
       "visible": true,
       "value": 76.4,
       "unit": "%",
-      "detail": "命中 32525／射擊 42584"
+      "detail": "命中 32833／射擊 43000"
     },
     {
       "id": "explore_depth",
       "visible": true,
-      "value": 9.6,
+      "value": 9.9,
       "unit": "格",
-      "detail": "763 趟探索，平均移動 9.5 步"
+      "detail": "802 趟探索，平均移動 9.8 步"
     },
     {
       "id": "loot_achievement",
       "visible": true,
       "value": "1000_plus",
       "unit": "件區間",
-      "detail": "累計件數分布：1000_plus：30、300_999：28、100_299：26、50_99：10"
+      "detail": "累計件數分布：1000_plus：34、300_999：30、100_299：26、50_99：10"
     },
     {
       "id": "letters_unlocked",
       "visible": true,
-      "value": 13.6,
+      "value": 14.0,
       "unit": "封",
-      "detail": "平均解鎖（115 次結算回報，總封數回報均值 50.9）"
+      "detail": "平均解鎖（122 次結算回報，總封數回報均值 51.3）"
     },
     {
       "id": "diary_count",
       "visible": true,
-      "value": 6.2,
+      "value": 6.6,
       "unit": "篇",
-      "detail": "平均篇數（115 次結算回報，角色：少波）"
+      "detail": "平均篇數（122 次結算回報，角色：少波）"
     },
     {
       "id": "sleep_duration",
       "visible": true,
       "value": "12h_plus",
       "unit": "",
-      "detail": "睡眠時長分布：12h_plus：34、8_9h：28、7_8h：18、10_11h：17"
+      "detail": "睡眠時長分布：12h_plus：37、8_9h：28、7_8h：18、10_11h：17"
     },
     {
       "id": "rest_interrupted",
       "visible": true,
-      "value": 3.5,
+      "value": 3.4,
       "unit": "%",
-      "detail": "開始休息 1211 次、被打斷 42 次、完成 499 次"
+      "detail": "開始休息 1260 次、被打斷 43 次、完成 547 次"
     },
     {
       "id": "choice_luck",
       "visible": true,
-      "value": 31.5,
+      "value": 31.4,
       "unit": "%",
-      "detail": "success：277、neutral：601、fail：1；共 879 次選擇"
+      "detail": "success：281、neutral：612、fail：1；共 894 次選擇"
     },
     {
       "id": "ammo_out",
       "visible": true,
       "value": 0.1,
       "unit": "%",
-      "detail": "win：2084、out_of_ammo：2、retreat：0；共 2086 場"
+      "detail": "win：2098、out_of_ammo：2、retreat：0；共 2100 場"
     },
     {
       "id": "cat_collector",
@@ -154,21 +154,21 @@
     {
       "id": "bedtime_hour",
       "visible": true,
-      "value": 46.1,
+      "value": 47.5,
       "unit": "%",
-      "detail": "23：59、0：26、1：16、2：5、3：4；共 115 次"
+      "detail": "23：61、0：29、1：16、2：6、3：5；共 122 次"
     },
     {
       "id": "county_taoyuan",
       "visible": true,
-      "value": 15.9,
+      "value": 16.3,
       "unit": "%",
-      "detail": "走到桃園：13 人；蓋到 Lv6：5 人；最常收的打卡點：桃園的安全屋（5 人）；重擊型屍王被打倒：5 次；巨體型屍王被打倒：5 次；豆干滷味煮了：84 次"
+      "detail": "走到桃園：14 人；蓋到 Lv6：5 人；最常收的打卡點：桃園的安全屋（5 人）；重擊型屍王被打倒：5 次；巨體型屍王被打倒：5 次；豆干滷味煮了：84 次"
     },
     {
       "id": "county_hsinchu",
       "visible": true,
-      "value": 8.5,
+      "value": 8.1,
       "unit": "%",
       "detail": "走到新竹：7 人；蓋到 Lv6：2 人；最常收的打卡點：東門城（迎曦門）（3 人）；重擊型屍王被打倒：4 次；巨體型屍王被打倒：3 次；米粉大餐煮了：8 次"
     },
@@ -217,23 +217,23 @@
     {
       "id": "achievement_rates",
       "visible": true,
-      "value": 82,
+      "value": 86,
       "unit": "人",
-      "detail": "taoyuan_home：5、taoyuan_postcards：4、taoyuan_heavy：5、taoyuan_giant：5、taoyuan_taste：6、hsinchu_home：2、hsinchu_heavy：4、hsinchu_giant：3、hsinchu_taste：3、miaoli_home：2、miaoli_postcards：2、miaoli_heavy：2、miaoli_giant：2、miaoli_taste：1、taichung_home：2、taichung_postcards：2、taichung_heavy：2、taichung_giant：2、taichung_taste：1、changhua_home：2、changhua_postcards：1、changhua_heavy：1、changhua_giant：2、changhua_taste：2、yunlin_taste：1、three_cats：6"
+      "detail": "taoyuan_home：5、taoyuan_postcards：4、taoyuan_heavy：5、taoyuan_giant：5、taoyuan_taste：6、hsinchu_home：2、hsinchu_postcards：1、hsinchu_heavy：4、hsinchu_giant：3、hsinchu_taste：3、miaoli_home：2、miaoli_postcards：2、miaoli_heavy：2、miaoli_giant：2、miaoli_taste：1、taichung_home：2、taichung_postcards：2、taichung_heavy：2、taichung_giant：2、taichung_taste：1、changhua_home：2、changhua_postcards：2、changhua_heavy：1、changhua_giant：2、changhua_taste：2、yunlin_home：1、yunlin_postcards：1、yunlin_heavy：1、yunlin_giant：1、yunlin_taste：1、three_cats：6"
     },
     {
       "id": "daily_rhythm",
       "visible": true,
       "value": 19,
       "unit": "點",
-      "detail": "explore_end：0=24,1=4,2=0,3=0,4=0,5=1,6=0,7=18,8=28,9=43,10=39,11=23,12=46,13=23,14=47,15=48,16=35,17=20,18=62,19=86,20=66,21=47,22=43,23=60；battle_end：0=139,1=6,2=1,3=0,4=0,5=1,6=0,7=85,8=196,9=186,10=139,11=189,12=238,13=189,14=278,15=197,16=202,17=169,18=442,19=345,20=186,21=110,22=267,23=405；pet_feed：0=28,1=8,2=2,3=1,4=3,5=0,6=0,7=3,8=8,9=19,10=28,11=16,12=25,13=22,14=16,15=18,16=17,17=29,18=55,19=31,20=21,21=22,22=45,23=46；sleep_start：0=26,1=16,2=5,3=4,4=2,5=1,6=1,7=0,8=0,9=0,10=0,11=0,12=0,13=1,14=0,15=0,16=0,17=0,18=0,19=0,20=0,21=0,22=0,23=59"
+      "detail": "explore_end：0=27,1=5,2=0,3=0,4=0,5=1,6=0,7=18,8=28,9=45,10=40,11=25,12=46,13=25,14=54,15=51,16=44,17=21,18=64,19=86,20=66,21=52,22=43,23=61；battle_end：0=151,1=12,2=1,3=0,4=0,5=1,6=0,7=85,8=196,9=191,10=157,11=206,12=238,13=194,14=323,15=202,16=263,17=174,18=457,19=345,20=186,21=191,22=267,23=411；pet_feed：0=28,1=8,2=2,3=1,4=3,5=0,6=0,7=3,8=8,9=19,10=28,11=16,12=25,13=22,14=20,15=18,16=17,17=29,18=58,19=31,20=21,21=27,22=45,23=49；sleep_start：0=29,1=16,2=6,3=5,4=2,5=1,6=1,7=0,8=0,9=0,10=0,11=0,12=0,13=1,14=0,15=0,16=0,17=0,18=0,19=0,20=0,21=0,22=0,23=61"
     },
     {
       "id": "yesterday_report",
       "visible": true,
-      "value": 9,
+      "value": 14,
       "unit": "人",
-      "detail": "users：9、moves：783、kills：596、loot：261、pets：47"
+      "detail": "users：14、moves：865、kills：580、loot：339、pets：29"
     }
   ]
 }
