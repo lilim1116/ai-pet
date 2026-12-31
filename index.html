@@ -8589,7 +8589,8 @@ class StepDetector{
 // seenNew 只存「看過哪些」。狀態型（安全屋可整修/車色可兌換/有料理可煮）
 // T-135重開：看過寫 seenNew.ready（cook:<食譜>/house:<縣>:<目標Lv>/car:<色>，
 // 只認材料齊、忽略探索/休息暫態）即消徽章/NEW；材料變不夠時清除該已看，
-// 下次材料再齊重新提醒。舊存檔無 seenNew＝首次基準：現有全部視為
+// 下次材料再齊重新提醒（T-206 例外：house:<縣>:<目標Lv> 每縣每目標看過
+// 永久保留，離縣／材料增減不復活，再亮只等新目標 Lv 解鎖）。舊存檔無 seenNew＝首次基準：現有全部視為
 // 已看（不誤報整包新），只保留既有未讀書信、打卡 unseen 的最新一天、
 // 狀態型與派遣報告。雲端還原帶 seenNew 時照已看集合走，不復活。
 function defaultSeenNew(){ return { v:1, bag:{}, checkin:{}, ruoshui:{},
@@ -8716,9 +8717,12 @@ function readyStateKeys(s){ // T-135重開 材料齊的狀態型機會（忽略�
     if (!c.owned && c.cost && c.cost.every(e => e.have >= e.count))
       keys.push('car:' + c.index); });
   return keys; }
-function pruneReadySeen(s){ // 材料不夠＝機會結束，清除已看，下次再齊重新提醒
+function pruneReadySeen(s){ // 材料不夠＝機會結束，清除已看，下次再齊重新提醒；
+  // T-206 例外：house:<縣>:<目標Lv> 已看永久保留（readyStateKeys 只含目前縣，
+  // 離縣即被誤刪、重進再亮）；同縣同目標看過即消，再亮只等新目標 Lv 解鎖。
   const seen = ensureSeenNew(s), keys = readyStateKeys(s), set = new Set(keys);
-  Object.keys(seen.ready).forEach(k => { if (!set.has(k)) delete seen.ready[k]; });
+  Object.keys(seen.ready).forEach(k => {
+    if (!set.has(k) && k.indexOf('house:') !== 0) delete seen.ready[k]; });
   return keys; }
 function isReadyNew(s, key){ return !ensureSeenNew(s).ready[key]; }
 function markReadySeen(s, keys){
