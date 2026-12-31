@@ -271,6 +271,8 @@ textarea{width:100%;height:76px;border-radius:10px;border:1.5px solid #b8a67f;ba
 .checkin-card{background:#fffaf0;border:2px solid #2b2118;border-radius:10px;padding:8px;text-align:left;font:inherit;color:inherit;width:100%}
 .checkin-photo{position:relative;aspect-ratio:3/4;background:#e8dcc0;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#8a7a5a;font-size:14px}
 .checkin-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.checkin-photo.square{aspect-ratio:1/1} /* T-210 節日明信片正方形框 */
+.checkin-photo.square img{object-fit:contain;background:#fffaf0} /* 整張放、不裁圖 */
 .checkin-card.locked{opacity:.55}
 .checkin-stamp{display:inline-block;border:2px solid #b3540a;color:#b3540a;border-radius:6px;padding:1px 6px;font-size:12.5px;font-weight:700;transform:rotate(-3deg)}
 .checkin-back{display:none;font-size:15px;line-height:1.65;padding:6px 2px}
@@ -1102,6 +1104,11 @@ const ITEM_DEFS = {}; DATA.items.forEach(d => { ITEM_DEFS[d.id] = d; });
  { id:207, name:'頭燈', cat:'kTool', power:0, aux:5, flags:0,
    ready_food:false, county:-1, rarity:'kUltraRare' },
 ].forEach(d => { if (!ITEM_DEFS[d.id]){ DATA.items.push(d); ITEM_DEFS[d.id] = d; } });
+// T-210 2027 跨年禮包（少波）：新類別 kFestival，不能吃/分解/丟、不算攜帶量，
+// 不進掉落池，只由 maybeGrantFestival2027 在時窗內發放一次。
+if (!ITEM_DEFS[208]){ const d={ id:208, name:'2027 跨年禮包(少波)', cat:'kFestival',
+  power:0, aux:0, flags:0, ready_food:false, county:-1, rarity:'kUltraRare' };
+  DATA.items.push(d); ITEM_DEFS[208]=d; }
 // T-084 屍王晶核：每縣一顆（195-202），只能用在該縣安全屋 Lv6；不進掉落池，boss 首殺掉落。
 DATA.routeNodes.forEach((n,i)=>{ const id=195+i;
   if(!ITEM_DEFS[id]){ const d={ id, name:'屍王晶核（'+n.county+'）', cat:'kMaterial',
@@ -1115,7 +1122,7 @@ DATA.items.forEach(d => { const lc = DATA.routeNodes.find(n => n.local_food === 
   if (!d.rarity) d.rarity = 'kCommon'; });
 const CAT_NAME = { kFood:'food', kCatFood:'catfood', kMaterial:'material',
   kMedical:'medical', kAmmo:'ammo', kEquipment:'equipment', kDecor:'decor', kCatToy:'cattoy',
-  kGear:'gear', kMedicine:'medical', kTool:'tool', kToy:'toy' }; // T-102 補齊分類；T-109 kMedicine 與 kMedical 同屬醫療（背包/戰鬥/選藥同一路徑）
+  kGear:'gear', kMedicine:'medical', kTool:'tool', kToy:'toy', kFestival:'festival' }; // T-102/T-210 補齊分類；T-109 kMedicine 與 kMedical 同屬醫療（背包/戰鬥/選藥同一路徑）
 const ITEMS = {}; // 舊 UI 相容格式 id -> [名稱, 分類, 飽食power, 體力aux]
 DATA.items.forEach(d => { ITEMS[d.id] = [d.name, CAT_NAME[d.cat] || d.cat, d.power, d.aux]; });
 const ROUTE = DATA.routeNodes.map(n => [n.county, n.at_meters, n.local_food]);
@@ -2782,6 +2789,7 @@ function newState(now){
       countyLevel:[1,1,1,1,1,1,1,1], bestLevel:1, achievements:[false,false,false,false,false,false,false,false] }, // T-082 每縣Lv1-6重置；level/bestLevel=曾修最高（加成）
     checkin:{ masks:[0,0,0,0,0,0,0,0], days:[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]],
       unseen:false, tainanBaseM:null, pendingNotice:'', pendingCount:0, pendingBackfill:false }, // T-082 打卡照
+    festival2027:{ granted:false, opened:false }, // T-210 跨年禮包發放/開啟記號（雲端同步擋重複）
     recipesUnlocked: DATA.recipes.filter(r=>r.unlock_node<0).map(r=>r.id),
     lastRecipeUnlocked:0, recipeRollDay:0, recipeRollCount:0,
     weather:{ type:0, tempBand:3, real:false, typhoonSeen:false, lastTyphoonDay:0, syncedAt:0 },
@@ -4267,6 +4275,7 @@ function chargeHordeSteps(s, steps){ if (steps <= 0) return;
 // ---------- 互動 ----------
 function feed(s, itemId){ return useItem(s, itemId); }
 function useItem(s, itemId){ // UseItem：在家使用食物/醫療（戰鬥中走 battleUseItem）
+  if (itemId === 208) return openFestival2027(s); // T-210 禮包打開不受休息/探索限制
   const rb = restBlock(s); if (rb) return rb;
   const d = ITEM_DEFS[itemId];
   if (!d) return { ok:false, reason:'沒有這個物品' };
@@ -4655,7 +4664,51 @@ function checkinView(s){
         hint:k < 4 ? (county < 7 ? '路程 ' + ((k + 1) * 20) + '%' : '抵達後 ' + ((k + 1) * 5) + ' 公里')
           : '安全屋 Lv6' }; }) }));
   const gotCount = counties.reduce((a, x) => a + x.cards.filter(y => y.got).length, 0);
-  return { counties, gotCount, total:counties.reduce((a, x) => a + x.cards.length, 0), unseen:c.unseen }; }
+  return { counties, gotCount, total:counties.reduce((a, x) => a + x.cards.length, 0), unseen:c.unseen,
+    festival:festival2027View(s) }; } // T-210 節日分區（不計入縣市打卡張數）
+
+// ---------- T-210 2027 跨年禮包（少波）----------
+// 發送時窗（絕對時間，不看手機時區）：台北 2027/1/1 00:01 起、1/3 00:00 前
+// 打開遊戲的存檔各發 1 個；存檔記號擋重複（雲端同步換裝置也不重複）。
+// 1/3 00:00 後才第一次登入不發；已拿到的不過期。程式提前推、時間到自己生效。
+const FESTIVAL_2027_ITEM_ID = 208;
+const FESTIVAL_2027_START_MS = Date.UTC(2026, 11, 31, 16, 1, 0); // 台北 2027/1/1 00:01
+const FESTIVAL_2027_END_MS = Date.UTC(2027, 0, 2, 16, 0, 0);     // 台北 2027/1/3 00:00
+const FESTIVAL_2027_POSTCARD = { asset:'assets/ny2027_shaobo_postcard.jpg',
+  place:'2027 跨年',
+  text:'城市很久沒這麼亮了。煙火炸開的時候，我一轉頭剛好看到你。幸好有你陪我。新的一年，我們一樣一起走。' };
+function ensureFestival2027(s){
+  if (!isPlainObj(s.festival2027)) s.festival2027 = { granted:false, opened:false };
+  s.festival2027.granted = !!s.festival2027.granted;
+  s.festival2027.opened = !!s.festival2027.opened;
+  if (s.festival2027.opened || bagCount(s, FESTIVAL_2027_ITEM_ID) > 0)
+    s.festival2027.granted = true; // 已持有/已打開即視為已發放，擋重複
+  return s.festival2027; }
+function maybeGrantFestival2027(s, nowMs){
+  const f = ensureFestival2027(s);
+  if (f.granted || f.opened) return { granted:false };
+  const now = Number(nowMs);
+  if (!isFinite(now) || now < FESTIVAL_2027_START_MS || now >= FESTIVAL_2027_END_MS)
+    return { granted:false };
+  bagAdd(s, FESTIVAL_2027_ITEM_ID, 1); // 只入背包、不記 carried（不算探索攜帶量、戰敗不掉）
+  f.granted = true;
+  return { granted:true,
+    msg:'少波把「2027 跨年禮包(少波)」放進背包了，去背包打開看看。' }; }
+function openFestival2027(s){
+  const f = ensureFestival2027(s);
+  if (f.opened) return { ok:false, reason:'禮包已經打開了，明信片收在打卡頁「節日」' };
+  if (bagCount(s, FESTIVAL_2027_ITEM_ID) <= 0) return { ok:false, reason:'背包裡沒有禮包' };
+  bagRemove(s, FESTIVAL_2027_ITEM_ID, 1);
+  f.opened = true; f.granted = true;
+  syncCheckinUnseen(s); // 打卡頁節日格亮 NEW（翻開才消）
+  return { ok:true, msg:'打開了「2027 跨年禮包(少波)」，明信片收進打卡頁「節日」了。',
+    postcard:FESTIVAL_2027_POSTCARD }; }
+function festival2027View(s){
+  const f = ensureFestival2027(s);
+  return { granted:f.granted, opened:f.opened,
+    hasGift:bagCount(s, FESTIVAL_2027_ITEM_ID) > 0,
+    asset:FESTIVAL_2027_POSTCARD.asset, place:FESTIVAL_2027_POSTCARD.place,
+    text:FESTIVAL_2027_POSTCARD.text }; }
 
 // ---------- T-082 若水的消息（現算，不另存；未找到不洩標題）----------
 const RUOSHUI_CLUE_SENTENCE = {
@@ -4864,7 +4917,8 @@ function itemDescText(itemId){ const d = ITEM_DEFS[itemId]; if (!d) return '';
   return { kCatFood:'餵貓用', kCatToy:'陪貓玩用', kMedical:'處理傷口用',
     kMedicine:'處理傷口用', kMaterial:'修繕與製作材料', kAmmo:'射擊用',
     kEquipment:'防身與穿戴用品', kGear:'路上穿戴用品', kDecor:'放安全屋裝飾',
-    kTool:'路上用得上的工具', kToy:'留著看的紀念小物' }[d.cat] || '路上撿到的東西'; }
+    kTool:'路上用得上的工具', kToy:'留著看的紀念小物',
+    kFestival:'少波準備的跨年禮包，打開看看' }[d.cat] || '路上撿到的東西'; }
 function recipeStaminaGain(recipeId){ // 扎實料理小量回體力（T-147 +6->+8），不取代休息
   return [1,5,10,12].includes(recipeId) ? 8 : 0; }
 function recipeEffectText(recipeId){ const r = RECIPES[recipeId]; if (!r) return '';
@@ -4891,7 +4945,8 @@ function bagList(s){
     else if (d.cat === 'kGear'){ usable = false; reason = '穿戴用品，去裝備頁穿上'; }
     else if (d.cat === 'kTool'){ usable = false; reason = '工具，去裝備頁帶上'; }
     else if (d.cat === 'kToy'){ usable = false; reason = '紀念小物，留著看'; }
-    if (usable && isResting(s)){ usable = false; reason = '休息中'; }
+    else if (d.cat === 'kFestival'){ usable = true; reason = ''; } // T-210 禮包可打開
+    if (usable && isResting(s) && !(d && d.cat === 'kFestival')){ usable = false; reason = '休息中'; }
     return { id:+id, name:d ? d.name : '物品'+id, cat:d ? (CAT_NAME[d.cat] || 'other') : '?',
       count:s.bag[id], power:d ? d.power : 0, aux:d ? d.aux : 0,
       county:(d && d.county != null ? d.county : -1),
@@ -8585,7 +8640,7 @@ function sanitizeSeenNew(raw, s){
   const dict = (kind, pat) => { const src = isPlainObj(raw[kind]) ? raw[kind] : {};
     for (const k of Object.keys(src))
       if (!DANGEROUS_KEYS[k] && pat.test(k) && src[k]) seen[kind][k] = 1; };
-  dict('bag', /^\d{1,6}$/); dict('checkin', /^[0-7]:[1-5]$/);
+  dict('bag', /^\d{1,6}$/); dict('checkin', /^([0-7]:[1-5]|festival:ny2027)$/); // T-210
   dict('ruoshui', /^[A-Za-z0-9:_-]{1,40}$/);
   dict('carDeco', /^[0-6]$/); dict('carColor', /^[0-4]$/);
   dict('quests', /^\d{1,6}:[0-7]$/); dict('market', /^\d{1,4}$/);
@@ -8633,6 +8688,8 @@ function checkinNewKeys(s){
     for (let k = 0; k < 5; k++)
       if (((c.masks[county] >> k) & 1) && !seen.checkin[county + ':' + (k + 1)])
         out.push(county + ':' + (k + 1));
+  if (ensureFestival2027(s).opened && !seen.checkin['festival:ny2027'])
+    out.push('festival:ny2027'); // T-210 節日明信片未翻開亮 NEW
   return out; }
 function syncCheckinUnseen(s){ // 舊 unseen 旗標與已看集合同步（相容既有讀取點）
   ensureCheckinState(s).unseen = checkinNewKeys(s).length > 0;
@@ -8738,7 +8795,8 @@ const PetEngine = {
   addAffection, affectionStage, moodGainPct, noteConversation,
   feed, useItem, pet, play, interactBlock, /* T-183 */ rest, restLeftMin, REST_MINUTES, REST_HP_DAILY_CAP, restDoneText, isResting,
   cleanHouse, dirtyLevel, wakeMoodFor, satietyNote, moodNote, cleanNote, // T-148
-  placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice, ruoshuiView, ruoshuiDueEvent, countyMainlineClueGot, ruoshuiLettersMissing, grantDepartureRuoshuiLetters, ruoshuiLetterRelay, grantNextLetter, // T-189
+  placeDecor, removeDecor, houseInfo, upgradeHouse, repairHouse, renovateHouse, houseRepairInfo, houseRenovateInfo, countyStageOf, countyStageStored, countyLevelOf, houseBestLevel, houseCapOf, houseLightOf, nextHouseUnlockCounty, COUNTY_HOUSE_CAP, HOUSE_LIGHT_LEVELS, COUNTY_REPAIR_COSTS, HOUSE_RENOVATE_COSTS, COUNTY_LOCAL_MATERIAL, COUNTY_SOUVENIR, CHECKIN_DEFS, checkinView, syncCheckins, takeCheckinNotice, markCheckinsSeen, takeCrystalRecallNotice,
+  FESTIVAL_2027_ITEM_ID, maybeGrantFestival2027, openFestival2027, festival2027View, // T-210 ruoshuiView, ruoshuiDueEvent, countyMainlineClueGot, ruoshuiLettersMissing, grantDepartureRuoshuiLetters, ruoshuiLetterRelay, grantNextLetter, // T-189
   MAIL_POSTCARD_COUNTIES, ensureCountyStats, ensureMailState, mailPostcardView, mailPostcardPayload, setMailConsent, markMailPostcard, noteMailPostcardAttempt, bagList, itemUseHint, houseUpgradeReady, carColorReady, cookReady,
   weaponAtk, armorDef, armorPct, mitigate, DIFFICULTY, COUNTY_FLOOR,
   EQUIP_SLOTS, EQUIP_DEFS, ensureEquipment, equippedId, isEquipped, equipItem, unequipSlot, equipmentView, equipStepDiscount, // T-161
@@ -9081,7 +9139,7 @@ const STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart','healthImport',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment','stepCarry','achDates']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位；T-163 跨日保留步數；T-187 里程碑日期
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment','stepCarry','achDates','festival2027']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位；T-163 跨日保留步數；T-187 里程碑日期；T-210 禮包記號
 const DANGEROUS_KEYS = { '__proto__':1, 'constructor':1, 'prototype':1 };
 // 解析前先掃括號深度（跳過字串內容）：超深直接拒，不讓 JSON.parse 爆堆疊。
 function jsonDepthOk(text, maxDepth){
@@ -9858,7 +9916,7 @@ const CLOUD_STATE_FIELDS = [
   'bedtimeEventId','sleepStartedAt','wakeAt','capResetDateKey','capResetBySettlement',
   'decayFrac','stepRemainder','companionRecAcc','minuteAcc','sleepHungerStart',
   'shooting','restJustDone','restHpToday','restLastHpGain','restLastStaminaGain',
-  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment','stepCarry','achDates']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位；T-163 跨日保留步數；T-187 里程碑日期
+  'diaries','dayLog','lifeStats','baseSeed','checkin','seenNew','countyStats','mailPostcard','mailConsent','equipment','stepCarry','achDates','festival2027']; // T-135 已看集合入存檔/雲端；T-161 裝備槽位；T-163 跨日保留步數；T-187 里程碑日期；T-210 禮包記號上雲擋重複
 const MAX_SANITIZE_DEPTH = 32;
 // 2026-12-19 雲端同步修正：Firestore 不收「陣列裡的陣列」（如 checkin.days 8×5），
 // 整份存檔會被拒。上雲時把「陣列裡的陣列」改存成 {"0":…,"1":…,_arr:長度} 的表，
@@ -10790,7 +10848,7 @@ const BANDS=[['騎樓與站牌帶','騎樓下很安靜，只有風吹動招牌�
  ['超商與市場帶','超商的招牌還亮著一半，市場攤位倒了一排。'],
  ['夜市巷弄帶','夜市巷子裡堆著翻倒的攤車，油煙味早就散了。'],
  ['捷運地下街帶','地下街的燈管一閃一閃，腳步聲傳得很遠。']];
-const CAT_LABEL={food:'食物',catfood:'貓食',material:'材料',medical:'醫療',ammo:'彈藥',equipment:'裝備',decor:'裝飾',cattoy:'貓玩具',gear:'用品',medicine:'醫療用品',tool:'工具',toy:'紀念小物',other:'其他'}; // T-102
+const CAT_LABEL={food:'食物',catfood:'貓食',material:'材料',medical:'醫療',ammo:'彈藥',equipment:'裝備',decor:'裝飾',cattoy:'貓玩具',gear:'用品',medicine:'醫療用品',tool:'工具',toy:'紀念小物',festival:'節日',other:'其他'}; // T-102/T-210
 let started=false, curView='home', curSpot=-1, advancing=false, panelKind='', bagFilter='all', codexTab='items';
 let weatherSource='模擬天氣', weatherBusy=false;
 const prefs={sound:true,vibrate:true,companionCat:true,companionCatChosen:false,analytics:true}; // 天氣無開關：預設直串真實天氣
@@ -11734,6 +11792,8 @@ function renderNow(){
     const node=s.nodeArrivalPending; startDriveView(node,true);
     if(s.houseUnlockPending===node){ s.houseUnlockPending=-1; setTimeout(()=>toast('安全屋上限解鎖：可以升到 Lv'+Math.min(6,s.house.level+1)+' 了'),600); } } /* T-067 解鎖提示 */
   maybeRouteGatePrompt(resting); // T-058 軟門檻提示（主畫面清醒才出）
+  if(started){ const fg=E.maybeGrantFestival2027(s,Date.now()); // T-210 時窗內發放一次
+    if(fg.granted){ save(); toast(fg.msg); } }
   { // T-082 打卡提示排隊：事件/面板/路程提示先出，不疊在一起
     const notice=s.checkin&&s.checkin.pendingNotice;
     const gateCard=$('route-gate-card');
@@ -12338,7 +12398,7 @@ function equipPanel(){ // T-161 裝備頁：看得出裝了什麼、效果多少
 function bagPanel(){
   const ownedCats=new Set(E.bagList(s).map(i=>i.cat));
   const cats=[['all','全部'],['food','食物'],['catfood','貓食'],['cattoy','貓玩具'],['material','材料'],
-    ['medical','醫療'],['medicine','醫療用品'],['ammo','彈藥'],['equipment','裝備'],['gear','用品'],['tool','工具'],['decor','裝飾'],['toy','紀念小物'],['other','其他']]
+    ['medical','醫療'],['medicine','醫療用品'],['ammo','彈藥'],['equipment','裝備'],['gear','用品'],['tool','工具'],['decor','裝飾'],['toy','紀念小物'],['festival','節日'],['other','其他']]
     .filter(c=>c[0]==='all'||ownedCats.has(c[0])); // 爆雷：沒拿到的分類不顯示
   if(!cats.some(c=>c[0]===bagFilter)) bagFilter='all';
   const items=E.bagList(s).filter(i=>bagFilter==='all'||i.cat===bagFilter);
@@ -12351,15 +12411,16 @@ function bagPanel(){
       +(n?'<span class="tab-badge">'+n+'</span>':'')+'</button>'; }).join('')+'</div>'
    +(items.length?items.map(i=>{
       const isDecor=i.cat==='decor';
+      const isFestival=i.cat==='festival'; // T-210
       const uh=i.useHint;
       const isEquip=!!i.equipSlot; // T-161
       return rowBtn({img:itemImg(i.id),title:i.name+' ×'+i.count+(i.equipped?'（裝備中）':''),
         tier:i.tier,tierLabel:i.tierLabel,
         isNew:E.isNewSeen(s,'bag',i.id),
         sub:(CAT_LABEL[i.cat]||'物品')+(i.desc?'・'+i.desc:''),
-        act:isDecor?'decor-place':isEquip?'open-equip':(!i.usable&&uh&&uh.panel?'open-'+uh.panel:'bag-use'),arg:i.id,
-        label:isDecor?'放安全屋':isEquip?'去裝備':(!i.usable&&uh&&uh.label?uh.label:(i.cat==='food'?'餵食':'使用')),
-        reason:restingNow()?'休息中':isDecor?(s.exploring?'回家才能放裝飾':''):isEquip?'':(i.usable||(uh&&uh.panel)?'':i.reason)})
+        act:isFestival?'festival-open':isDecor?'decor-place':isEquip?'open-equip':(!i.usable&&uh&&uh.panel?'open-'+uh.panel:'bag-use'),arg:i.id,
+        label:isFestival?'打開':isDecor?'放安全屋':isEquip?'去裝備':(!i.usable&&uh&&uh.label?uh.label:(i.cat==='food'?'餵食':'使用')),
+        reason:isFestival?'':restingNow()?'休息中':isDecor?(s.exploring?'回家才能放裝飾':''):isEquip?'':(i.usable||(uh&&uh.panel)?'':i.reason)})
        +(isEquip?rowBtn({title:'分解 '+i.name, // T-164 背包分解列
           sub:'拆掉 1 件，換 '+i.salvageName+' x'+i.salvageCount
             +(i.equipped&&i.count>1?'（拆備用的，身上那件不動）':''),
@@ -12880,6 +12941,17 @@ function checkinPanel(){
   const view=E.checkinView(s); // T-135 不再進頁全消：逐張翻開才消
   openPanel('checkin','打卡',
     '<p class="note">少波路上拍的明信片（'+view.gotCount+'/'+view.total+'）。點卡片翻到背面看他寫的字。</p>'
+   +(view.festival&&view.festival.opened // T-210 節日分區在打卡頁最上面
+     ? '<h3 style="margin:14px 0 4px">節日</h3><div class="checkin-grid">'
+       +'<button class="checkin-card'+(E.isNewSeen(s,'checkin','festival:ny2027')?' is-new':'')
+       +'" data-act="checkin-flip" data-arg="festival:ny2027" aria-label="2027 跨年明信片">'
+       +(E.isNewSeen(s,'checkin','festival:ny2027')?'<span class="new-tag">NEW</span>':'')
+       +'<span class="checkin-front"><span class="checkin-photo square">照片還在洗'
+       +'<img src="'+esc(A(view.festival.asset))+'" alt="" onerror="this.style.display=\'none\'"></span>'
+       +'<span class="checkin-stamp">'+esc(view.festival.place)+'</span></span>'
+       +'<span class="checkin-back">'+esc(view.festival.text)
+       +'<br><span class="checkin-stamp">'+esc(view.festival.place)+'</span></span></button></div>'
+     : '')
    +view.counties.map(sec=>'<h3 style="margin:14px 0 4px">'+esc(sec.countyName)
       +(sec.county<=E.routeInfo(s).node?'（安全屋 Lv'+sec.houseLevel+'）':'')+'</h3>'+mailCheckinHtml(sec)+'<div class="checkin-grid">'
       +sec.cards.map(card=>card.got
@@ -14816,6 +14888,12 @@ document.addEventListener('click',e=>{
       if(arg){ E.markSeen(s,'checkin',arg); save(); // T-135 翻開才消、外層同步扣
         btn.classList.remove('is-new');
         const t=btn.querySelector('.new-tag'); if(t) t.remove(); render(); } break;
+    case 'festival-open': { const r=E.openFestival2027(s); // T-210 打開禮包看明信片
+      if(done(r,'pickup')){ save(); closePanel();
+        openCard({ title:'2027 跨年明信片', img:A(r.postcard.asset),
+          body:r.postcard.text+'\n（明信片收進打卡頁「節日」了，之後可以再翻來看。）' }); }
+      else toast(r.reason||'打不開');
+      render(); break; }
     case 'mail-offer': feedback('tap',btn); mailPostcardOffer(+arg||0); break;
     case 'mail-send': feedback('tap',btn); sendMailPostcard(+arg||0); break;
     case 'mail-consent-send': feedback('tap',btn);
