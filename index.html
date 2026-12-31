@@ -109,11 +109,11 @@ main.view{display:none;flex:1;flex-direction:column}main.view.open{display:flex}
 #ex-band{position:absolute;top:0;left:-12%;width:124%;height:100%;object-fit:cover;pointer-events:none}
 #ex-scene.walking #ex-band{transition:transform .65s linear;transform:translateX(-7%)}
 #ex-walker{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);height:172px;object-fit:contain;cursor:pointer;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
-#ex-cat{position:absolute;left:calc(50% + 62px);bottom:2px;height:76px;object-fit:contain;display:none}
+#ex-cat{position:absolute;left:calc(50% + 48px);bottom:2px;height:72px; /* T-207 */object-fit:contain;display:none}
 /* T-141 探索多貓：入隊未派遣全同行，三槽貼地＋接觸陰影、不擋鈕（原 Q 版圖不重繪） */
 .ex-cat{position:absolute;bottom:2px;object-fit:contain;display:none;pointer-events:none;filter:drop-shadow(0 5px 6px rgba(0,0,0,.55))}
 #ex-cat2{left:calc(50% - 140px);bottom:2px;height:66px}
-#ex-cat3{left:calc(50% + 126px);bottom:2px;height:60px}
+#ex-cat3{left:calc(50% + 128px);bottom:2px;height:56px} /* T-207 */
 #ex-caption{text-align:center;font-size:14px;padding:7px 12px 2px;opacity:.92}
 /* T-012 探索精緻手繪風：場景框/暖色暈影/雨幕，與安全屋精緻圖同調 */
 #ex-scene{margin:4px 12px 0;border:2px solid #2b2118;border-radius:16px;box-shadow:0 8px 22px rgba(0,0,0,.45)}
@@ -636,7 +636,7 @@ main.view{min-height:0;overflow:hidden}
 #view-explore .ex-sub-actions,#view-explore .actions{flex:none}
 #ex-caption{flex:none}
 #ex-walker{height:min(172px,92%)}
-#ex-cat{height:min(76px,44%)}#ex-cat2{height:min(66px,38%)}#ex-cat3{height:min(60px,35%)} /* T-141 一屏內縮放 */
+#ex-cat{height:min(72px,42%)}#ex-cat2{height:min(66px,38%)}#ex-cat3{height:min(56px,33%)} /* T-141 一屏內縮放 */
 #ex-caption{padding:5px 12px 0}
 #chips{padding:7px 12px 2px}
 .chip{padding:4px 2px}
@@ -13250,7 +13250,7 @@ function renderExplore(){
   const city=E.ROUTE[E.cityIndex(s)][0], band=bandInfo(), w=E.weatherInfo(s);
   $('ex-title').textContent='顏少波・'+city;
   $('ex-sub').textContent=band[1]+'・'+w.name+(s.walkingHome?'・走回家中':'');
-  $('ex-band').src=A(EX_COUNTY_BG[city]?'assets/explore_'+EX_COUNTY_BG[city]+'_1920x800.webp':'assets/explore_band'+band[0]+'_exquisite.jpg'); $('ex-scene').dataset.city=city; $('ex-scene').dataset.band=band[0]; $('ex-scene').classList.toggle('rainy',!!w.isRain); /* T-012 精緻手繪場景對應深度帶，雨天同圖加雨幕濾鏡 */
+  $('ex-band').src=A(band[0]===0&&EX_COUNTY_BG[city]?'assets/explore_'+EX_COUNTY_BG[city]+'_1920x800.webp':'assets/explore_band'+band[0]+'_exquisite.jpg'); /* T-207 縣圖只用帶0，帶1-3舊exquisite */ $('ex-scene').dataset.city=city; $('ex-scene').dataset.band=band[0]; $('ex-scene').classList.toggle('rainy',!!w.isRain); /* T-012 精緻手繪場景對應深度帶，雨天同圖加雨幕濾鏡 */
   fxWeather(w.isRain?'rain':w.type===5?'fog':w.type===0?'sun':'none');
   { const exCats=exploreCats(); /* T-141 入隊未派遣全同行（原只取第一隻） */
     const awayCats=joinedCats().filter(c=>c.away);
