@@ -62,6 +62,10 @@ game_start 約九成）、列全部 17 區間、單位改「天」；平均步�
 （>=90%）才改用真值平均，累積前用區間中點估算並標「約」；查不到／無資料
 退回中點估算，不拖垮整卡。value 改平均步數（步），detail 前段 17 區間天數、
 後段平均與 0 步佔比。
+T-213 步數區間合併（Leo 1/1 20:42 更正：顯示項目縮到現行 1/3）：detail
+前段改列合併後 5 組（0／1–2,999／3,000–5,999／6,000–9,999／10,000+），
+平均仍以原 17 區間中點（或 day_steps 真值）計算、0 步佔比與稱號門檻
+1,000／6,000 都不變；遊戲 steps_bucket 代碼不動。
 --metadata：用 SA 印 Data API 欄位清單（customEvent:*），供核對註冊狀態。
 離線驗證輸出形狀：python3 generate_stats.py --sample
 """
@@ -303,6 +307,17 @@ STEPS_BUCKETS = (["0", "1_999"]
                  + [f"{lo}_{lo + 999}" for lo in range(1000, 15000, 1000)]
                  + ["15000_plus"])
 
+# T-213 顯示合併組：17 區間 -> 5 組（現行 1/3 以內），切點保留稱號門檻
+# 6,000 邊界；平均估算仍用原 17 區間中點，不受合併影響。
+STEPS_GROUPS = [
+    ("0", ["0"]),
+    ("1_2999", ["1_999", "1000_1999", "2000_2999"]),
+    ("3000_5999", ["3000_3999", "4000_4999", "5000_5999"]),
+    ("6000_9999", ["6000_6999", "7000_7999", "8000_8999", "9000_9999"]),
+    ("10000_plus", ["10000_10999", "11000_11999", "12000_12999",
+                    "13000_13999", "14000_14999", "15000_plus"]),
+]
+
 
 def steps_midpoint(code):
     """區間中點（估算用）：1_999->500、6000_6999->6499.5、
@@ -324,7 +339,8 @@ def steps_card(counts, day_steps_sum=None):
     """步數卡 -> (平均步數, '步', detail) 或 None（無結算天數）。
 
     counts: sleep_settlement 的 steps_bucket 分布 [(區間, 天數)]（一天一筆）。
-    平均只算有走路的天（不含 0 步），detail 列全部 17 區間天數＋0 步佔比。
+    平均只算有走路的天（不含 0 步），detail 列合併後 5 組天數＋0 步佔比
+    （T-213；平均以原 17 區間中點估算，不因合併改變）。
     day_steps_sum: sleep_settlement 的 day_steps 指標總和（新參數，舊結算
     沒有）；分母是全期有走路天數，總和未累積到中點估算總量 90% 前用中點
     估算標「約」，達到才用真值（且總和不得超過 30,000×有走路天數，
@@ -345,7 +361,8 @@ def steps_card(counts, day_steps_sum=None):
         if (day_steps_sum and 0 < day_steps_sum <= 30000 * walking
                 and mid_total and day_steps_sum >= 0.9 * mid_total):
             avg, approx = round(day_steps_sum / walking), False
-    detail = ("、".join(f"{c}：{by.get(c, 0)}" for c in STEPS_BUCKETS)
+    detail = ("、".join(f"{g}：{sum(by.get(c, 0) for c in codes)}"
+                         for g, codes in STEPS_GROUPS)
               + f"；平均步數（有走路的天）："
                 f"{'約 ' if approx and walking else ''}{avg} 步"
               + f"；0步的天佔 {pct(zero, total)}%（{zero}/{total} 天）")
@@ -810,7 +827,8 @@ def main():
         for cid in ("daily_rhythm", "yesterday_report"):
             card = next(c for c in shown_new["cards"] if c["id"] == cid)
             assert card["visible"] is True and card["value"] is not None, card
-        # T-211 步數卡：全部 17 區間、平均只算有走路的天、0 步佔比另列
+        # T-211/T-213 步數卡：合併後 5 組、平均只算有走路的天、0 步佔比另列
+        assert [c for _, codes in STEPS_GROUPS for c in codes] == STEPS_BUCKETS
         assert steps_card([]) is None  # 只有 game_start／無結算 -> 不給值
         assert steps_card([("0", 7)]) == (
             0, "步", steps_card([("0", 7)])[2])
@@ -823,8 +841,10 @@ def main():
         assert mix[0] == 9833 and mix[1] == "步", mix
         assert "平均步數（有走路的天）：約 9833 步" in mix[2], mix
         assert "0步的天佔 25.0%（10/40 天）" in mix[2], mix
-        assert mix[2].split("；")[0].count("、") == 16, mix  # 全部 17 區間
-        assert "15000_plus：10" in mix[2] and "2000_2999：0" in mix[2], mix
+        # T-213：17 區間合併為 5 組（0／1_2999／3000_5999／6000_9999／
+        # 10000_plus），平均 9833 與 0 步佔比與合併前相同
+        assert mix[2].split("；")[0] == (
+            "0：10、1_2999：10、3000_5999：0、6000_9999：10、10000_plus：10"), mix
         # day_steps 累積不足（總和遠小於中點總量）維持約；累積足夠改真值
         small = steps_card([("0", 10), ("6000_6999", 10)], day_steps_sum=1000)
         assert "約" in small[2], small

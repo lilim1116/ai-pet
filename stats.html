@@ -180,11 +180,26 @@ function rangeLabel(code, unit, under) {
   return code;
 }
 function stepsLabel(c) { return c === '0' ? '0 步（整天沒出門）' : rangeLabel(c, '步', c === '1_999' ? '不到 1,000 步' : ''); }
+// T-213 顯示合併組：原 17 區間 -> 5 組（現行 1/3 以內），切點保留稱號
+// 門檻 6,000 邊界。舊 stats.json 的 17 區間 detail 前端先合併再顯示；
+// 平均估算仍用原區間中點（合併前計算），平均與 0 步佔比不變。
+var STEPS_GROUPS = ['0', '1_2999', '3000_5999', '6000_9999', '10000_plus'];
+function stepsGroupOf(c) {
+  c = String(c);
+  if (STEPS_GROUPS.indexOf(c) >= 0) return c;
+  var lo = lowOf(c);
+  if (lo === null || c === '0') return '0';
+  if (lo < 3000) return '1_2999';
+  if (lo < 6000) return '3000_5999';
+  if (lo < 10000) return '6000_9999';
+  return '10000_plus';
+}
 function stepsMidpoint(c) { // T-211 區間中點（舊 stats.json 無平均段時前端估算，與產生端同口徑）
   c = String(c);
   if (c === '0') return 0;
   if (c === '1_999') return 500;
   if (c === '15000_plus') return 22500; // 步數池上限 30,000 為頂
+  if (c === '10000_plus') return 20000; // T-213 合併組 fallback（10,000–30,000 中點）
   var m = c.match(/^(\d+)_(\d+)$/);
   return m ? (Number(m[1]) + Number(m[2])) / 2 : 0;
 }
@@ -248,10 +263,17 @@ var TEAM = [
   {id:'steps_distribution', icon:'👣', title:'腳底板退休協會', flavor:'大家一天到底走多少步？',
    cat:'探索', titles:['宅家派', '巷口散步派', '遠行派'],
    tdesc:['看有走路的日子平均步數：現在不到 1,000 步。', '看有走路的日子平均步數：現在 1,000 步以上、還不到 6,000 步。', '看有走路的日子平均步數：現在 6,000 步以上。'],
-   make:function (c) { /* T-211：只數睡前結算的天、全部區間、平均不含 0 步天 */
+   make:function (c) { /* T-211 只數睡前結算的天、平均不含 0 步天；T-213 顯示合併為 5 組 */
      var p = pairs(c.detail); if (!p.length) return null;
-     var total = sumOf(p), zero = 0, top = p[0];
-     p.forEach(function (x) { if (x[0] === '0') zero = x[1]; if (x[1] > top[1]) top = x; });
+     var total = sumOf(p), zero = 0;
+     p.forEach(function (x) { if (x[0] === '0') zero = x[1]; });
+     var grouped = STEPS_GROUPS.map(function (g) { return [g, 0]; });
+     p.forEach(function (x) {
+       var gi = STEPS_GROUPS.indexOf(stepsGroupOf(x[0]));
+       if (gi >= 0) grouped[gi][1] += x[1];
+     });
+     var top = grouped[0];
+     grouped.forEach(function (x) { if (x[1] > top[1]) top = x; });
      var walking = total - zero, avg, approx;
      var avgM = String(c.detail || '').match(/平均步數（有走路的天）：(約 )?([\d.]+) 步/);
      if (avgM) { avg = Number(avgM[2]); approx = !!avgM[1]; }
@@ -263,7 +285,7 @@ var TEAM = [
      var ti = pickUp(avg, [1000, 6000]);
      return {stat:walking > 0 ? ['有走路的日子平均 ', (approx ? '約 ' : '') + fmt(avg) + ' 步', '']
                                : ['一天走 ', '0 步', ''],
-       rows:p.map(function (x) { return [stepsLabel(x[0]), x[1]]; }), rowUnit:'天',
+       rows:grouped.map(function (x) { return [stepsLabel(x[0]), x[1]]; }), rowUnit:'天',
        ti:ti, n:total, nUnit:'天',
        quip:'0 步的天佔 ' + fmt1(total ? pctOf(zero, total) : 0) + '%（' + fmt(zero) + '／' + fmt(total) + ' 天）；' +
          '最常見的是一天走 ' + stepsLabel(top[0]) + '（' + fmt(top[1]) + ' 天）。' +
